@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "pnpx vitest",
+    "contrib-judgement-is-dumb": "python3 contribute.py --max_commits=12 --frequency=33 --no_weekends --days_before=256 --days_after=5",
     "coverage": "pnpx vitest --coverage",
     "check-deps-usage": "pnpx depcheck",
     "check-deps-updates": "pnpx ncu",
