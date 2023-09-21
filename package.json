@@ -6,7 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "pnpx vitest",
+    "coverage": "pnpx vitest --coverage",
+    "check-deps-usage": "pnpx depcheck",
+    "check-deps-updates": "pnpx ncu",
+    "dep-updates": "pnpx ncu -u",
+    "dep-updates-interactive": "pnpx ncu -u -i"
   },
   "dependencies": {
     "@radix-ui/react-tabs": "^1.0.4",
@@ -23,9 +29,13 @@
     "postcss": "8.4.27",
     "react": "18.2.0",
     "react-dom": "18.2.0",
+    "react-hook-form": "^7.46.2",
     "tailwind-merge": "^1.14.0",
     "tailwindcss": "3.3.3",
-    "tailwindcss-animate": "^1.0.6",
+    "tailwindcss-animate": "^1.0.7",
     "typescript": "5.1.6"
+  },
+  "devDependencies": {
+    "vitest": "^0.34.5"
   }
 }
