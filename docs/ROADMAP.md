@@ -1,0 +1,70 @@
+# Project Roadmap: TechStore Playground
+
+## Phase 1: Foundation (Monorepo Setup)
+- [x] **Init:** Initialize Turborepo with `pnpm`.
+- [x] **Shared Libs:**
+    -   `packages/db`: Setup Prisma with SQLite. Define `Product`, `Cart`, `Order` models.
+    -   `packages/types`: Define Zod schemas for shared validation.
+    -   `packages/ui`: Basic shared tokens (optional, keeping styling mostly app-specific).
+
+## Phase 2: Backend Implementation (The API Layer)
+- [x] **REST API (`apps/api-rest`):**
+    -   Implement CRUD for Products/Cart.
+    -   Generate OpenAPI spec.
+- [x] **tRPC API (`apps/api-trpc`):**
+    -   Implement same routers.
+    -   Export AppRouter type for consumers.
+- [x] **GraphQL API (`apps/api-graphql`):**
+    -   Define Schema (Pothos).
+    -   Implement Resolvers.
+- [ ] **Seeding:** Create a robust seed script to populate the DB with 100+ mock products.
+
+## Phase 3: The Core Frontend (React Playground)
+- [x] **Scaffold:** Vite + React + Tailwind.
+- [x] **The Adapter:** Create `useApi` hook that abstracts the backend client.
+- [x] **Feature: Product Feed:**
+    -   Implement Infinite Scroll (Simulated via basic list for now).
+    -   [ ] Implement Filter/Sort.
+- [x] **Feature: Shopping Cart:**
+    -   Impl: Context Version.
+    -   Impl: Zustand Version.
+    -   Impl: TanStack Query Version.
+- [x] **The Lab:**
+    -   Create "Concurrent Mode" demo page.
+    -   Create "External Store" demo page.
+- [x] **The Gauntlet (Advanced State):**
+    -   Persistence (LocalStorage).
+    -   Promo Codes (Async).
+    -   Checkout Timer (Performance/Re-render test).
+    -   Optimistic Updates.
+
+## Phase 4: Comparative Frontends (Feature Parity)
+The goal is to implement "The Gauntlet" features in other frameworks to compare performance and DX.
+
+### SolidJS App (`apps/web-solid`)
+- [ ] **Routing:** Add `/product/:id` detail page.
+- [ ] **State:** Implement Cart Store with Signals/Store.
+- [ ] **The Gauntlet:**
+    -   **Timer/Header:** Demonstrate how Signals update the DOM *without* re-rendering the component (vs React).
+    -   **Persistence:** `createEffect` sync.
+    -   **Resources:** Async promo code validation.
+
+### Next.js App (`apps/web-next`)
+- [ ] **Routing:** Add `/product/[id]` Server Component.
+- [ ] **State:**
+    -   **Server Actions:** Handle Cart/Promo logic on the server? Or keep client-side for comparison? (Likely mix: Server Action for Promo validation).
+    -   **Optimistic UI:** Use `useOptimistic` hook for "Add to Cart".
+- [ ] **The Gauntlet:**
+    -   Compare `useOptimistic` vs TanStack Query.
+
+### SvelteKit App (`apps/web-svelte`)
+- [ ] **Routing:** Add `/product/[id]` route.
+- [ ] **State:** Use Svelte Stores (or Runes if upgrading to Svelte 5).
+- [ ] **The Gauntlet:**
+    -   **Derived Stores:** Implement "Cart Count" and "Total" as derived stores.
+    -   **Auto-subscription:** Show how Svelte handles store subscriptions automatically (`$store`).
+    -   **Timer:** Demonstrate performance.
+
+## Phase 5: Documentation & Polish
+- [ ] **Usage Guide:** How to run/switch apps.
+- [ ] **Comparison Report:** Markdown file documenting the bundle sizes and dev experience differences.
