@@ -1,0 +1,22 @@
+{
+  "name": "web-solid",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@solidjs/router": "^0.15.4",
+    "@techstore/types": "workspace:*",
+    "solid-js": "latest"
+  },
+  "devDependencies": {
+    "@unocss/preset-uno": "latest",
+    "typescript": "latest",
+    "unocss": "latest",
+    "vite": "latest",
+    "vite-plugin-solid": "latest"
+  }
+}

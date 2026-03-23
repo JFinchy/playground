@@ -1,35 +1,46 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Dependencies
+node_modules
+.pnpm-store
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.js
+# Next.js
+.next
+out
 
-# testing
-/coverage
+# Production
+dist
+build
 
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# misc
+# Misc
 .DS_Store
 *.pem
 
-# debug
+# Debug
 npm-debug.log*
 yarn-debug.log*
-yarn-error.log*
+pnpm-debug.log*
+*.log
 
-# local env files
+# Environment Variables
+.env
 .env*.local
 
-# vercel
-.vercel
+# Database
+*.db
+*.sqlite
+*.sqlite-journal
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# SvelteKit
+.svelte-kit
+.vercel_build_output
+
+# Snapshots and Images
+*-snapshot.txt
+*-snapshot-v2.txt
+*-app.png
+*-app-v2.png
+
+# Turbo
+.turbo
+
+# Vercel
+.vercel

@@ -1,0 +1,23 @@
+{
+  "name": "api-rest",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup src/index.ts --format esm --clean",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "express": "latest",
+    "cors": "latest",
+    "@techstore/db": "workspace:*",
+    "@techstore/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/express": "latest",
+    "@types/cors": "latest",
+    "@types/node": "latest",
+    "tsx": "latest",
+    "typescript": "latest"
+  }
+}

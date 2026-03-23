@@ -1,0 +1,82 @@
+# Product Requirement Document (PRD): TechStore Playground
+
+## 1. Executive Summary
+**TechStore Playground** is a comprehensive software engineering laboratory designed to demonstrate, compare, and benchmark diverse frontend and backend paradigms within a consistent e-commerce domain. The project serves as a reference architecture for Senior Engineers to explore state management, API strategies, styling engines, and rendering patterns.
+
+## 2. Core Concept
+A unified monorepo containing a single "source of truth" database (SQLite) accessed by multiple distinct backend services, consumed by multiple distinct frontend applications. All applications implement the exact same business logic ("TechStore E-commerce") to allow for direct Apple-to-Apple comparisons of implementation details.
+
+## 3. Architecture Overview
+**Monorepo Strategy:** Turborepo
+**Database:** SQLite + Prisma (Shared)
+**Types:** Shared Zod schemas for contract validation.
+
+### 3.1 Backend Services (The Sources)
+| Service | Technology | Key Highlight |
+| :--- | :--- | :--- |
+| `apps/api-rest` | Express + OpenAPI | Contract-first REST, Code generation. |
+| `apps/api-graphql` | GraphQL Yoga + Pothos | Schema vs Code-first, Field selection efficiency. |
+| `apps/api-trpc` | tRPC Standalone | End-to-End type safety without codegen. |
+| `apps/api-grpc` | Node.js + Protobuf | Binary serialization, strict contracts. |
+
+### 3.2 Frontend Applications (The Consumers)
+| App | Framework | Styling | Key Demo |
+| :--- | :--- | :--- | :--- |
+| `apps/web-react` | React (Vite) | Tailwind CSS | **The Lab:** `useSyncExternalStore`, `useDeferredValue`, Adapter Pattern for switching APIs. |
+| `apps/web-next` | Next.js (App Dir) | Panda CSS | RSC (React Server Components), Server Actions. |
+| `apps/web-solid` | SolidStart | UnoCSS | Fine-grained reactivity (Signals), compiled performance. |
+| `apps/web-svelte` | SvelteKit | CSS Modules | Svelte Runes/Stores, compile-time reactivity. |
+| `apps/web-vue` | Vue 3 | Plain CSS | Composition API, Mutable reactivity + VDOM. |
+| `apps/web-leptos` | Rust (Leptos) | Tailwind (CDN) | **The Curve Ball:** WASM-based Signals, fine-grained reactivity matching SolidJS performance but in Rust. |
+
+## 4. Key Features & User Stories
+
+### 4.1 The "Switch" (React App Only)
+- **User Story:** As a developer, I want to toggle between REST, GraphQL, and tRPC data sources at runtime to observe differences in network payloads and error handling.
+- **Implementation:** Adapter Pattern wrapping data hooks.
+
+### 4.2 Shopping Cart (State Management Showcase)
+- **User Story:** As a user, I want to add items to my cart and see the count update immediately (Optimistic UI).
+- **Tech Goal:** Implement the *same* cart logic 3 times in React:
+    1.  **Context/Reducer:** The "Native" way.
+    2.  **Zustand:** The "Atomic" way.
+    3.  **TanStack Query:** The "Server State" way.
+- **Features Implemented:**
+    -   Add/Remove Items.
+    -   Global Cart Count.
+    -   **Persistence:** LocalStorage sync.
+    -   **Promo Codes:** Async validation.
+    -   **Checkout Timer:** Auto-clear on expiry.
+
+### 4.3 The "Lab" (Advanced Patterns)
+- **Concurrent Rendering:** Use `useDeferredValue` to keep a search input responsive while filtering a massive list (5k+ items).
+- **Tearing Prevention:** Use `useSyncExternalStore` to subscribe to a simulated browser API (e.g., `navigator.onLine` or a WebSocket stock ticker).
+- **Strict Typing:** Demonstrate how renaming a field in the backend causes:
+    -   Build errors in tRPC/GraphQL apps.
+    -   Runtime errors in REST apps (if not validated).
+
+### 4.4 Advanced State Management Challenges (The Gauntlet)
+Designed to expose the trade-offs between different state management paradigms.
+
+1.  **Persistence (Surviving Reloads)**
+    -   *Challenge:* The cart state must persist across page reloads.
+    -   *Comparison:* **Zustand** (Middleware) vs **React Context** (Manual `useEffect`).
+
+2.  **Promo Codes (Async & Derived State)**
+    -   *Challenge:* Apply codes like `SAVE10` or `MINUS20` with simulated network latency and validation states (`idle`, `validating`, `valid`, `invalid`).
+    -   *Comparison:* Handling async logic inside actions/reducers vs external mutations.
+
+3.  **The "Performance Killer" (Checkout Timer)**
+    -   *Challenge:* A 5-minute countdown timer ticks every second. If it expires, the cart clears.
+    -   *Trap:* If the timer state lives in the same Context as the cart items, *every* component consuming the cart (e.g., Header, Product List) will re-render **every second**, killing performance.
+    -   *Solution:* **Zustand Selectors** (subscribe only to specific slices) or **Signals** (fine-grained updates) prevent unnecessary re-renders.
+    -   *Visual Proof:* The **Header** component includes a "Flash" effect that highlights whenever it re-renders.
+
+4.  **Optimistic Updates (Server Sync)**
+    -   *Challenge:* When adding an item, show it instantly in the UI while the API request is pending. If the API fails (simulated), roll it back.
+    -   *Comparison:* **TanStack Query** (`onMutate` + `onError`) vs Manual State Management.
+
+## 5. Non-Functional Requirements
+- **Performance:** All apps must score 90+ on Lighthouse (excluding deliberately heavy "Lab" pages).
+- **Type Safety:** 100% TypeScript coverage in strict mode.
+- **Independence:** Each app must be runnable in isolation.
