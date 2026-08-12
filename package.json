@@ -6,9 +6,13 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --parallel --filter web-react --filter api-rest --filter api-trpc --filter api-graphql",
-    "dev:all": "turbo run dev --parallel --filter web-react --filter web-solid --filter web-svelte --filter web-next --filter web-leptos --filter api-rest --filter api-trpc --filter api-graphql",
+    "dev:mcp": "turbo run dev --parallel --filter mcp-techstore --filter api-rest --filter api-trpc --filter api-graphql",
+    "dev:all": "turbo run dev --parallel --filter web-react --filter web-solid --filter web-svelte --filter web-next --filter web-leptos --filter mcp-techstore --filter api-rest --filter api-trpc --filter api-graphql",
     "lint": "turbo run lint",
-    "clean": "turbo run clean"
+    "clean": "turbo run clean",
+    "test:visual": "pnpm --filter e2e test:visual",
+    "test:visual:update": "pnpm --filter e2e test:visual:update",
+    "contact-sheet": "pnpm --filter e2e contact-sheet"
   },
   "devDependencies": {
     "tsup": "^8.5.1",
