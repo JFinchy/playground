@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Paint Sandbox</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, sans-serif;
+      color: #0b0b0b;
+      background: #fcfcfb;
+    }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    p { font-size: 13px; color: #898781; margin: 0 0 12px; }
+    #hero {
+      width: 100%;
+      height: 160px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    #banner {
+      background: #eda100;
+      color: white;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Sandbox page</h1>
+  <p>This tiny page paints in stages so you can watch FP, FCP, LCP and a layout shift happen live.</p>
+  <div id="hero-slot"></div>
+
+  <script>
+    // Stage 2 (~350ms): the largest element arrives late — this is the
+    // element PerformanceObserver will report as the LCP candidate.
+    setTimeout(function () {
+      var hero = document.createElement('div');
+      hero.id = 'hero';
+      hero.style.background = '#2a78d6';
+      hero.textContent = 'Hero image (arrived late)';
+      document.getElementById('hero-slot').appendChild(hero);
+    }, 350);
+
+    // Stage 3 (~700ms): a banner is inserted above existing content,
+    // pushing everything down — a real, observable layout shift.
+    setTimeout(function () {
+      var banner = document.createElement('div');
+      banner.id = 'banner';
+      banner.textContent = 'Late banner (causes a layout shift)';
+      document.body.insertBefore(banner, document.body.firstChild);
+    }, 700);
+  </script>
+</body>
+</html>

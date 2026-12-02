@@ -66,6 +66,9 @@ export function Header({ onOpenCart }: HeaderProps) {
             <Link to="/lab/concurrent" className="text-sm font-medium text-gray-600 hover:text-blue-600">
               The Lab
             </Link>
+            <Link to="/performance-dashboard" className="text-sm font-medium text-gray-600 hover:text-blue-600">
+              Dashboard
+            </Link>
           </nav>
         </div>
 

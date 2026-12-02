@@ -37,3 +37,15 @@ model CartItem {
 
   @@unique([cartId, productId])
 }
+
+model PerformanceMetric {
+  id          String   @id @default(uuid())
+  framework   String
+  metricName  String
+  value       Float
+  path        String
+  testSession String
+  createdAt   DateTime @default(now())
+
+  @@index([framework, metricName, testSession])
+}

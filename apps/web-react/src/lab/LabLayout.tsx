@@ -24,6 +24,30 @@ export function LabLayout() {
                 External Store (Tearing)
               </Link>
             </li>
+            <li>
+              <Link
+                to="/lab/paint"
+                className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-blue-600 [&.active]:bg-blue-50 [&.active]:text-blue-700"
+              >
+                Paint Breakdown
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/lab/streaming"
+                className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-blue-600 [&.active]:bg-blue-50 [&.active]:text-blue-700"
+              >
+                Streaming vs. Buffered
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/lab/loading"
+                className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-blue-600 [&.active]:bg-blue-50 [&.active]:text-blue-700"
+              >
+                Loading &amp; Memory
+              </Link>
+            </li>
           </ul>
         </nav>
       </aside>
