@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="TechStore Playground: one storefront, six frameworks">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="0.6" stop-color="#141a3a"/><stop offset="1" stop-color="#1f1147"/></linearGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#6366f1" stop-opacity="0.35"/><stop offset="1" stop-color="#6366f1" stop-opacity="0"/></radialGradient>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.04"/></pattern>
+</defs>
+<rect width="1280" height="640" fill="url(#bg)"/>
+<rect width="1280" height="640" fill="url(#grid)"/>
+<circle cx="1000" cy="320" r="320" fill="url(#glow)"/>
+<text x="80" y="230" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="76" font-weight="800" fill="#f8fafc">TechStore</text>
+<text x="80" y="315" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="76" font-weight="800" fill="url(#ac)">Playground</text>
+<text x="82" y="375" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="32" fill="#cbd5e1">One storefront, six frameworks</text>
+<text x="82" y="415" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" fill="#94a3b8">Live Web Vitals · interactive performance demos</text>
+
+<rect x="82" y="460" width="96" height="40" rx="20" fill="#22c55e" fill-opacity="0.12" stroke="#22c55e" stroke-opacity="0.6"/><circle cx="104" cy="480" r="5" fill="#22c55e"/><text x="118" y="486" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="600" fill="#bbf7d0">LCP</text>
+<rect x="194" y="460" width="96" height="40" rx="20" fill="#22c55e" fill-opacity="0.12" stroke="#22c55e" stroke-opacity="0.6"/><circle cx="216" cy="480" r="5" fill="#22c55e"/><text x="230" y="486" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="600" fill="#bbf7d0">FCP</text>
+<rect x="306" y="460" width="96" height="40" rx="20" fill="#22c55e" fill-opacity="0.12" stroke="#22c55e" stroke-opacity="0.6"/><circle cx="328" cy="480" r="5" fill="#22c55e"/><text x="342" y="486" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="600" fill="#bbf7d0">CLS</text>
+<path d="M950 110 C1020 110 950 320 1010 320" fill="none" stroke="url(#ac)" stroke-opacity="0.7" stroke-width="2"/>
+<path d="M950 190 C1020 190 950 320 1010 320" fill="none" stroke="url(#ac)" stroke-opacity="0.7" stroke-width="2"/>
+<path d="M950 270 C1020 270 950 320 1010 320" fill="none" stroke="url(#ac)" stroke-opacity="0.7" stroke-width="2"/>
+<path d="M950 370 C1020 370 950 320 1010 320" fill="none" stroke="url(#ac)" stroke-opacity="0.7" stroke-width="2"/>
+<path d="M950 450 C1020 450 950 320 1010 320" fill="none" stroke="url(#ac)" stroke-opacity="0.7" stroke-width="2"/>
+<path d="M950 530 C1020 530 950 320 1010 320" fill="none" stroke="url(#ac)" stroke-opacity="0.7" stroke-width="2"/>
+<rect x="710" y="84" width="240" height="52" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#334155"/><circle cx="738" cy="110" r="9" fill="#61dafb"/><text x="760" y="117" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#f1f5f9">React</text>
+<rect x="710" y="164" width="240" height="52" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#334155"/><circle cx="738" cy="190" r="9" fill="#4f88c6"/><text x="760" y="197" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#f1f5f9">Solid</text>
+<rect x="710" y="244" width="240" height="52" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#334155"/><circle cx="738" cy="270" r="9" fill="#ff5a1f"/><text x="760" y="277" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#f1f5f9">Svelte</text>
+<rect x="710" y="344" width="240" height="52" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#334155"/><circle cx="738" cy="370" r="9" fill="#e5e7eb"/><text x="760" y="377" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#f1f5f9">Next.js</text>
+<rect x="710" y="424" width="240" height="52" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#334155"/><circle cx="738" cy="450" r="9" fill="#ef6a4c"/><text x="760" y="457" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#f1f5f9">Leptos</text>
+<rect x="710" y="504" width="240" height="52" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#334155"/><circle cx="738" cy="530" r="9" fill="#fd4f00"/><text x="760" y="537" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600" fill="#f1f5f9">Phoenix</text>
+<rect x="1010" y="245" width="170" height="150" rx="20" fill="#0f172a" stroke="url(#ac)" stroke-width="3"/>
+<g fill="none" stroke="#a78bfa" stroke-width="2"><ellipse cx="1095" cy="282" rx="26" ry="9"/><path d="M1069 282V302C1069 312 1121 312 1121 302V282"/></g>
+<text x="1095" y="332" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#f8fafc">shared backend</text>
+<text x="1095" y="362" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" fill="#94a3b8">REST · tRPC · GraphQL</text>
+</svg>

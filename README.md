@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/banner.svg" alt="TechStore Playground: one storefront, six frameworks" width="100%"></p>
+
 <div align="center">
 
 # TechStore Playground
