@@ -14,8 +14,12 @@ import { ProductDetail } from './components/ProductDetail'
 import { CartProvider } from './context/CartContext'
 import { CartDrawer } from './components/CartDrawer'
 import { PlaygroundProvider, usePlayground } from './context/PlaygroundContext'
-import { StateViewer } from './components/StateViewer' 
+import { StateViewer } from './components/StateViewer'
 import { Header } from './components/Header'
+import { PerformanceDashboard } from './components/PerformanceDashboard'
+import { initPerformanceTracker } from '@techstore/types'
+
+initPerformanceTracker('react')
 
 // Create a client
 const queryClient = new QueryClient()
@@ -52,6 +56,9 @@ function Root() {
 
 import { LabLayout } from './lab/LabLayout'
 import { ConcurrentDemo } from './lab/concurrent/ConcurrentDemo'
+import { PaintBreakdownDemo } from './lab/paint/PaintBreakdownDemo'
+import { StreamingDemo } from './lab/streaming/StreamingDemo'
+import { LoadingMemoryDemo } from './lab/loading/LoadingMemoryDemo'
 
 // ... existing imports ...
 
@@ -79,6 +86,12 @@ const labRoute = createRoute({
   component: LabLayout,
 })
 
+const performanceDashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'performance-dashboard',
+  component: PerformanceDashboard,
+})
+
 import { ExternalStoreDemo } from './lab/external-store/ExternalStoreDemo'
 
 // ... existing imports ...
@@ -97,12 +110,34 @@ const labExternalStoreRoute = createRoute({
   component: ExternalStoreDemo,
 })
 
+const labPaintRoute = createRoute({
+  getParentRoute: () => labRoute,
+  path: 'paint',
+  component: PaintBreakdownDemo,
+})
+
+const labStreamingRoute = createRoute({
+  getParentRoute: () => labRoute,
+  path: 'streaming',
+  component: StreamingDemo,
+})
+
+const labLoadingRoute = createRoute({
+  getParentRoute: () => labRoute,
+  path: 'loading',
+  component: LoadingMemoryDemo,
+})
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   productRoute,
+  performanceDashboardRoute,
   labRoute.addChildren([
     labConcurrentRoute,
     labExternalStoreRoute,
+    labPaintRoute,
+    labStreamingRoute,
+    labLoadingRoute,
   ]),
 ])
 

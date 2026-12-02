@@ -1,8 +1,14 @@
 <script>
   import 'virtual:uno.css';
   import '../app.css';
+  import { onMount } from 'svelte';
+  import { initPerformanceTracker } from '@techstore/types';
   import Header from '$lib/components/Header.svelte';
   import CartDrawer from '$lib/components/CartDrawer.svelte';
+
+  onMount(() => {
+    initPerformanceTracker('svelte');
+  });
 </script>
 
 <div class="min-h-screen bg-gray-50 font-sans text-gray-800">

@@ -1,4 +1,4 @@
-import { Product } from "@techstore/types";
+import { Product, PerformanceMetric } from "@techstore/types";
 import { createTRPCProxyClient, httpBatchLink } from '@trpc/client';
 import type { AppRouter } from '../../../../apps/api-trpc/src/router'; // We will fix this import path or type sharing
 import { ApolloClient, InMemoryCache, gql, HttpLink } from '@apollo/client';
@@ -86,6 +86,15 @@ export const graphqlAdapter = {
     return data?.product ?? null;
   },
 };
+
+// --- Telemetry (REST-only, no adapter switching) ---
+export type TelemetryRow = PerformanceMetric & { id: string; createdAt: string };
+
+export async function getTelemetry(): Promise<TelemetryRow[]> {
+  const res = await fetch("http://localhost:3001/telemetry");
+  if (!res.ok) throw new Error("Failed to fetch telemetry");
+  return res.json();
+}
 
 // --- Factory ---
 export function getApi(strategy: ApiStrategy) {
