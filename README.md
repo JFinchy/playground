@@ -1,56 +1,182 @@
+<div align="center">
+
 # TechStore Playground
 
-A monorepo for comparing frontend frameworks (React, Solid, Svelte, Next.js,
-Leptos) against the same REST/tRPC/GraphQL backend — plus a set of live,
-interactive demos for digging into how each framework actually performs.
+**One store. Six frontends. Three API styles. Real performance numbers.**
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![SolidJS](https://img.shields.io/badge/SolidJS-2C4F7C?logo=solid&logoColor=white)
+![Svelte](https://img.shields.io/badge/Svelte-FF3E00?logo=svelte&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust%20%2F%20WASM-000000?logo=rust&logoColor=white)
+![Elixir](https://img.shields.io/badge/Elixir%20%2F%20Phoenix-4B275F?logo=elixir&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-F69220?logo=pnpm&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
+
+</div>
+
+A Turborepo monorepo that pits **React, SolidJS, Svelte, Next.js, Leptos (Rust/WASM)
+and Phoenix LiveView** against the *same* TechStore backend, exposed three ways:
+**REST, tRPC and GraphQL**. On top of that sit live **Web Vitals telemetry**
+collected from the frontends, a comparison **performance dashboard**, and a set of
+**interactive demos** that make rendering, streaming and loading trade-offs visible.
+It also ships an **MCP server** so an LLM can use the store as a tool.
+
+<!-- TODO: add a screenshot or GIF of the Performance Dashboard here, e.g. docs/images/dashboard.gif -->
+
+## Highlights
+
+| | |
+| --- | --- |
+| **Six frontends, one domain** | Same catalogue and cart in React, Solid, SvelteKit, Next.js, Leptos and Phoenix LiveView, each with its own styling engine. |
+| **Three backends, one schema** | `api-rest`, `api-trpc` and `api-graphql` all sit on one shared Prisma/SQLite package. |
+| **Live Web Vitals** | Frontends report TTFB, FCP, LCP, CLS, FID, DCL and Load to `POST /telemetry`; the dashboard charts them per framework. |
+| **The Lab** | Interactive demos: concurrent rendering, tearing, paint timing, streaming, lazy loading and memory. |
+| **Agent interface** | `mcp-techstore` exposes the store as MCP tools, resources and an in-chat cart panel. |
+| **Visual regression** | A Playwright harness diffs each app against its own baseline screenshot. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph FE["Frontends"]
+        R[web-react]
+        S[web-solid]
+        V[web-svelte]
+        N[web-next]
+        L["web-leptos (Rust/WASM)"]
+        P["web-phoenix (LiveView)"]
+    end
+
+    subgraph API["APIs"]
+        REST[api-rest]
+        TRPC[api-trpc]
+        GQL[api-graphql]
+    end
+
+    MCP["mcp-techstore (MCP server)"]
+    DB[("packages/db<br/>Prisma + SQLite")]
+    DASH["Performance Dashboard<br/>(web-react)"]
+
+    R & S & V & N & L --> API
+    P -->|Ecto, same SQLite file| DB
+    MCP --> API
+    REST & TRPC & GQL --> DB
+
+    R & S & V & N -. "Web Vitals<br/>POST /telemetry" .-> REST
+    REST -. "GET /telemetry<br/>(PerformanceMetric)" .-> DASH
+```
+
+## Apps & ports
+
+| App | Port | Stack |
+| --- | --- | --- |
+| `web-react` | [4000](http://localhost:4000) | Vite + React. The main playground: Gauntlet, Lab, Dashboard. |
+| `web-solid` | [4001](http://localhost:4001) | Vite + SolidJS |
+| `web-svelte` | [4002](http://localhost:4002) | SvelteKit |
+| `web-next` | [4003](http://localhost:4003) | Next.js |
+| `web-leptos` | [4004](http://localhost:4004) | Rust/WASM, served by `trunk` |
+| `web-phoenix` | [4005](http://localhost:4005) | Phoenix 1.8 + LiveView, Ecto on the Prisma SQLite file |
+| `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
+| `api-trpc` | [3002](http://localhost:3002) | tRPC |
+| `api-graphql` | [3003/graphql](http://localhost:3003/graphql) | GraphQL (Pothos) |
+| `mcp-techstore` | [3005](http://localhost:3005) | MCP server, Streamable HTTP at `POST /mcp` |
 
 ## Quick start
 
+**Prerequisites:** Node.js **20.19+ or 22.12+** (Vite fails with
+`crypto.hash is not a function` on older versions), [pnpm](https://pnpm.io) 10.
+Optional: Rust + [`trunk`](https://trunkrs.dev) for `web-leptos`, Elixir for `web-phoenix`.
+
 ```bash
 pnpm install
-pnpm dev        # web-react + all three APIs
-pnpm dev:all    # every app, including web-solid/web-svelte/web-next/web-leptos
+pnpm --filter @techstore/db generate   # generate the Prisma client
+pnpm --filter @techstore/db db:push    # create the SQLite database
+pnpm --filter @techstore/db seed       # optional: seed sample products
+pnpm dev                               # web-react + all three APIs
 ```
 
-| App | URL | Notes |
-| --- | --- | --- |
-| `web-react` | http://localhost:4000 | Main playground — cart strategies, The Lab, Performance Dashboard |
-| `web-solid` | http://localhost:4001 | |
-| `web-svelte` | http://localhost:4002 | |
-| `web-next` | http://localhost:4003 | |
-| `web-leptos` | http://localhost:4004 | Rust/WASM, via `trunk serve` |
-| `api-rest` | http://localhost:3001 | Express |
-| `api-trpc` | http://localhost:3002 | |
-| `api-graphql` | http://localhost:3003/graphql | |
+Then open <http://localhost:4000>.
 
-Vite requires Node 20.19+ or 22.12+; if `vite` errors with
-`crypto.hash is not a function`, switch to a newer Node version.
+<details>
+<summary>All dev and test commands</summary>
 
-## Features
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | `web-react` + `api-rest` + `api-trpc` + `api-graphql` |
+| `pnpm dev:all` | Every app above, plus Solid, Svelte, Next, Leptos and the MCP server (not Phoenix) |
+| `pnpm dev:mcp` | `mcp-techstore` + the three APIs |
+| `pnpm build` / `pnpm lint` / `pnpm clean` | Turbo pipelines across the workspace |
+| `pnpm test:visual` | Playwright visual-regression run |
+| `pnpm test:visual:update` | Re-record baseline screenshots |
+| `pnpm contact-sheet` | Tile every app's home page into one image |
+| `cd apps/web-phoenix && mix setup && mix phx.server` | Run the Phoenix app |
 
-**The Gauntlet** (`web-react`, home page) — the same shopping cart
-implemented three ways (React Context, Zustand, TanStack Query), switchable
-from the header, to compare re-render behavior, persistence, and async
-state handling side by side.
+`web-leptos` needs `trunk` on your `PATH`; its first build compiles Rust and takes a while.
 
-**The Lab** (`web-react` → "The Lab") — self-contained, interactive demos:
-- **Concurrent Rendering** — time-slicing and interruption in React's
-  concurrent mode.
-- **External Store (Tearing)** — `useSyncExternalStore` vs. plain
-  `useEffect`/`useState` against a fast-changing external source.
-- **Paint Breakdown** — reloads a small sandboxed page and plots TTFB, FP,
-  FCP, and LCP live on a timeline, outlining the actual DOM element behind
-  each metric and flashing whatever moves during a layout shift.
-- **Streaming vs. Buffered** — fetches the same data two ways: a real
-  chunked HTTP stream that renders items as they arrive, next to a buffered
-  response that renders nothing until the whole payload lands.
-- **Loading & Memory** — the same "heavy" component loaded eagerly, via
-  `React.lazy`/`Suspense`, and via prefetch-on-hover, with a stopwatch per
-  strategy and a live JS heap sparkline (Chromium-only).
+</details>
 
-**Performance Dashboard** (`web-react` → "Dashboard") — aggregates real Web
-Vitals (TTFB/FCP/LCP/CLS/FID/DCL/Load) collected from every frontend as
-you browse them, charted per framework for comparison.
+## Feature tour
 
-See [`docs/CHALLENGES.md`](docs/CHALLENGES.md) for the benchmark challenge specs and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's built, in progress, and
-planned next.
+### The Gauntlet
+The home page of `web-react`: one shopping cart implemented three ways (React
+Context, Zustand, TanStack Query), switchable from the header, with persistence,
+async promo codes, a checkout timer and optimistic updates. The same ideas are
+reimplemented in the other frameworks, e.g. the Phoenix cart lives in the LiveView
+process instead of a client store.
+
+### The Lab
+Self-contained demos under `web-react` → *The Lab*:
+
+- **Concurrent Rendering**: time-slicing and interruption in React's concurrent mode.
+- **External Store (Tearing)**: `useSyncExternalStore` vs. `useEffect`/`useState` on a fast-changing source.
+- **Paint Breakdown**: reloads a sandboxed page and plots TTFB, FP, FCP and LCP live, outlining the element behind each metric and flashing layout shifts.
+- **Streaming vs. Buffered**: a real chunked HTTP stream next to a buffered response of the same data.
+- **Loading & Memory**: eager, `React.lazy` and prefetch-on-hover loading, with stopwatches and a live JS heap sparkline (Chromium only).
+
+### Performance Dashboard
+`web-react` → *Dashboard* (`/performance-dashboard`) reads `GET /telemetry` and charts
+average Web Vitals per framework, with Path and Test Session filters.
+
+### MCP TechStore server
+`apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 11 tools
+(including `compare_backends`, which compares latency, payload size and agreement
+across REST/tRPC/GraphQL), schema resources, a `/trace` view of raw JSON-RPC frames,
+and an interactive cart panel (`show_cart`). Details in its
+[README](apps/mcp-techstore/README.md).
+
+### Visual regression
+`e2e/` holds a Playwright harness that diffs each app against its own stored
+screenshot, with remote images stubbed and animations and live counters neutralised.
+A contact sheet tiles all apps for eyeballing. Details in the [e2e README](e2e/README.md).
+
+## Project structure
+
+```text
+apps/
+  api-rest/  api-trpc/  api-graphql/    # three APIs over one schema
+  mcp-techstore/                         # MCP server for LLM clients
+  web-react/  web-solid/  web-svelte/    # Vite / SvelteKit frontends
+  web-next/  web-leptos/  web-phoenix/   # Next.js, Rust/WASM, Elixir
+packages/
+  db/                                    # Prisma schema (SQLite) + seed
+  types/                                 # Zod schemas + Web Vitals tracker
+e2e/                                     # Playwright visual regression
+docs/                                    # ROADMAP.md, CHALLENGES.md, PRD.md
+```
+
+## Roadmap
+
+Full detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md); the benchmark challenge specs
+are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
+
+- [x] Monorepo, shared Prisma/Zod packages, REST, tRPC and GraphQL APIs
+- [x] React playground: Gauntlet, Lab demos, three cart strategies
+- [x] Web Vitals telemetry and comparison dashboard
+- [x] Phoenix LiveView app and MCP tools/resources
+- [x] Playwright visual-regression harness
+- [ ] Gauntlet feature parity in Solid, Next.js and Svelte
+- [ ] Automated audit runner (`scripts/run-audits.ts`)
+- [ ] Benchmark challenges: Stock Tsunami, Offline-First Sync, PC Builder, SSR checkout, WASM Cruncher
