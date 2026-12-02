@@ -26,7 +26,9 @@ collected from the frontends, a comparison **performance dashboard**, and a set 
 **interactive demos** that make rendering, streaming and loading trade-offs visible.
 It also ships an **MCP server** so an LLM can use the store as a tool.
 
-<!-- TODO: add a screenshot or GIF of the Performance Dashboard here, e.g. docs/images/dashboard.gif -->
+![Performance Dashboard: bar charts of TTFB, FCP, LCP, CLS, FID, DCL and Load for the next, react, solid and svelte apps](docs/images/performance-dashboard.png)
+
+<sub>Real Web Vitals collected from the running React, Solid, Svelte and Next.js apps.</sub>
 
 ## Highlights
 
@@ -129,6 +131,8 @@ async promo codes, a checkout timer and optimistic updates. The same ideas are
 reimplemented in the other frameworks, e.g. the Phoenix cart lives in the LiveView
 process instead of a client store.
 
+![The Gauntlet: three cart panels above a grid of product cards, with three items in the React Context cart](docs/images/gauntlet.png)
+
 ### The Lab
 Self-contained demos under `web-react` → *The Lab*:
 
@@ -137,6 +141,17 @@ Self-contained demos under `web-react` → *The Lab*:
 - **Paint Breakdown**: reloads a sandboxed page and plots TTFB, FP, FCP and LCP live, outlining the element behind each metric and flashing layout shifts.
 - **Streaming vs. Buffered**: a real chunked HTTP stream next to a buffered response of the same data.
 - **Loading & Memory**: eager, `React.lazy` and prefetch-on-hover loading, with stopwatches and a live JS heap sparkline (Chromium only).
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/lab-streaming.png" alt="Streaming vs. Buffered lab: the streamed panel shows items arriving every 250ms while the buffered panel shows them all at 2028ms"></td>
+<td width="50%"><img src="docs/images/lab-loading.png" alt="Loading and Memory lab: eager, lazy and prefetch-on-hover widgets with their stopwatch timings and a live JS heap readout"></td>
+</tr>
+<tr>
+<td align="center"><sub>Streaming vs. Buffered</sub></td>
+<td align="center"><sub>Loading &amp; Memory</sub></td>
+</tr>
+</table>
 
 ### Performance Dashboard
 `web-react` → *Dashboard* (`/performance-dashboard`) reads `GET /telemetry` and charts
