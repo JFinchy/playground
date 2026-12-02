@@ -52,5 +52,5 @@ state handling side by side.
 Vitals (TTFB/FCP/LCP/CLS/FID/DCL/Load) collected from every frontend as
 you browse them, charted per framework for comparison.
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's built, in progress, and
+See [`docs/CHALLENGES.md`](docs/CHALLENGES.md) for the benchmark challenge specs and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's built, in progress, and
 planned next.

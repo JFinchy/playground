@@ -89,3 +89,27 @@ Goal: go beyond after-the-fact numbers — live, on-screen demonstrations of the
 - [x] **Loading & Memory Strategies (`/lab/loading`):** `apps/web-react/src/lab/loading/LoadingMemoryDemo.tsx` compares the same "heavy" widget loaded three ways — eager static import (`EagerWidget.tsx`), `React.lazy` + `Suspense` (`LazyWidget.tsx`, first code-splitting in this app), and manual `import()` on hover (`PrefetchWidget.tsx`) — each in its own real chunk, with a click-to-visible stopwatch, a static pros/cons table, and a live `performance.memory` heap sparkline (Chromium-only, with a fallback message elsewhere). Verified live: eager 0ms, lazy ~173ms load gap, prefetch-on-hover ~178ms absorbed before an instant 0ms click.
 
 **Scope note:** built entirely inside `web-react` rather than as a new app or spread across frameworks — `web-solid`/`web-svelte` have no comparable demo-section scaffolding, and the streaming demo's authenticity comes from real HTTP chunked transfer (framework-agnostic), not from Next.js SSR. A cross-framework version — e.g. a real Suspense/SSR streaming demo in `web-next` — is a reasonable future follow-up, not started here.
+
+## Phase 7: Advanced Gauntlet & UI Benchmarks
+Full specs: [`docs/CHALLENGES.md`](CHALLENGES.md).
+
+- [ ] **Challenge 1: The "Stock Tsunami" (High-Frequency Reactivity)** — see also the "Stock Tsunami" item in Phase 6 (same challenge, not duplicated here).
+    - Implement mock WebSocket / Stock ticker backend simulation.
+    - Build stock ticker display grids in React (optimized vs. naive), SolidJS, Svelte, and Leptos.
+    - Add FPS/lag/render-count telemetry controls.
+- [ ] **Challenge 2: The "Offline-First Sync Engine" (Async State Orchestration)**
+    - Implement Client Offline status switcher.
+    - Integrate LocalStorage/IndexedDB mutation queue.
+    - Write online connection polling & automatic sequential sync engine.
+- [ ] **Challenge 3: The "Dynamic PC Builder" (Deep Reactive Dependency Graphs)**
+    - Add CPU, Motherboard, GPU, RAM, PSU categorization fields to DB.
+    - Seed compatible hardware components (e.g., matching socket types and power constraints).
+    - Implement declarative logic rules for parts verification inside each frontend.
+- [ ] **Challenge 4: The "Progressive Enhancement Checkout" (SSR vs. SPAs)**
+    - Implement a Next.js Server Components and Server Actions checkout wizard.
+    - Create comparative client-only multi-step forms in React, Solid, and Svelte.
+- [ ] **Challenge 5: The "WASM Heavy Cruncher" (Multi-threaded Data Analysis)**
+    - Create a 100k sales orders dataset generator.
+    - Build Web Worker data crunchers in JS and a native parallel WebAssembly implementation.
+- [ ] **Challenge 6: The "Framework Performance & Web Vitals Analytics Dashboard" (Telemetry & Viz)** — mostly done in Phase 6 (telemetry model, ingestion API, `web-vitals` instrumentation, comparison dashboard). Remaining:
+    - [ ] Build the headless Playwright/Lighthouse test runner (`scripts/run-audits.ts`) to capture web vitals and post them to the database (tracked in Phase 6).
