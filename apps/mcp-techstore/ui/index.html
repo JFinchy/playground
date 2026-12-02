@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TechStore Cart</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --fg: #18181b;
+        --muted: #71717a;
+        --line: #e4e4e7;
+        --accent: #2563eb;
+        --accent-fg: #ffffff;
+        --success: #16a34a;
+        --danger: #dc2626;
+        --surface: #fafafa;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #18181b;
+          --fg: #fafafa;
+          --muted: #a1a1aa;
+          --line: #3f3f46;
+          --accent: #3b82f6;
+          --surface: #27272a;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 16px;
+        font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+      .handle {
+        font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 55%;
+      }
+      .items { border-top: 1px solid var(--line); }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .item img {
+        width: 40px; height: 40px;
+        border-radius: 6px;
+        object-fit: cover;
+        background: var(--surface);
+        flex: none;
+      }
+      .item .meta { flex: 1 1 auto; min-width: 0; }
+      .item .name {
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .item .unit { color: var(--muted); font-size: 12px; }
+      .item .line { font-variant-numeric: tabular-nums; font-weight: 600; }
+      .qty { display: flex; align-items: center; gap: 4px; }
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--fg);
+        border-radius: 6px;
+        padding: 3px 8px;
+        cursor: pointer;
+        line-height: 1.2;
+      }
+      button:hover:not(:disabled) { background: var(--surface); }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-fg);
+        font-weight: 600;
+      }
+      button.link {
+        border: none;
+        background: none;
+        color: var(--danger);
+        padding: 2px 4px;
+        font-size: 12px;
+        text-decoration: underline;
+      }
+      .totals { margin-top: 12px; font-variant-numeric: tabular-nums; }
+      .totals .row {
+        display: flex;
+        justify-content: space-between;
+        padding: 2px 0;
+        color: var(--muted);
+      }
+      .totals .row.grand {
+        color: var(--fg);
+        font-weight: 700;
+        font-size: 15px;
+        border-top: 1px solid var(--line);
+        margin-top: 6px;
+        padding-top: 8px;
+      }
+      .totals .row.discount { color: var(--success); }
+      .promo { display: flex; gap: 6px; margin-top: 12px; }
+      .promo input {
+        flex: 1 1 auto;
+        min-width: 0;
+        font: inherit;
+        padding: 4px 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      .empty { color: var(--muted); text-align: center; padding: 24px 0; }
+      .status { margin-top: 10px; font-size: 12px; min-height: 1.2em; }
+      .status.error { color: var(--danger); }
+      .status.ok { color: var(--success); }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Cart</h1>
+      <span class="handle" id="handle"></span>
+    </header>
+
+    <div id="empty" class="empty" hidden>Your cart is empty.</div>
+    <div class="items" id="items"></div>
+
+    <div id="summary" hidden>
+      <div class="totals">
+        <div class="row"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
+        <div class="row discount" id="discount-row" hidden>
+          <span id="discount-label">Discount</span><span id="discount">-$0.00</span>
+        </div>
+        <div class="row grand"><span>Total</span><span id="total">$0.00</span></div>
+      </div>
+
+      <div class="promo">
+        <input id="promo-input" placeholder="Promo code (SAVE10, MINUS20)" autocomplete="off" />
+        <button id="promo-apply">Apply</button>
+        <button id="promo-clear" class="link" hidden>Remove</button>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <script type="module" src="./cart.ts"></script>
+  </body>
+</html>

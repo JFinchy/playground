@@ -65,6 +65,30 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
     -   **Auto-subscription:** Show how Svelte handles store subscriptions automatically (`$store`).
     -   **Timer:** Demonstrate performance.
 
-## Phase 5: Documentation & Polish
+### Phoenix App (`apps/web-phoenix`)
+- [x] **Scaffold:** Phoenix 1.8 + LiveView 1.2, Ecto mapped onto the existing Prisma SQLite file (no migration — schemas point at the `Product` table with its camelCase columns).
+- [x] **Routing:** `/`, `/product/:id`, `/lab`.
+- [x] **State:** Cart lives in the LiveView process. No client store, no localStorage.
+- [x] **The Gauntlet:**
+    -   Checkout timer via `Process.send_after` — ticks without re-rendering the page.
+    -   Promo codes via an async `Task` messaging back into the LiveView.
+    -   `/lab` demonstrates LiveView Streams and documents the diff-vs-re-render contrast against React Context.
+- [ ] **Cart persistence across reloads** (currently resets — the honest trade-off of server-held state).
+
+## Phase 5: The Agent Interface (`apps/mcp-techstore`)
+A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM.
+
+- [x] **Phase 1 — Tools:**
+    -   11 tools over Streamable HTTP (stateless transport, fresh server per request).
+    -   The REST/tRPC/GraphQL adapter switch as a `backend` tool argument.
+    -   `compare_backends` — fetches over all three, reports latency, payload size, and agreement.
+    -   Cart as an opaque `bsk_<uuid>` handle, since MCP has no session.
+    -   `GET /trace` — raw JSON-RPC frames in both directions, for watching the protocol.
+    -   `scripts/smoke.ts` — end-to-end test driving a real MCP client.
+- [ ] **Phase 2 — Resources:** Prisma schema, GraphQL SDL (live introspection), OpenAPI document, and tRPC router served as readable MCP resources.
+- [ ] **Phase 3 — MCP Apps:** a `ui://` cart panel rendered as an interactive sandboxed iframe inside the conversation.
+- [ ] **Stretch:** `apps/api-mcp` — the same protocol placed as a *peer backend* talking straight to Prisma, to compare against this consumer-side placement.
+
+## Phase 6: Documentation & Polish
 - [ ] **Usage Guide:** How to run/switch apps.
 - [ ] **Comparison Report:** Markdown file documenting the bundle sizes and dev experience differences.

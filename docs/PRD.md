@@ -28,6 +28,14 @@ A unified monorepo containing a single "source of truth" database (SQLite) acces
 | `apps/web-svelte` | SvelteKit | CSS Modules | Svelte Runes/Stores, compile-time reactivity. |
 | `apps/web-vue` | Vue 3 | Plain CSS | Composition API, Mutable reactivity + VDOM. |
 | `apps/web-leptos` | Rust (Leptos) | Tailwind (CDN) | **The Curve Ball:** WASM-based Signals, fine-grained reactivity matching SolidJS performance but in Rust. |
+| `apps/web-phoenix` | Elixir (Phoenix LiveView) | Tailwind + daisyUI | **No client store at all:** cart state lives in a server process, diffed over WebSocket. The timer ticks without re-rendering the page. |
+
+### 3.3 Agent-Facing Consumers (The Other Axis)
+Every app above renders pixels for a human. This one renders *affordances for a model* — the same domain, expressed as tool schemas.
+
+| App | Technology | Key Demo |
+| :--- | :--- | :--- |
+| `apps/mcp-techstore` | Model Context Protocol (JSON-RPC over Streamable HTTP) | Consumes all three APIs behind one adapter, so an agent can compare protocols at runtime. Cart state round-trips as an opaque handle because MCP has no session. Serves its own UI back into the conversation via MCP Apps. |
 
 ## 4. Key Features & User Stories
 
@@ -75,6 +83,14 @@ Designed to expose the trade-offs between different state management paradigms.
 4.  **Optimistic Updates (Server Sync)**
     -   *Challenge:* When adding an item, show it instantly in the UI while the API request is pending. If the API fails (simulated), roll it back.
     -   *Comparison:* **TanStack Query** (`onMutate` + `onError`) vs Manual State Management.
+
+### 4.5 The Agent Consumer (MCP)
+- **User Story:** As a developer, I want to drive the same store from an LLM client and feel where the seams are when the consumer has no screen and no session.
+- **Tech Goals:**
+    -   **The Switch, again:** the REST/tRPC/GraphQL adapter becomes a tool argument, so "fetch this over GraphQL, then REST, and compare the payloads" is a single conversation.
+    -   **State without a session:** MCP has no per-connection state, so the cart is an opaque handle the *model* carries between calls. Compare against the three React cart implementations — localStorage, Zustand middleware, and Context are all unavailable.
+    -   **Contracts as resources:** the Prisma schema, GraphQL SDL, OpenAPI document, and tRPC router served as readable MCP resources, so the four paradigms can be inspected side by side.
+    -   **UI back into the conversation:** an MCP App (`ui://`) renders the cart as an interactive panel in a sandboxed iframe, closing the loop from agent-driven tools back to pixels.
 
 ## 5. Non-Functional Requirements
 - **Performance:** All apps must score 90+ on Lighthouse (excluding deliberately heavy "Lab" pages).
