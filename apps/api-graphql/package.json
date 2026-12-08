@@ -8,16 +8,16 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "graphql": "latest",
-    "graphql-yoga": "latest",
-    "@pothos/core": "latest",
-    "@pothos/plugin-prisma": "latest",
+    "graphql": "^17.0.2",
+    "graphql-yoga": "^5.18.0",
+    "@pothos/core": "^4.12.0",
+    "@pothos/plugin-prisma": "^4.14.0",
     "@techstore/db": "workspace:*",
     "@techstore/types": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "latest",
-    "tsx": "latest",
-    "typescript": "latest"
+    "@types/node": "^25.2.3",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3"
   }
 }

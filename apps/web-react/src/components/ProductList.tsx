@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Product } from "@techstore/types";
 import { getApi } from "../lib/api";
 import { useCartContext } from "../context/CartContext";
 import { useCartStore } from "../lib/store";
@@ -24,7 +25,7 @@ export function ProductList() {
   // Strategy 3: Query
   const { mutate: addItemQuery } = useAddToCartMutation();
 
-  const handleAddToCart = (product: any) => {
+  const handleAddToCart = (product: Product) => {
     switch (strategy) {
       case "context":
         addItemContext(product);

@@ -6,6 +6,7 @@
 
 **One store. Six frontends. Three API styles. Real performance numbers.**
 
+[![CI](https://github.com/JFinchy/playground/actions/workflows/ci.yml/badge.svg)](https://github.com/JFinchy/playground/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
 ![SolidJS](https://img.shields.io/badge/SolidJS-2C4F7C?logo=solid&logoColor=white)
@@ -81,7 +82,7 @@ flowchart LR
 | `web-solid` | [4001](http://localhost:4001) | Vite + SolidJS |
 | `web-svelte` | [4002](http://localhost:4002) | SvelteKit |
 | `web-next` | [4003](http://localhost:4003) | Next.js |
-| `web-leptos` | [4004](http://localhost:4004) | Rust/WASM, served by `trunk` |
+| `web-leptos` | [4004](http://localhost:4004) | Rust/WASM, served by `trunk` (still on hardcoded mock products) |
 | `web-phoenix` | [4005](http://localhost:4005) | Phoenix 1.8 + LiveView, Ecto on the Prisma SQLite file |
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |
@@ -169,6 +170,47 @@ and an interactive cart panel (`show_cart`). Details in its
 screenshot, with remote images stubbed and animations and live counters neutralised.
 A contact sheet tiles all apps for eyeballing. Details in the [e2e README](e2e/README.md).
 
+## Metrics
+
+### Client bundle size
+
+Production builds, measured 2026-12-08. Sizes are the JS, CSS and WASM each app ships
+to the browser, summed across all routes and gzipped at level 9.
+
+| App | gzip | raw | Note |
+| --- | ---: | ---: | --- |
+| `web-solid` | 39 KB | 131 KB | |
+| `web-svelte` | 61 KB | 171 KB | SvelteKit client output |
+| `web-leptos` | 206 KB | 722 KB | 198 KB of that is the WASM binary (release build) |
+| `web-next` | 240 KB | 859 KB | Includes the Next.js/React runtime |
+| `web-react` | 309 KB | 1,053 KB | Also carries the Lab, the Recharts dashboard and three cart strategies |
+
+These apps are **not feature-equivalent yet** (see the roadmap), so read this as "what each
+app costs today", not as a framework verdict. `web-react` does the most; the Gauntlet
+parity work in Phase 4 is what will make the comparison fair.
+
+### Codebase
+
+Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockfiles and vendored assets:
+
+| Package | Lines | | Package | Lines |
+| --- | ---: | --- | --- | ---: |
+| `web-phoenix` | 2,656 | | `web-svelte` | 605 |
+| `web-react` | 2,499 | | `e2e` | 393 |
+| `mcp-techstore` | 2,412 | | `packages/types` | 176 |
+| `web-solid` | 710 | | `api-rest` | 96 |
+| `web-leptos` | 604 | | `api-graphql` | 70 |
+| `web-next` | 509 | | `api-trpc` | 50 |
+| | | | `packages/db` | 37 |
+
+About 11,400 lines in total, across 13 packages and 6 languages. The three APIs are tiny
+by design: they are thin layers over one shared Prisma package.
+
+### Web Vitals
+
+Live numbers come from your own sessions. Open the apps, then the Dashboard. A fresh
+clone starts empty; the automated audit runner on the roadmap will fill it in reproducibly.
+
 ## Project structure
 
 ```text
@@ -182,6 +224,7 @@ packages/
   types/                                 # Zod schemas + Web Vitals tracker
 e2e/                                     # Playwright visual regression
 docs/                                    # ROADMAP.md, CHALLENGES.md, PRD.md
+manual-testing-inbox/                    # what still needs a human click-through
 ```
 
 ## Roadmap
@@ -194,6 +237,12 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [x] Web Vitals telemetry and comparison dashboard
 - [x] Phoenix LiveView app and MCP tools/resources
 - [x] Playwright visual-regression harness
+- [x] CI: every package builds and lints on each push and pull request
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
+- [ ] `web-leptos` on real API data instead of mock products
 - [ ] Automated audit runner (`scripts/run-audits.ts`)
 - [ ] Benchmark challenges: Stock Tsunami, Offline-First Sync, PC Builder, SSR checkout, WASM Cruncher
+
+**Backlog:** Next.js 16.5's experimental Go route handlers (`route.go`), TypeScript 7,
+committed visual baselines, and more. See the
+[backlog in the roadmap](docs/ROADMAP.md#backlog).

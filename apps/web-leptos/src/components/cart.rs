@@ -139,7 +139,7 @@ pub fn Cart() -> impl IntoView {
                     <span>"Subtotal"</span>
                     <span>"$" {move || format!("{:.2}", total())}</span>
                 </div>
-                <Show when=move || ctx.discount.get() > 0.0 fallback=|| ()>
+                <Show when=move || { ctx.discount.get() > 0.0 } fallback=|| ()>
                     <div class="flex justify-between text-green-600">
                         <span>"Discount"</span>
                         <span>"-$" {move || format!("{:.2}", ctx.discount.get())}</span>

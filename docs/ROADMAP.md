@@ -65,6 +65,10 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
     -   **Auto-subscription:** Show how Svelte handles store subscriptions automatically (`$store`).
     -   **Timer:** Demonstrate performance.
 
+### Leptos App (`apps/web-leptos`)
+- [x] **Builds again** (2026-12-08): dropped the stale `wasm-bindgen =0.2.92` pin that held `web-sys` below what `server_fn` needs, and fixed the app's own compile errors (`Eq` derived on `f64`, missing `gloo-timers` `futures` feature, `<Show>` conditions the `view!` macro mis-parsed).
+- [ ] **Real data:** `src/api.rs` still returns three hardcoded products after a 500ms sleep. Point it at `api-rest` like the other frontends.
+
 ### Phoenix App (`apps/web-phoenix`)
 - [x] **Scaffold:** Phoenix 1.8 + LiveView 1.2, Ecto mapped onto the existing Prisma SQLite file (no migration — schemas point at the `Product` table with its camelCase columns).
 - [x] **Routing:** `/`, `/product/:id`, `/lab`.
@@ -85,13 +89,10 @@ A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM
     -   Cart as an opaque `bsk_<uuid>` handle, since MCP has no session.
     -   `GET /trace` — raw JSON-RPC frames in both directions, for watching the protocol.
     -   `scripts/smoke.ts` — end-to-end test driving a real MCP client.
-- [ ] **Phase 2 — Resources:** Prisma schema, GraphQL SDL (live introspection), OpenAPI document, and tRPC router served as readable MCP resources.
-- [ ] **Phase 3 — MCP Apps:** a `ui://` cart panel rendered as an interactive sandboxed iframe inside the conversation.
+- [x] **Phase 2 — Resources:** Prisma schema, GraphQL SDL (live introspection), OpenAPI document, and tRPC router served as readable MCP resources.
+- [x] **Phase 3 — MCP Apps:** a `ui://` cart panel rendered as an interactive sandboxed iframe inside the conversation.
 - [ ] **Stretch:** `apps/api-mcp` — the same protocol placed as a *peer backend* talking straight to Prisma, to compare against this consumer-side placement.
 
-## Phase 6: Documentation & Polish
-- [ ] **Usage Guide:** How to run/switch apps.
-- [ ] **Comparison Report:** Markdown file documenting the bundle sizes and dev experience differences.
 
 ## Phase 6: Framework Performance & Web Vitals Analytics
 Goal: instrument each frontend to record real Web Vitals, then compare frameworks empirically.
@@ -137,3 +138,19 @@ Full specs: [`docs/CHALLENGES.md`](CHALLENGES.md).
     - Build Web Worker data crunchers in JS and a native parallel WebAssembly implementation.
 - [ ] **Challenge 6: The "Framework Performance & Web Vitals Analytics Dashboard" (Telemetry & Viz)** — mostly done in Phase 6 (telemetry model, ingestion API, `web-vitals` instrumentation, comparison dashboard). Remaining:
     - [ ] Build the headless Playwright/Lighthouse test runner (`scripts/run-audits.ts`) to capture web vitals and post them to the database (tracked in Phase 6).
+
+## Phase 8: Documentation & Polish
+- [x] **Usage Guide:** How to run/switch apps (root `README.md`).
+- [x] **Repo health pass (2026-12-08):** every package builds and lints; `"latest"` dependency ranges pinned to what was installed; TypeScript unified on 5.9; `web-solid` no longer emits `.jsx` next to its sources; GitHub Actions CI added.
+- [ ] **Comparison Report:** bundle sizes are in the README's *Metrics* section; the dev-experience write-up is still to do.
+
+## Backlog
+Not scheduled. Pick up when the phases above leave room.
+
+- [ ] **Next.js Go route handlers.** Next.js 16.5 (2026-12-02) added experimental `route.go` files compiled by Turbopack into native executables, behind `experimental.goRoutes` (Go 1.24+). Add a Go route to `web-next` beside a TypeScript one and compare latency and cold start. Needs `web-next` upgraded from 16.1 first. See the [Next.js blog post](https://nextjs.org/blog/native-languages-in-nextjs).
+- [ ] **TypeScript 7 (native Go compiler).** Pinned to 5.9 for now because `typescript-eslint` 8.x does not support TS 7. Revisit once the lint tooling does, and compare typecheck times.
+- [ ] **Commit visual baselines and run them in CI.** `e2e/tests/__screenshots__` is not committed, so `pnpm test:visual` has nothing to diff on a fresh clone.
+- [ ] **Automated Web Vitals runs.** The dashboard is empty on a fresh machine; the Phase 6 audit runner (`scripts/run-audits.ts`) fixes that.
+- [ ] **Leptos 0.6 → 0.8** and lift the `getrandom =0.2.15` pin.
+- [ ] **Seed 100+ products** (Phase 2 item; the seed currently creates 50).
+- [ ] **PRD apps never built:** `api-grpc` and `web-vue`. Build them or drop them from the PRD.
