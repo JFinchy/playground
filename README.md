@@ -37,7 +37,7 @@ It also ships an **MCP server** so an LLM can use the store as a tool.
 | --- | --- |
 | **Six frontends, one domain** | Same catalogue and cart in React, Solid, SvelteKit, Next.js, Leptos and Phoenix LiveView, each with its own styling engine. |
 | **Three backends, one schema** | `api-rest`, `api-trpc` and `api-graphql` all sit on one shared Prisma/SQLite package. |
-| **Live Web Vitals** | Frontends report TTFB, FCP, LCP, CLS, FID, DCL and Load to `POST /telemetry`; the dashboard charts them per framework. |
+| **Live Web Vitals** | Frontends report TTFB, FCP, LCP, CLS, INP, DCL and Load to `POST /telemetry`; the dashboard charts them per framework. |
 | **The Lab** | Interactive demos: concurrent rendering, tearing, paint timing, streaming, lazy loading and memory. |
 | **Agent interface** | `mcp-techstore` exposes the store as MCP tools, resources and an in-chat cart panel. |
 | **Visual regression** | A Playwright harness diffs each app against its own baseline screenshot. |

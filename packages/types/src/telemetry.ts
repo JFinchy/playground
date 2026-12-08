@@ -2,7 +2,9 @@ import { z } from "zod";
 
 export const PerformanceMetricSchema = z.object({
   framework: z.string().min(1),
-  metricName: z.enum(["TTFB", "FCP", "LCP", "CLS", "FID", "DCL", "Load"]),
+  // INP replaced FID as a Core Web Vital in March 2024. FID is still accepted so
+  // rows recorded before the switch (and any old client) keep validating.
+  metricName: z.enum(["TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load", "FID"]),
   value: z.number(),
   path: z.string().min(1),
   testSession: z.string().uuid(),
@@ -59,8 +61,13 @@ export function initPerformanceTracker(framework: string) {
     buffer.push({ framework, metricName, value, path, testSession: sessionId });
   };
 
+  // Chrome can deliver the navigation entry twice to an observer registered
+  // before the load event (seen in web-react), so record it once.
+  let navigationRecorded = false;
   new PerformanceObserver((list) => {
     for (const entry of list.getEntriesByType("navigation") as PerformanceNavigationTiming[]) {
+      if (navigationRecorded) continue;
+      navigationRecorded = true;
       record("TTFB", entry.responseStart);
       record("DCL", entry.domContentLoadedEventEnd);
       record("Load", entry.loadEventEnd);
@@ -91,21 +98,34 @@ export function initPerformanceTracker(framework: string) {
   });
   clsObserver.observe({ type: "layout-shift", buffered: true });
 
-  const fidObserver = new PerformanceObserver((list) => {
-    const entry = list.getEntries()[0] as
-      | (PerformanceEntry & { processingStart: number })
-      | undefined;
-    if (entry) record("FID", entry.processingStart - entry.startTime);
+  // INP: the slowest interaction on the page (input to next paint). Event
+  // Timing entries sharing an interactionId belong to one interaction, so take
+  // each interaction's longest entry, then the worst interaction. Web Vitals
+  // uses the 98th percentile; with fewer than 50 interactions that is the max.
+  const interactions = new Map<number, number>();
+  const inpObserver = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries() as (PerformanceEntry & { interactionId?: number })[]) {
+      if (!entry.interactionId) continue;
+      const prev = interactions.get(entry.interactionId) ?? 0;
+      interactions.set(entry.interactionId, Math.max(prev, entry.duration));
+    }
   });
-  fidObserver.observe({ type: "first-input", buffered: true });
+  try {
+    inpObserver.observe({ type: "event", buffered: true, durationThreshold: 16 } as PerformanceObserverInit);
+  } catch {
+    // Event Timing is unsupported (e.g. older Safari): INP is simply not recorded.
+  }
 
   const finalizeAndFlush = () => {
     if (flushed) return;
     flushed = true;
     lcpObserver.disconnect();
     clsObserver.disconnect();
+    inpObserver.disconnect();
     record("LCP", lcpValue);
     record("CLS", clsValue);
+    // No interaction, no INP: recording 0 would flatter the average.
+    if (interactions.size > 0) record("INP", Math.max(...interactions.values()));
     flush(buffer);
   };
 

@@ -12,11 +12,13 @@ import {
 } from "recharts";
 import { getTelemetry } from "../lib/api";
 
-const METRIC_ORDER = ["TTFB", "FCP", "LCP", "CLS", "FID", "DCL", "Load"];
+// FID last: superseded by INP in 2024, only shown if old rows are present.
+const METRIC_ORDER = ["TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load", "FID"];
 const METRIC_UNIT: Record<string, string> = {
   TTFB: "ms",
   FCP: "ms",
   LCP: "ms",
+  INP: "ms",
   FID: "ms",
   DCL: "ms",
   Load: "ms",
@@ -157,7 +159,7 @@ export function PerformanceDashboard() {
               className="bg-white rounded-xl border border-gray-200 shadow-sm p-4"
             >
               <h3 className="font-bold text-gray-900 mb-3">
-                {metricName}
+                {metricName === "FID" ? "FID (legacy)" : metricName}
                 <span className="font-normal text-gray-400 text-sm ml-1">({unit})</span>
               </h3>
               <ResponsiveContainer width="100%" height={200}>
