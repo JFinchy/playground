@@ -112,7 +112,7 @@ Goal: instrument each frontend to record real Web Vitals, then compare framework
 - [ ] **Per-interaction benchmark into telemetry:** have the audit runner click the same flow in every app and POST `getStats().lastInteraction` (mutations, elements, ms). Needs the metric enum widened (see the INP item).
 - [ ] **Component-work highlighting:** a per-framework adapter that flashes *components* as they re-run (React Profiler `onRender`, a Solid/Svelte effect counter, a Leptos effect), next to the DOM view. That puts the "render vs. DOM patch" contrast on screen directly.
 - [ ] **Toggleable app states in the panel:** move the React-only switches (cart strategy, API backend) into the shared panel where each app supports them, plus scenario toggles every app can honour: slow API (latency injection in `api-rest`), start checkout timer, Stock Tsunami on/off.
-- [ ] **Record INP, retire FID:** INP replaced FID as a Core Web Vital in 2024. The tracker and the `metricName` enum still use FID.
+- [x] **Record INP, retire FID (2026-12-08):** INP replaced FID as a Core Web Vital in 2024. The tracker now records INP (worst interaction, grouped by `interactionId`, only when there was an interaction); `FID` stays in the enum so old rows still validate, and the dashboard shows it last as "FID (legacy)".
 
 ### Interactive Performance Lab (`web-react` → The Lab)
 Goal: go beyond after-the-fact numbers — live, on-screen demonstrations of the mechanics behind Web Vitals, streaming, and loading/memory trade-offs. Lives under the existing Lab section (`apps/web-react/src/lab/`), not a new app — see rationale below.
