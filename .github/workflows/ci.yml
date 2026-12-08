@@ -23,7 +23,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @techstore/db generate
       # web-leptos needs Rust + trunk; it is checked in the rust job below.
-      - run: pnpm turbo run build lint --filter='!web-leptos'
+      - run: pnpm turbo run build lint typecheck --filter='!web-leptos'
 
   rust:
     name: Check web-leptos (Rust/WASM)

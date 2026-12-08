@@ -10,6 +10,7 @@
 
 ## Minor
 
+- [ ] `pnpm bench` on your machine - see `bench-runner.md`
 - [ ] Render counter and header flash (web-react, web-next) - see `render-counter.md`
 
 ## Backlog (passed)

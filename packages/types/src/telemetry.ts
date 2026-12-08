@@ -4,7 +4,13 @@ export const PerformanceMetricSchema = z.object({
   framework: z.string().min(1),
   // INP replaced FID as a Core Web Vital in March 2024. FID is still accepted so
   // rows recorded before the switch (and any old client) keep validating.
-  metricName: z.enum(["TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load", "FID"]),
+  metricName: z.enum([
+    "TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load", "FID",
+    // Recorded by the audit runner (e2e/scripts/run-audits.ts) from the devtools
+    // overlay: Total Blocking Time, the DOM cost of one add-to-cart click
+    // (mutations, and ms until the DOM settled), and JS heap after the flow (MB).
+    "TBT", "ClickMutations", "ClickSettle", "JSHeap",
+  ]),
   value: z.number(),
   path: z.string().min(1),
   testSession: z.string().uuid(),

@@ -12,8 +12,20 @@ import {
 } from "recharts";
 import { getTelemetry } from "../lib/api";
 
+// Web Vitals first, then the audit runner's interaction metrics (pnpm bench).
 // FID last: superseded by INP in 2024, only shown if old rows are present.
-const METRIC_ORDER = ["TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load", "FID"];
+const METRIC_ORDER = [
+  "TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load",
+  "ClickMutations", "ClickSettle", "TBT", "JSHeap",
+  "FID",
+];
+const METRIC_LABEL: Record<string, string> = {
+  ClickMutations: "DOM mutations per click",
+  ClickSettle: "Click until DOM settled",
+  TBT: "Total Blocking Time",
+  JSHeap: "JS heap after flow",
+  FID: "FID (legacy)",
+};
 const METRIC_UNIT: Record<string, string> = {
   TTFB: "ms",
   FCP: "ms",
@@ -23,12 +35,21 @@ const METRIC_UNIT: Record<string, string> = {
   DCL: "ms",
   Load: "ms",
   CLS: "score",
+  ClickMutations: "count",
+  ClickSettle: "ms",
+  TBT: "ms",
+  JSHeap: "MB",
 };
 
 // Fixed categorical order (never cycled/reassigned as filters change the
-// framework set present) — validated for adjacent-pair CVD separation.
+// framework set present). Validated with the dataviz validator in the order the
+// charts draw them (alphabetical: leptos, next, phoenix, react, solid, svelte):
+// all checks pass; worst adjacent CVD ΔE 7.8 (phoenix/next), which is legal
+// because every bar carries its framework name on the x-axis.
 const FRAMEWORK_COLOR: Record<string, string> = {
+  leptos: "#ee7fac",
   next: "#2a78d6",
+  phoenix: "#7b2cbf",
   react: "#eb6834",
   solid: "#1baf7a",
   svelte: "#eda100",
@@ -159,9 +180,15 @@ export function PerformanceDashboard() {
               className="bg-white rounded-xl border border-gray-200 shadow-sm p-4"
             >
               <h3 className="font-bold text-gray-900 mb-3">
-                {metricName === "FID" ? "FID (legacy)" : metricName}
+                {METRIC_LABEL[metricName] ?? metricName}
                 <span className="font-normal text-gray-400 text-sm ml-1">({unit})</span>
               </h3>
+              {rows.every((row) => row.avgValue === 0) ? (
+                // Recharts would draw an empty plot on an arbitrary 0-4 axis.
+                <div className="h-[200px] flex items-center justify-center text-sm text-gray-500">
+                  0 {unit === "score" ? "" : unit} for every framework
+                </div>
+              ) : (
               <ResponsiveContainer width="100%" height={200}>
                 <BarChart data={rows} barCategoryGap="20%">
                   <CartesianGrid vertical={false} stroke={CHART_GRID} />
@@ -194,6 +221,7 @@ export function PerformanceDashboard() {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
+              )}
             </div>
           ))}
         </div>

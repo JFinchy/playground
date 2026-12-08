@@ -8,10 +8,14 @@
     "test:visual:update": "playwright test --update-snapshots",
     "contact-sheet": "tsx scripts/contact-sheet.ts",
     "report": "playwright show-report playwright-report",
-    "install:browsers": "playwright install chromium"
+    "install:browsers": "playwright install chromium",
+    "bench": "tsx scripts/run-audits.ts",
+    "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
+    "@techstore/devtools": "workspace:*",
+    "@techstore/types": "workspace:*",
     "@types/node": "^26.1.2",
     "tsx": "^4.23.1",
     "typescript": "~5.9.3"
