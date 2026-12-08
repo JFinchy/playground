@@ -158,6 +158,30 @@ Self-contained demos under `web-react` → *The Lab*:
 `web-react` → *Dashboard* (`/performance-dashboard`) reads `GET /telemetry` and charts
 average Web Vitals per framework, with Path and Test Session filters.
 
+### Devtools overlay
+Every app, Leptos and Phoenix included, carries the same floating **devtools** pill
+(bottom right, or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>). It comes from
+`packages/devtools`, which watches the real DOM instead of any framework's internals,
+so it behaves the same everywhere:
+
+- **Highlight DOM updates:** outlines every element that changes, colored by how often
+  it changes (violet once, then blue, amber, and red for constant churn).
+- **Metrics HUD:** FPS, DOM mutations per second, long tasks and Total Blocking Time,
+  JS heap, live LCP, CLS and INP, and the **DOM cost of your last click** (mutations,
+  elements touched, milliseconds to the next frame).
+- **Flash layout shifts** and **outline the LCP element**.
+
+Toggles persist per app in `localStorage`. The overlay stays off under automation so
+visual baselines stay clean; force it with `?devtools=1` or hide it with `?devtools=0`.
+
+![Devtools overlay on web-react: violet outlines on the cart count, price and item list that just changed, a dashed red box where the product grid shifted, and the metrics HUD reporting the last click's DOM cost](docs/images/devtools-overlay.png)
+
+> **Reading it alongside the "Renders" counter.** The overlay shows what each framework
+> did to the DOM; the in-app *Renders* counter shows how much component code ran to
+> get there. Start the checkout timer under React Context and the header re-renders
+> every second while the overlay shows only the timer text changing. That gap is the
+> whole VDOM-vs-signals story in one screen.
+
 ### MCP TechStore server
 `apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 11 tools
 (including `compare_backends`, which compares latency, payload size and agreement
@@ -221,6 +245,7 @@ apps/
   web-next/  web-leptos/  web-phoenix/   # Next.js, Rust/WASM, Elixir
 packages/
   db/                                    # Prisma schema (SQLite) + seed
+  devtools/                              # shared DOM-update overlay + metrics HUD
   types/                                 # Zod schemas + Web Vitals tracker
 e2e/                                     # Playwright visual regression
 docs/                                    # ROADMAP.md, CHALLENGES.md, PRD.md

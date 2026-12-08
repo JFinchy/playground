@@ -3,11 +3,13 @@
   import '../app.css';
   import { onMount } from 'svelte';
   import { initPerformanceTracker } from '@techstore/types';
+  import { initDevtools } from '@techstore/devtools';
   import Header from '$lib/components/Header.svelte';
   import CartDrawer from '$lib/components/CartDrawer.svelte';
 
   onMount(() => {
     initPerformanceTracker('svelte');
+    initDevtools('svelte');
   });
 </script>
 

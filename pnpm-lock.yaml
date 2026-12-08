@@ -160,10 +160,17 @@ importers:
         specifier: ^2.3.3
         version: 2.3.3(vite@8.2.0(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.1))
 
-  apps/web-leptos: {}
+  apps/web-leptos:
+    dependencies:
+      '@techstore/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
 
   apps/web-next:
     dependencies:
+      '@techstore/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
       '@techstore/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -219,6 +226,9 @@ importers:
       '@tanstack/react-router':
         specifier: ^1.160.0
         version: 1.160.0(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      '@techstore/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
       '@techstore/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -301,6 +311,9 @@ importers:
       '@solidjs/router':
         specifier: ^0.15.4
         version: 0.15.4(solid-js@1.9.10)
+      '@techstore/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
       '@techstore/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -326,6 +339,9 @@ importers:
 
   apps/web-svelte:
     dependencies:
+      '@techstore/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
       '@techstore/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -391,6 +407,15 @@ importers:
       tsx:
         specifier: ^4.21.0
         version: 4.23.1
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/devtools:
+    devDependencies:
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@2.6.1)(postcss@8.5.25)(tsx@4.23.1)(typescript@5.9.3)
       typescript:
         specifier: ~5.9.3
         version: 5.9.3

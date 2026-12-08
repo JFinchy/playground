@@ -18,8 +18,10 @@ import { StateViewer } from './components/StateViewer'
 import { Header } from './components/Header'
 import { PerformanceDashboard } from './components/PerformanceDashboard'
 import { initPerformanceTracker } from '@techstore/types'
+import { initDevtools } from '@techstore/devtools'
 
 initPerformanceTracker('react')
+initDevtools('react')
 
 // Create a client
 const queryClient = new QueryClient()

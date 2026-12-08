@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@solidjs/router": "^0.15.4",
+    "@techstore/devtools": "workspace:*",
     "@techstore/types": "workspace:*",
     "solid-js": "^1.9.10"
   },
