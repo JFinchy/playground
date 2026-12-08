@@ -27,9 +27,9 @@ collected from the frontends, a comparison **performance dashboard**, and a set 
 **interactive demos** that make rendering, streaming and loading trade-offs visible.
 It also ships an **MCP server** so an LLM can use the store as a tool.
 
-![Performance Dashboard: bar charts of TTFB, FCP, LCP, CLS, FID, DCL and Load for the next, react, solid and svelte apps](docs/images/performance-dashboard.png)
+![Performance Dashboard: one benchmark session comparing leptos, next, phoenix, react, solid and svelte across TTFB, FCP, LCP, CLS, INP, DCL, Load, DOM mutations per click, click-until-settled, Total Blocking Time and JS heap](docs/images/performance-dashboard.png)
 
-<sub>Real Web Vitals collected from the running React, Solid, Svelte and Next.js apps.</sub>
+<sub>One <code>pnpm bench</code> session: the same load-and-add-to-cart flow in all six apps, measured the same way.</sub>
 
 ## Highlights
 
@@ -113,10 +113,11 @@ Then open <http://localhost:4000>.
 | `pnpm dev` | `web-react` + `api-rest` + `api-trpc` + `api-graphql` |
 | `pnpm dev:all` | Every app above, plus Solid, Svelte, Next, Leptos and the MCP server (not Phoenix) |
 | `pnpm dev:mcp` | `mcp-techstore` + the three APIs |
-| `pnpm build` / `pnpm lint` / `pnpm clean` | Turbo pipelines across the workspace |
+| `pnpm build` / `pnpm lint` / `pnpm typecheck` / `pnpm clean` | Turbo pipelines across the workspace |
 | `pnpm test:visual` | Playwright visual-regression run |
 | `pnpm test:visual:update` | Re-record baseline screenshots |
 | `pnpm contact-sheet` | Tile every app's home page into one image |
+| `pnpm bench` | Benchmark every running app and post the results to the Dashboard (`RUNS=10`, `APPS=web-react,web-solid`) |
 | `cd apps/web-phoenix && mix setup && mix phx.server` | Run the Phoenix app |
 
 `web-leptos` needs `trunk` on your `PATH`; its first build compiles Rust and takes a while.
@@ -230,10 +231,34 @@ Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockf
 About 11,400 lines in total, across 13 packages and 6 languages. The three APIs are tiny
 by design: they are thin layers over one shared Prisma package.
 
-### Web Vitals
+### Benchmarks (`pnpm bench`)
 
-Live numbers come from your own sessions. Open the apps, then the Dashboard. A fresh
-clone starts empty; the automated audit runner on the roadmap will fill it in reproducibly.
+`pnpm bench` drives the same flow through every running app: a cold load, then one
+add-to-cart click once the page is idle. It records Web Vitals and the click's DOM
+cost, then posts everything to the Dashboard as one *Test Session*. Each app gets a
+discarded warm-up visit and five measured runs; the table shows medians.
+
+| App | FCP | LCP | INP | DOM mutations per click | Click until DOM settled | TBT | JS heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `web-solid` | 192 ms | 204 ms | 32 ms | 8 | 22 ms | 0 ms | 9.5 MB |
+| `web-svelte` | 36 ms | 264 ms | 32 ms | 9 | 22 ms | 0 ms | 9.5 MB |
+| `web-next` | 88 ms | 88 ms | 32 ms | 3 | 23 ms | 34 ms | 17.4 MB |
+| `web-phoenix` | 76 ms | 76 ms | 24 ms | 34 | 33 ms | 0 ms | 9.5 MB |
+| `web-leptos` | 636 ms | 1,644 ms | 56 ms | 12 | 44 ms | 30 ms | 11.3 MB |
+| `web-react` | 296 ms | 396 ms | 64 ms | 11 | 52 ms | 163 ms | 22 MB |
+
+**These are dev-server numbers** (measured 2026-12-08), so read them as relative and
+with care:
+
+- **React** pays for dev mode: StrictMode and an unminified build. Its 163 ms TBT is one
+  long startup task, not the click.
+- **Leptos** is served as a debug WASM build, and its mock data sleeps 500 ms before
+  rendering. That is most of its LCP.
+- **Next.js** and **Phoenix** render on the server, which is why their first paint is early.
+- **Phoenix's 34 mutations** are LiveView's DOM patcher reusing nodes when the cart
+  drawer opens (see the roadmap), even though it settles in 33 ms over a local socket.
+
+Live numbers from your own browsing land in the same Dashboard under their own sessions.
 
 ## Project structure
 
@@ -265,7 +290,7 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [x] CI: every package builds and lints on each push and pull request
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
 - [ ] `web-leptos` on real API data instead of mock products
-- [ ] Automated audit runner (`scripts/run-audits.ts`)
+- [x] Automated benchmark runner (`pnpm bench`)
 - [ ] Benchmark challenges: Stock Tsunami, Offline-First Sync, PC Builder, SSR checkout, WASM Cruncher
 
 **Backlog:** Next.js 16.5's experimental Go route handlers (`route.go`), TypeScript 7,

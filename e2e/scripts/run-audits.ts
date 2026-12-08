@@ -1,0 +1,278 @@
+/**
+ * Automated audit runner: the same flow in every app, measured the same way,
+ * posted to the Performance Dashboard as one test session.
+ *
+ *   pnpm bench                           # every app that responds, 5 runs each
+ *   RUNS=10 APPS=web-react,web-solid pnpm bench
+ *
+ * Per app: one untimed warm-up visit (dev servers compile on first request),
+ * then RUNS cold runs, each in a fresh browser context:
+ *   1. load "/" and wait for the product grid,
+ *   2. read load metrics (TTFB, FCP, DCL, Load, LCP, CLS),
+ *   3. wait for the page to go idle, click the first "Add" button and
+ *      wait for the DOM to settle,
+ *   4. read the click's DOM cost, INP, Total Blocking Time and JS heap.
+ *
+ * Measurements come from the browser's own Performance APIs and the shared
+ * devtools overlay (packages/devtools), which runs with every visual feature
+ * off: it measures, it does not draw. Remote images are stubbed so a slow image
+ * host cannot masquerade as a slow framework, and the apps' own telemetry POSTs
+ * are blocked so audit browsers do not leak "live" rows into the dashboard.
+ *
+ * It measures whatever is listening on the ports: normally dev servers. Compare
+ * apps within one session; do not compare these numbers with production ones.
+ */
+import { chromium, type Browser } from "@playwright/test";
+// Type-only: brings in the window.__techstoreDevtools declaration.
+import type {} from "@techstore/devtools";
+import type { PerformanceMetric } from "@techstore/types";
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { baseUrl, selectedApps, type TargetApp } from "../apps";
+import { stubRemoteImages } from "../stabilize";
+
+const RUNS = Number(process.env.RUNS ?? 5);
+const API_URL = process.env.API_URL ?? "http://localhost:3001";
+const OUT_DIR = path.join(import.meta.dirname, "..", "bench-results");
+const DEVTOOLS_KEY = "techstore-devtools:v1";
+const ADD_BUTTON = /^add/i;
+const QUIET_MS = 500;
+
+type MetricName = PerformanceMetric["metricName"];
+type Sample = Partial<Record<MetricName, number>>;
+
+// window.__techstoreDevtools is declared by @techstore/devtools.
+declare global {
+  interface Window {
+    liveSocket?: { isConnected(): boolean };
+  }
+}
+
+/** Order and units for the printed table; also the order metrics are posted in. */
+const COLUMNS: [MetricName, string][] = [
+  ["TTFB", "ms"],
+  ["FCP", "ms"],
+  ["LCP", "ms"],
+  ["CLS", ""],
+  ["Load", "ms"],
+  ["ClickMutations", ""],
+  ["ClickSettle", "ms"],
+  ["INP", "ms"],
+  ["TBT", "ms"],
+  ["JSHeap", "MB"],
+];
+
+async function reachable(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    return res.status < 400;
+  } catch {
+    return false;
+  }
+}
+
+/** framework id as the in-app tracker reports it: "web-react" -> "react". */
+const frameworkOf = (app: TargetApp) => app.name.replace(/^web-/, "");
+
+/**
+ * Resolves once the page is idle: no long task AND no DOM mutation for
+ * `quietMs` (or after `capMs`). Both matter: a click that lands behind startup
+ * work (React dev mode's ~140ms long task) or beside a late async render (the
+ * simulated TanStack Query cart resolving 500ms after mount) would count that
+ * unrelated work as the click's cost.
+ * Built as a string: tsx/esbuild wraps named inner functions in a `__name()`
+ * helper that does not exist inside the page, so a closure would throw there.
+ */
+const waitForQuietMainThread = (quietMs: number, capMs: number) => `
+  new Promise((resolve) => {
+    let lastEnd = 0;
+    for (const t of performance.getEntriesByType("longtask")) lastEnd = Math.max(lastEnd, t.startTime + t.duration);
+    try {
+      new PerformanceObserver((list) => {
+        for (const t of list.getEntries()) lastEnd = Math.max(lastEnd, t.startTime + t.duration);
+      }).observe({ type: "longtask" });
+    } catch (e) { /* longtask unsupported: fall back to the time checks */ }
+    let lastMutation = performance.now();
+    new MutationObserver(() => { lastMutation = performance.now(); })
+      .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    const start = performance.now();
+    (function check() {
+      const now = performance.now();
+      const quiet = now - lastEnd >= ${quietMs} && now - lastMutation >= ${quietMs};
+      if (quiet || now - start >= ${capMs}) resolve(undefined);
+      else setTimeout(check, 50);
+    })();
+  })`;
+
+async function measure(browser: Browser, app: TargetApp): Promise<Sample> {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    deviceScaleFactor: 1,
+  });
+  // Overlay on (it is off under automation by default) with every visual feature off.
+  await context.addInitScript((key) => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({ open: false, highlight: false, hud: false, layoutShifts: false, lcp: false }),
+    );
+  }, DEVTOOLS_KEY);
+  const page = await context.newPage();
+  try {
+    await stubRemoteImages(page);
+    await page.route("**/telemetry", (route) =>
+      route.request().method() === "POST" ? route.abort() : route.continue(),
+    );
+
+    await page.goto(`${baseUrl(app)}/?devtools=1`, { waitUntil: "load", timeout: 60_000 });
+    const add = page.getByRole("button", { name: ADD_BUTTON }).first();
+    await add.waitFor({ state: "visible", timeout: 30_000 });
+    // LiveView ignores clicks until its socket is up.
+    await page.waitForFunction(() => !window.liveSocket || window.liveSocket.isConnected(), null, {
+      timeout: 15_000,
+    });
+    await page.waitForTimeout(500); // let LCP and late layout shifts land
+    // Click only once the page is idle, so "click cost" is the click's alone.
+    await page.evaluate(waitForQuietMainThread(QUIET_MS, 10_000));
+
+    const load = await page.evaluate(() => {
+      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+      const fcp = performance.getEntriesByName("first-contentful-paint")[0];
+      const stats = window.__techstoreDevtools!.getStats();
+      return {
+        TTFB: nav.responseStart,
+        DCL: nav.domContentLoadedEventEnd,
+        Load: nav.loadEventEnd,
+        FCP: fcp?.startTime,
+        LCP: stats.lcp ?? undefined,
+        CLS: stats.cls,
+        before: JSON.stringify(stats.lastInteraction),
+      };
+    });
+
+    await add.click();
+    await page.waitForFunction(
+      (prev) => {
+        const li = window.__techstoreDevtools?.getStats().lastInteraction;
+        return !!li && JSON.stringify(li) !== prev;
+      },
+      load.before,
+      { timeout: 10_000 },
+    );
+
+    const after = await page.evaluate(() => window.__techstoreDevtools!.getStats());
+    const { before: _before, ...loadMetrics } = load;
+    return {
+      ...loadMetrics,
+      ClickMutations: after.lastInteraction?.mutations,
+      ClickSettle: after.lastInteraction?.ms,
+      INP: after.inp ?? undefined,
+      TBT: after.tbt,
+      JSHeap: after.heapMB ?? undefined,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+function median(values: number[]): number | undefined {
+  if (values.length === 0) return undefined;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+const fmt = (v: number | undefined, unit: string) =>
+  v === undefined ? "–" : unit === "" && v < 1 ? v.toFixed(3) : `${Math.round(v * 10) / 10}`;
+
+async function main() {
+  const testSession = randomUUID();
+  const apps = selectedApps();
+  const live: TargetApp[] = [];
+  const skipped: string[] = [];
+  for (const app of apps) {
+    if (await reachable(baseUrl(app))) live.push(app);
+    else skipped.push(`${app.name} (:${app.port} not responding)`);
+  }
+  if (live.length === 0) {
+    console.error("No apps responding. Start them first, e.g. `pnpm dev:all`.");
+    process.exit(1);
+  }
+
+  console.log(`Audit session ${testSession}: ${live.length} app(s) x ${RUNS} run(s)\n`);
+  const browser = await chromium.launch();
+  const results: Record<string, Sample[]> = {};
+  const failures: string[] = [];
+  try {
+    for (const app of live) {
+      const fw = frameworkOf(app);
+      results[fw] = [];
+      process.stdout.write(`  ${fw.padEnd(8)} warm-up`);
+      await measure(browser, app).catch(() => {}); // compile-on-first-request, discarded
+      for (let i = 0; i < RUNS; i++) {
+        try {
+          results[fw].push(await measure(browser, app));
+          process.stdout.write(" .");
+        } catch (err) {
+          process.stdout.write(" x");
+          failures.push(`${fw} run ${i + 1}: ${(err as Error).message.split("\n")[0]}`);
+        }
+      }
+      process.stdout.write("\n");
+    }
+  } finally {
+    await browser.close();
+  }
+
+  // ------------------------------------------------------------- report
+  const header = ["app", ...COLUMNS.map(([m, u]) => (u ? `${m} (${u})` : m))];
+  const rows = Object.entries(results).map(([fw, samples]) => [
+    fw,
+    ...COLUMNS.map(([m, u]) =>
+      fmt(median(samples.map((s) => s[m]).filter((v): v is number => v !== undefined)), u),
+    ),
+  ]);
+  const table = [header, header.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
+  console.log(`\nMedians over ${RUNS} run(s):\n\n${table}\n`);
+  if (failures.length) console.log(`Failed runs:\n  ${failures.join("\n  ")}\n`);
+  if (skipped.length) console.log(`Skipped:\n  ${skipped.join("\n  ")}\n`);
+
+  // ---------------------------------------------- persist and post
+  const metrics: PerformanceMetric[] = Object.entries(results).flatMap(([framework, samples]) =>
+    samples.flatMap((s) =>
+      COLUMNS.concat([["DCL", "ms"]])
+        .filter(([m]) => s[m] !== undefined && Number.isFinite(s[m]))
+        .map(([metricName]) => ({ framework, metricName, value: s[metricName]!, path: "/", testSession })),
+    ),
+  );
+
+  if (metrics.length === 0) {
+    console.error("Every run failed; nothing to save or post.");
+    process.exit(1);
+  }
+
+  await mkdir(OUT_DIR, { recursive: true });
+  const file = path.join(OUT_DIR, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+  await writeFile(file, JSON.stringify({ testSession, runs: RUNS, results, table }, null, 2));
+  console.log(`Saved ${path.relative(process.cwd(), file)}`);
+
+  try {
+    const res = await fetch(`${API_URL}/telemetry`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(metrics),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    console.log(
+      `Posted ${metrics.length} metrics. Dashboard: http://localhost:4000/performance-dashboard` +
+        ` (Test Session ${testSession})`,
+    );
+  } catch (err) {
+    console.warn(`Could not post to ${API_URL}/telemetry (${(err as Error).message}); results are in the file above.`);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

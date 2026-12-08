@@ -12,11 +12,16 @@ const PLACEHOLDER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
   '<rect width="200" height="200" fill="#d4d4d8"/></svg>';
 
-/** Everything that must be true before a screenshot is worth comparing. */
-export async function stabilize(page: Page): Promise<void> {
+/** Serve every remote product image from memory. Shared with the audit runner. */
+export async function stubRemoteImages(page: Page): Promise<void> {
   await page.route(/picsum\.photos/, (route) =>
     route.fulfill({ status: 200, contentType: "image/svg+xml", body: PLACEHOLDER_SVG }),
   );
+}
+
+/** Everything that must be true before a screenshot is worth comparing. */
+export async function stabilize(page: Page): Promise<void> {
+  await stubRemoteImages(page);
 
   // Kill animations and transitions outright — a capture taken mid-transition
   // differs from one taken after it, and neither is more correct.

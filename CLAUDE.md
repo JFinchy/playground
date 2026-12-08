@@ -5,7 +5,7 @@ package. Start with `README.md`; the plan and backlog are in `docs/ROADMAP.md`.
 
 ## Checks
 
-- `pnpm turbo run build lint`: must stay green. CI runs the same on every PR.
+- `pnpm turbo run build lint typecheck`: must stay green. CI runs the same on every PR.
 - `web-leptos`: `cargo check --target wasm32-unknown-unknown` (CI), `trunk build` locally.
 - After any UI change, run the stack (`pnpm dev:all`) and look at it; `pnpm contact-sheet`
   tiles every app.
