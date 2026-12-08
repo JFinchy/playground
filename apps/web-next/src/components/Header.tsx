@@ -2,10 +2,16 @@
 
 import { useCartStore } from "@/lib/store";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+
+// true on the client, false during SSR/hydration: avoids a hydration mismatch on
+// persisted cart state without a setState-in-effect round trip.
+const noopSubscribe = () => () => {};
+const useIsClient = () =>
+  useSyncExternalStore(noopSubscribe, () => true, () => false);
 
 export function Header() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   // Subscribe to state parts
   // We subscribe to `items` so the count updates.
   // We subscribe to `secondsRemaining` so the effect runs.
@@ -38,11 +44,8 @@ export function Header() {
   
   const count = items.reduce((acc, item) => acc + item.quantity, 0);
   const renderCountRef = useRef(0);
+  const renderCountEl = useRef<HTMLSpanElement>(null);
   const flashRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Global Timer Effect
   useEffect(() => {
@@ -54,9 +57,14 @@ export function Header() {
     }
   }, [mounted, secondsRemaining, tickTimer]);
 
-  // Visual Flash
-  renderCountRef.current++;
+  // Visual Flash + render counter. Counted per commit in an effect (no deps, so it
+  // runs after every render) and written straight to the DOM, so reading the count
+  // never causes the extra render it would be measuring.
   useEffect(() => {
+    renderCountRef.current++;
+    if (renderCountEl.current) {
+      renderCountEl.current.textContent = String(renderCountRef.current);
+    }
     if (flashRef.current) {
       flashRef.current.classList.add("bg-yellow-200");
       setTimeout(() => {
@@ -82,7 +90,7 @@ export function Header() {
 
           <div className="flex items-center gap-4">
              <div className="text-[10px] text-gray-400 font-mono">
-               Renders: {renderCountRef.current}
+               Renders: <span ref={renderCountEl}>0</span>
              </div>
              
              <Link href="/cart" className="relative p-2 text-gray-600 hover:text-blue-600 group">

@@ -51,8 +51,11 @@ function UnsafeTicker() {
 export function ExternalStoreDemo() {
   const [isPaused] = useState(false);
 
-  // Artificial heavy work to force React to time-slice
+  // Artificial heavy work to force React to time-slice. Deliberately impure: a
+  // slow render is what provokes the tearing this demo exists to show.
+  // eslint-disable-next-line react-hooks/purity
   const start = performance.now();
+  // eslint-disable-next-line react-hooks/purity
   while (performance.now() - start < (isPaused ? 0 : 5)) {
     // block main thread slightly to provoke tearing in concurrent features
   }

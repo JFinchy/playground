@@ -8,8 +8,11 @@ const ITEMS = Array.from({ length: 10000 }).map((_, i) => ({
 
 function HeavyList({ query }: { query: string }) {
   const filteredItems = useMemo(() => {
-    // Artificial slowdown
+    // Artificial slowdown. Deliberately impure: the blocked render is what the
+    // demo shows useDeferredValue keeping the input responsive through.
+    // eslint-disable-next-line react-hooks/purity
     const start = performance.now();
+    // eslint-disable-next-line react-hooks/purity
     while (performance.now() - start < 20) {
       // Burn 20ms per render to simulate complex logic
     }

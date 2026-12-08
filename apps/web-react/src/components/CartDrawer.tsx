@@ -58,15 +58,17 @@ export function CartDrawer({ isOpen, onClose, strategy }: CartDrawerProps) {
     // Query strategy doesn't support these features in this demo
   }
 
-  // Zustand Timer Effect (Context handles its own timer in Provider)
+  // Zustand Timer Effect (Context handles its own timer in Provider).
+  // Keyed on whether a timer is running, not on every tick.
+  const timerActive = secondsRemaining !== null;
   useEffect(() => {
-    if (strategy === "zustand" && secondsRemaining !== null) {
+    if (strategy === "zustand" && timerActive) {
       const interval = setInterval(() => {
         useCartStore.getState().tickTimer();
       }, 1000);
       return () => clearInterval(interval);
     }
-  }, [strategy, secondsRemaining !== null]);
+  }, [strategy, timerActive]);
 
   const handleApplyPromo = () => {
     if (applyPromo) applyPromo(promoInput);

@@ -1,6 +1,5 @@
 use leptos::*;
 use crate::types::{CartItem, CartState, Product};
-use gloo_timers::callback::Interval;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -11,7 +10,7 @@ pub enum PromoStatus {
     Invalid,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct CartContext {
     pub items: ReadSignal<Vec<CartItem>>,
     pub set_items: WriteSignal<Vec<CartItem>>,

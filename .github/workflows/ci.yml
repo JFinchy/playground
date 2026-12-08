@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js:
+    name: Build & lint (JS/TS apps)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @techstore/db generate
+      # web-leptos needs Rust + trunk; it is checked in the rust job below.
+      - run: pnpm turbo run build lint --filter='!web-leptos'
+
+  rust:
+    name: Check web-leptos (Rust/WASM)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web-leptos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/web-leptos
+      - run: cargo check --locked --target wasm32-unknown-unknown

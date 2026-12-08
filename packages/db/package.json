@@ -13,9 +13,9 @@
     "@prisma/client": "^5.15.0"
   },
   "devDependencies": {
-    "@types/node": "latest",
+    "@types/node": "^25.2.3",
     "prisma": "^5.15.0",
-    "tsx": "latest",
-    "typescript": "latest"
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3"
   }
 }

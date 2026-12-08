@@ -46,3 +46,6 @@ pnpm-debug.log*
 
 # Vercel
 .vercel
+
+# Rust / trunk build output (web-leptos)
+target

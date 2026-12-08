@@ -53,7 +53,7 @@ export const CartDrawer: Component<CartDrawerProps> = (props) => {
           fallback={<p class="text-gray-500 text-center mt-10">Your cart is empty.</p>}
         >
           <div class="space-y-4">
-            {cartStore.items.map((item) => (
+            {cartStore.items.map((item) => item.product && (
               <div class="flex justify-between items-center border-b pb-2">
                 <div>
                   <p class="font-medium">{item.product.name}</p>

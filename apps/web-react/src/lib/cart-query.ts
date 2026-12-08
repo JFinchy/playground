@@ -3,7 +3,7 @@ import { Product } from "@techstore/types";
 import { CartItem } from "./store";
 
 // Mock server state for now (simulation)
-let serverCart: CartItem[] = [];
+const serverCart: CartItem[] = [];
 
 // Simulated API calls
 const fetchCart = async (): Promise<{ items: CartItem[]; total: number }> => {

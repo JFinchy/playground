@@ -17,7 +17,7 @@ A unified monorepo containing a single "source of truth" database (SQLite) acces
 | `apps/api-rest` | Express + OpenAPI | Contract-first REST, Code generation. |
 | `apps/api-graphql` | GraphQL Yoga + Pothos | Schema vs Code-first, Field selection efficiency. |
 | `apps/api-trpc` | tRPC Standalone | End-to-End type safety without codegen. |
-| `apps/api-grpc` | Node.js + Protobuf | Binary serialization, strict contracts. |
+| `apps/api-grpc` *(planned, not built)* | Node.js + Protobuf | Binary serialization, strict contracts. |
 
 ### 3.2 Frontend Applications (The Consumers)
 | App | Framework | Styling | Key Demo |
@@ -26,7 +26,7 @@ A unified monorepo containing a single "source of truth" database (SQLite) acces
 | `apps/web-next` | Next.js (App Dir) | Panda CSS | RSC (React Server Components), Server Actions. |
 | `apps/web-solid` | SolidStart | UnoCSS | Fine-grained reactivity (Signals), compiled performance. |
 | `apps/web-svelte` | SvelteKit | CSS Modules | Svelte Runes/Stores, compile-time reactivity. |
-| `apps/web-vue` | Vue 3 | Plain CSS | Composition API, Mutable reactivity + VDOM. |
+| `apps/web-vue` *(planned, not built)* | Vue 3 | Plain CSS | Composition API, Mutable reactivity + VDOM. |
 | `apps/web-leptos` | Rust (Leptos) | Tailwind (CDN) | **The Curve Ball:** WASM-based Signals, fine-grained reactivity matching SolidJS performance but in Rust. |
 | `apps/web-phoenix` | Elixir (Phoenix LiveView) | Tailwind + daisyUI | **No client store at all:** cart state lives in a server process, diffed over WebSocket. The timer ticks without re-rendering the page. |
 

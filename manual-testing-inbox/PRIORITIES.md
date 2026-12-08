@@ -1,0 +1,16 @@
+# Manual testing priorities
+
+## Critical
+
+
+## Important
+
+- [ ] Paint Breakdown lab reports FP/FCP/LCP/layout shifts - see `paint-breakdown-lab.md`
+
+## Minor
+
+- [ ] Render counter and header flash (web-react, web-next) - see `render-counter.md`
+
+## Backlog (passed)
+
+- [x] 2026-12-08 - CI workflow goes green on GitHub (PR #7: both jobs passed) - see `ci-workflow.md`

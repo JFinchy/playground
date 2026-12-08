@@ -3,6 +3,7 @@ import { usePlayground, Strategy } from "../context/PlaygroundContext";
 import { useCartContext } from "../context/CartContext";
 import { useCartStore } from "../lib/store";
 import { useCartQuery } from "../lib/cart-query";
+import type { ApiStrategy } from "../lib/api";
 import { useEffect, useRef } from "react";
 
 interface HeaderProps {
@@ -12,6 +13,7 @@ interface HeaderProps {
 export function Header({ onOpenCart }: HeaderProps) {
   const { strategy, setStrategy, apiStrategy, setApiStrategy } = usePlayground();
   const renderCountRef = useRef(0);
+  const renderCountEl = useRef<HTMLSpanElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
 
   // Derived State: Cart Count
@@ -40,9 +42,14 @@ export function Header({ onOpenCart }: HeaderProps) {
     cartCount = queryCart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
   }
 
-  // Visual Render Flash Effect
-  renderCountRef.current++;
+  // Visual Render Flash Effect + render counter. Counted per commit in an effect
+  // (no deps, so it runs after every render) and written straight to the DOM, so
+  // displaying the count never causes the extra render it would be measuring.
   useEffect(() => {
+    renderCountRef.current++;
+    if (renderCountEl.current) {
+      renderCountEl.current.textContent = String(renderCountRef.current);
+    }
     if (flashRef.current) {
       flashRef.current.classList.add("bg-yellow-200");
       setTimeout(() => {
@@ -79,7 +86,7 @@ export function Header({ onOpenCart }: HeaderProps) {
               <span className="font-bold px-1">API</span>
               <select 
                 value={apiStrategy} 
-                onChange={(e) => setApiStrategy(e.target.value as any)}
+                onChange={(e) => setApiStrategy(e.target.value as ApiStrategy)}
                 className="bg-transparent border-none focus:ring-0 text-purple-900 font-medium cursor-pointer"
               >
                 <option value="REST">REST</option>
@@ -120,7 +127,7 @@ export function Header({ onOpenCart }: HeaderProps) {
           </button>
           
           <div className="text-[10px] text-gray-300 font-mono w-12 text-right">
-             Renders: {renderCountRef.current}
+             Renders: <span ref={renderCountEl}>0</span>
           </div>
         </div>
       </div>

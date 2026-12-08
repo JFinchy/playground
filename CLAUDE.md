@@ -1,0 +1,20 @@
+# TechStore Playground
+
+Turborepo monorepo (pnpm 10, Node 22): six frontends, three APIs, one Prisma/SQLite
+package. Start with `README.md`; the plan and backlog are in `docs/ROADMAP.md`.
+
+## Checks
+
+- `pnpm turbo run build lint`: must stay green. CI runs the same on every PR.
+- `web-leptos`: `cargo check --target wasm32-unknown-unknown` (CI), `trunk build` locally.
+- After any UI change, run the stack (`pnpm dev:all`) and look at it; `pnpm contact-sheet`
+  tiles every app.
+
+## Conventions
+
+- Pin dependencies to real version ranges. Never use `"latest"`: it silently re-resolves
+  and has broken builds here (duplicate React, TS 7 vs `typescript-eslint`).
+- Any app that runs `tsc` before its bundler needs `"noEmit": true`, or emitted `.js`/`.jsx`
+  lands next to the sources and Vite resolves it ahead of the `.tsx`.
+- Work that's done but not yet manually exercised goes in `manual-testing-inbox/`: add a
+  detail file and a line in `PRIORITIES.md`. See its README.

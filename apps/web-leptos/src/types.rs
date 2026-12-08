@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Product {
     pub id: String,
     pub name: String,
@@ -10,7 +10,7 @@ pub struct Product {
     pub stock: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CartItem {
     pub id: String,
     pub product_id: String,
@@ -18,7 +18,7 @@ pub struct CartItem {
     pub product: Product,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CartState {
     pub items: Vec<CartItem>,
     pub promo_code: Option<String>,

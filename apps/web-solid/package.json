@@ -10,13 +10,13 @@
   "dependencies": {
     "@solidjs/router": "^0.15.4",
     "@techstore/types": "workspace:*",
-    "solid-js": "latest"
+    "solid-js": "^1.9.10"
   },
   "devDependencies": {
-    "@unocss/preset-uno": "latest",
-    "typescript": "latest",
-    "unocss": "latest",
-    "vite": "latest",
-    "vite-plugin-solid": "latest"
+    "@unocss/preset-uno": "^66.6.0",
+    "typescript": "~5.9.3",
+    "unocss": "^66.6.0",
+    "vite": "^7.3.1",
+    "vite-plugin-solid": "^2.11.10"
   }
 }
