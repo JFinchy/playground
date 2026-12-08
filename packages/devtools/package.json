@@ -1,0 +1,16 @@
+{
+  "name": "@techstore/devtools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsup src/auto.ts --format iife --out-dir dist --minify --clean",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "tsup": "^8.5.1",
+    "typescript": "~5.9.3"
+  }
+}

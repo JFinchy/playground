@@ -5,6 +5,7 @@
 
 ## Important
 
+- [ ] Devtools overlay in all six apps - see `devtools-overlay.md`
 - [ ] Paint Breakdown lab reports FP/FCP/LCP/layout shifts - see `paint-breakdown-lab.md`
 
 ## Minor

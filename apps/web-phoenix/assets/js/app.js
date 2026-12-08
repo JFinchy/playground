@@ -24,6 +24,10 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/techstore"
 import topbar from "../vendor/topbar"
+// Shared DOM-update overlay (TypeScript source; esbuild compiles it).
+import {initDevtools} from "../../../../packages/devtools/src/index.ts"
+
+initDevtools("phoenix")
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {

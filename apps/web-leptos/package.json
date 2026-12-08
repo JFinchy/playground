@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "trunk serve --port 4004 --open",
+    "dev": "pnpm --filter @techstore/devtools build && trunk serve --port 4004 --open",
     "build": "trunk build --release"
+  },
+  "dependencies": {
+    "@techstore/devtools": "workspace:*"
   }
 }

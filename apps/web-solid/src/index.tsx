@@ -4,8 +4,10 @@ import { Router } from '@solidjs/router';
 import { PlaygroundProvider } from './context/PlaygroundContext';
 import App from './App';
 import { initPerformanceTracker } from '@techstore/types';
+import { initDevtools } from '@techstore/devtools';
 
 initPerformanceTracker('solid')
+initDevtools('solid')
 
 const root = document.getElementById('root');
 

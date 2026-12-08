@@ -77,6 +77,7 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
     -   Checkout timer via `Process.send_after` — ticks without re-rendering the page.
     -   Promo codes via an async `Task` messaging back into the LiveView.
     -   `/lab` demonstrates LiveView Streams and documents the diff-vs-re-render contrast against React Context.
+- [ ] **Stable ids on the cart drawer:** the devtools overlay showed LiveView's DOM patcher reusing an id-less `<div>` as the backdrop when the drawer opens (stripping four child elements), where stable `id`s would make it a plain insert.
 - [ ] **Cart persistence across reloads** (currently resets — the honest trade-off of server-held state).
 
 ## Phase 5: The Agent Interface (`apps/mcp-techstore`)
@@ -105,6 +106,13 @@ Goal: instrument each frontend to record real Web Vitals, then compare framework
 - [x] **Dashboard UI:** `web-react` `/performance-dashboard` route (linked from the header nav). Fetches `GET /telemetry`, aggregates averages by framework per metric (TTFB/FCP/LCP/CLS/FID/DCL/Load), renders one Recharts bar chart per metric with a fixed framework→color mapping (validated categorical palette, see `dataviz` skill), Path/Test Session filters, and empty/loading/error states. Verified end-to-end live in Chrome — confirmed a real beacon round-trip and correct chart rendering.
 - [ ] **Automated audit script (`scripts/run-audits.ts`):** Playwright/Puppeteer script that visits each framework's local URL (ports: react 4000, solid 4001, svelte 4002, next 4003), drives a realistic flow (scroll feed, add to cart, checkout), extracts performance entries, tags them with a shared `testSession` (e.g. `"playwright-audit-v1"`), and POSTs as a batch to `/telemetry`.
 - [ ] **"Stock Tsunami" challenge:** High-frequency local stock ticker per framework; custom timers logging FPS / main-thread block time; beacon `FPS_StockTsunami` / `Lag_StockTsunami` metrics; chart in the dashboard to compare VDOM vs signal-based rendering under load.
+
+### Devtools overlay (`packages/devtools`, all six apps)
+- [x] **Shared DOM-update overlay (2026-12-08):** framework-agnostic `MutationObserver` + one canvas, mounted outside `<body>` so it never observes itself. Heat-colored update outlines, a metrics HUD (FPS, mutations/s, long tasks/TBT, heap, LCP, CLS, INP, per-click DOM cost), layout-shift flashes and an LCP outline, all toggleable and persisted. Wired into React, Solid, Svelte and Next (source import), Phoenix (esbuild bundles the TS source) and Leptos (prebuilt `dist/auto.global.js` via trunk `copy-file`). Off under `navigator.webdriver`; `?devtools=1|0` overrides. `window.__techstoreDevtools.getStats()` exposes the numbers to scripts.
+- [ ] **Per-interaction benchmark into telemetry:** have the audit runner click the same flow in every app and POST `getStats().lastInteraction` (mutations, elements, ms). Needs the metric enum widened (see the INP item).
+- [ ] **Component-work highlighting:** a per-framework adapter that flashes *components* as they re-run (React Profiler `onRender`, a Solid/Svelte effect counter, a Leptos effect), next to the DOM view. That puts the "render vs. DOM patch" contrast on screen directly.
+- [ ] **Toggleable app states in the panel:** move the React-only switches (cart strategy, API backend) into the shared panel where each app supports them, plus scenario toggles every app can honour: slow API (latency injection in `api-rest`), start checkout timer, Stock Tsunami on/off.
+- [ ] **Record INP, retire FID:** INP replaced FID as a Core Web Vital in 2024. The tracker and the `metricName` enum still use FID.
 
 ### Interactive Performance Lab (`web-react` → The Lab)
 Goal: go beyond after-the-fact numbers — live, on-screen demonstrations of the mechanics behind Web Vitals, streaming, and loading/memory trade-offs. Lives under the existing Lab section (`apps/web-react/src/lab/`), not a new app — see rationale below.

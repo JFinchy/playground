@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@techstore/devtools": "workspace:*",
     "@techstore/types": "workspace:*",
     "geist": "^1.7.0",
     "next": "16.1.1",
