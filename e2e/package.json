@@ -17,7 +17,7 @@
     "@playwright/test": "^1.62.1",
     "@techstore/devtools": "workspace:*",
     "@techstore/types": "workspace:*",
-    "@types/node": "^26.1.2",
+    "@types/node": "^24",
     "tsx": "^4.23.1",
     "typescript": "~5.9.3"
   }

@@ -1,0 +1,6 @@
+# Toolchain for this repo. `mise install` once, then mise puts these on PATH
+# whenever you are inside the repo. CI reads this same file (jdx/mise-action).
+[tools]
+node = "24"
+# Keep in step with "packageManager" in package.json.
+pnpm = "10.28.0"

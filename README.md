@@ -91,11 +91,13 @@ flowchart LR
 
 ## Quick start
 
-**Prerequisites:** Node.js **20.19+ or 22.12+** (Vite fails with
-`crypto.hash is not a function` on older versions), [pnpm](https://pnpm.io) 10.
-Optional: Rust + [`trunk`](https://trunkrs.dev) for `web-leptos`, Elixir for `web-phoenix`.
+**Prerequisites:** [mise](https://mise.jdx.dev). `mise.toml` pins Node 24 and pnpm
+10.28, and `mise install` fetches both; mise then puts them on PATH whenever you are in
+the repo. CI reads the same file. Optional: Rust + [`trunk`](https://trunkrs.dev) for
+`web-leptos`, Elixir for `web-phoenix`.
 
 ```bash
+mise install                           # Node 24 + pnpm, from mise.toml
 pnpm install
 pnpm --filter @techstore/db generate   # generate the Prisma client
 pnpm --filter @techstore/db db:push    # create the SQLite database
