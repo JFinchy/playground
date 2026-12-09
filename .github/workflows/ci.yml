@@ -15,11 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # Node and pnpm versions come from mise.toml, same as local dev.
+      - uses: jdx/mise-action@v2
+      # pnpm's default store on Linux.
+      - uses: actions/cache@v4
         with:
-          node-version: 22
-          cache: pnpm
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @techstore/db generate
       # web-leptos needs Rust + trunk; it is checked in the rust job below.

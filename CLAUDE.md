@@ -1,6 +1,6 @@
 # TechStore Playground
 
-Turborepo monorepo (pnpm 10, Node 22): six frontends, three APIs, one Prisma/SQLite
+Turborepo monorepo (pnpm 10, Node 24): six frontends, three APIs, one Prisma/SQLite
 package. Start with `README.md`; the plan and backlog are in `docs/ROADMAP.md`.
 
 ## Checks
@@ -12,6 +12,8 @@ package. Start with `README.md`; the plan and backlog are in `docs/ROADMAP.md`.
 
 ## Conventions
 
+- Toolchain comes from `mise.toml` (Node 24, pnpm 10.28); CI uses it too. Bump versions
+  there, never in the workflow. `engines.node` in `package.json` must agree.
 - Pin dependencies to real version ranges. Never use `"latest"`: it silently re-resolves
   and has broken builds here (duplicate React, TS 7 vs `typescript-eslint`).
 - Any app that runs `tsc` before its bundler needs `"noEmit": true`, or emitted `.js`/`.jsx`
