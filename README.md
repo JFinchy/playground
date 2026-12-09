@@ -118,6 +118,7 @@ Then open <http://localhost:4000>.
 | `pnpm test:visual:update` | Re-record baseline screenshots |
 | `pnpm contact-sheet` | Tile every app's home page into one image |
 | `pnpm bench` | Benchmark every running app and post the results to the Dashboard (`RUNS=10`, `APPS=web-react,web-solid`) |
+| `pnpm bench:prod` | Build, start and benchmark each app in production mode, one at a time (needs ports 4000-4005 free and `api-rest` running) |
 | `cd apps/web-phoenix && mix setup && mix phx.server` | Run the Phoenix app |
 
 `web-leptos` needs `trunk` on your `PATH`; its first build compiles Rust and takes a while.
@@ -231,32 +232,57 @@ Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockf
 About 11,400 lines in total, across 13 packages and 6 languages. The three APIs are tiny
 by design: they are thin layers over one shared Prisma package.
 
-### Benchmarks (`pnpm bench`)
+### Benchmarks (`pnpm bench`, `pnpm bench:prod`)
 
 `pnpm bench` drives the same flow through every running app: a cold load, then one
 add-to-cart click once the page is idle. It records Web Vitals and the click's DOM
 cost, then posts everything to the Dashboard as one *Test Session*. Each app gets a
-discarded warm-up visit and five measured runs; the table shows medians.
+discarded warm-up visit and five measured runs; the tables show medians.
+`pnpm bench:prod` does the same against production builds: it builds each app, serves
+it on its usual port (`vite preview`, `next start`, a release `trunk` build, Phoenix
+under `MIX_ENV=prod`), measures it, and stops it before starting the next.
 
-| App | FCP | LCP | INP | DOM mutations per click | Click until DOM settled | TBT | JS heap |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `web-solid` | 192 ms | 204 ms | 32 ms | 8 | 22 ms | 0 ms | 9.5 MB |
-| `web-svelte` | 36 ms | 264 ms | 32 ms | 9 | 22 ms | 0 ms | 9.5 MB |
-| `web-next` | 88 ms | 88 ms | 32 ms | 3 | 23 ms | 34 ms | 17.4 MB |
-| `web-phoenix` | 76 ms | 76 ms | 24 ms | 34 | 33 ms | 0 ms | 9.5 MB |
-| `web-leptos` | 636 ms | 1,644 ms | 56 ms | 12 | 44 ms | 30 ms | 11.3 MB |
-| `web-react` | 296 ms | 396 ms | 64 ms | 11 | 52 ms | 163 ms | 22 MB |
+**Production builds** (2026-12-08):
 
-**These are dev-server numbers** (measured 2026-12-08), so read them as relative and
-with care:
+| App | FCP | LCP | INP | DOM mutations per click | Click until DOM settled | TBT |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `web-next` | 64 ms | 64 ms | 48 ms | 3 | 34 ms | 0 ms |
+| `web-phoenix` | 64 ms | 64 ms | 40 ms | 33 | 45 ms | 0 ms |
+| `web-solid` | 60 ms | 72 ms | 48 ms | 8 | 35 ms | 0 ms |
+| `web-svelte` | 36 ms | 80 ms | 48 ms | 9 | 37 ms | 0 ms |
+| `web-react` | 252 ms | 316 ms | 56 ms | 11 | 45 ms | 146 ms |
+| `web-leptos` | 588 ms | 1,548 ms | 56 ms | 12 | 44 ms | 0 ms |
 
-- **React** pays for dev mode: StrictMode and an unminified build. Its 163 ms TBT is one
-  long startup task, not the click.
-- **Leptos** is served as a debug WASM build, and its mock data sleeps 500 ms before
-  rendering. That is most of its LCP.
-- **Next.js** and **Phoenix** render on the server, which is why their first paint is early.
-- **Phoenix's 34 mutations** are LiveView's DOM patcher reusing nodes when the cart
-  drawer opens (see the roadmap), even though it settles in 33 ms over a local socket.
+**What production buys each app** (dev server, then production build, in the same session):
+
+| App | LCP | Click until DOM settled | TBT |
+| --- | ---: | ---: | ---: |
+| `web-solid` | 200 → 72 ms | 33 → 35 ms | 0 → 0 ms |
+| `web-svelte` | 252 → 80 ms | 37 → 37 ms | 0 → 0 ms |
+| `web-next` | 100 → 64 ms | 33 → 34 ms | 29 → 0 ms |
+| `web-phoenix` | 76 → 64 ms | 46 → 45 ms | 0 → 0 ms |
+| `web-react` | 400 → 316 ms | 60 → 45 ms | 162 → 146 ms |
+| `web-leptos` | 1,620 → 1,548 ms | 53 → 44 ms | 26 → 0 ms |
+
+What the numbers say:
+
+- **Production mostly fixes loading, not clicks.** Bundling cuts Solid's and Svelte's LCP
+  by about 3x, because their dev servers serve every module unbundled. Click cost barely
+  moves, except for React (StrictMode and dev-only checks are gone) and Leptos (release WASM).
+- **React's blocking time survives production.** It ships one 1 MB entry chunk (316 KB
+  gzip) with no route splitting, so the dashboard's Recharts and the Apollo, tRPC and
+  TanStack Query clients all load on the home page. Parsing and running that chunk is the
+  146 ms startup task. It is on the roadmap.
+- **Leptos renders on the client.** Nothing paints until the WASM module has loaded, and
+  its mock data sleeps 500 ms before rendering the grid. That is most of its LCP.
+- **Next.js and Phoenix render on the server**, which is why their first paint is early.
+- **Phoenix's 33 mutations** are LiveView's DOM patcher reusing nodes when the cart
+  drawer opens (see the roadmap), even though it settles in about 45 ms over a local socket.
+- **JS heap is left out.** Chrome rounds `performance.memory` into coarse buckets unless
+  a page is cross-origin isolated, so most apps read exactly 9.5 MB. It is still recorded.
+
+Compare apps within one session: a run on a busier machine shifts every app together
+(an earlier dev session on this machine read about 10 ms faster across the board).
 
 Live numbers from your own browsing land in the same Dashboard under their own sessions.
 
@@ -291,6 +317,7 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
 - [ ] `web-leptos` on real API data instead of mock products
 - [x] Automated benchmark runner (`pnpm bench`)
+- [x] Production-mode benchmark (`pnpm bench:prod`)
 - [ ] Benchmark challenges: Stock Tsunami, Offline-First Sync, PC Builder, SSR checkout, WASM Cruncher
 
 **Backlog:** Next.js 16.5's experimental Go route handlers (`route.go`), TypeScript 7,

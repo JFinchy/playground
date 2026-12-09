@@ -14,6 +14,7 @@
     "test:visual:update": "pnpm --filter e2e test:visual:update",
     "contact-sheet": "pnpm --filter e2e contact-sheet",
     "bench": "pnpm --filter e2e bench",
+    "bench:prod": "pnpm --filter e2e bench:prod",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {

@@ -2,6 +2,8 @@
  * The registry of web apps under visual test. Shared by the Playwright spec and
  * the contact-sheet script so they can never drift apart.
  */
+import path from "node:path";
+
 export interface TargetApp {
   /** Short id; also the screenshot filename stem. */
   name: string;
@@ -19,7 +21,14 @@ export interface TargetApp {
   /** Apps that compile on first boot (Rust/WASM, Next) need a longer runway. */
   startupMs?: number;
   notes?: string;
+  /**
+   * How to build and serve a production build on the same port. Used by
+   * `pnpm bench:prod`, which runs `build` then keeps `serve` up while it measures.
+   */
+  prod: { build: string; serve: string; env?: Record<string, string> };
 }
+
+const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 
 export const APPS: TargetApp[] = [
   {
@@ -30,6 +39,7 @@ export const APPS: TargetApp[] = [
     routes: ["/"],
     // The header prints a live re-render count — see Header.tsx.
     mask: ['[class*="font-mono"]'],
+    prod: { build: "pnpm build", serve: "pnpm exec vite preview --port 4000 --strictPort" },
   },
   {
     name: "web-solid",
@@ -37,6 +47,7 @@ export const APPS: TargetApp[] = [
     cwd: "apps/web-solid",
     command: "pnpm dev",
     routes: ["/"],
+    prod: { build: "pnpm build", serve: "pnpm exec vite preview --port 4001 --strictPort" },
   },
   {
     name: "web-svelte",
@@ -44,6 +55,7 @@ export const APPS: TargetApp[] = [
     cwd: "apps/web-svelte",
     command: "pnpm dev",
     routes: ["/"],
+    prod: { build: "pnpm build", serve: "pnpm exec vite preview --port 4002 --strictPort" },
   },
   {
     name: "web-next",
@@ -53,6 +65,7 @@ export const APPS: TargetApp[] = [
     routes: ["/"],
     startupMs: 180_000,
     notes: "Next compiles routes lazily on first request.",
+    prod: { build: "pnpm build", serve: "pnpm start" },
   },
   {
     name: "web-leptos",
@@ -63,6 +76,12 @@ export const APPS: TargetApp[] = [
     routes: ["/"],
     startupMs: 900_000,
     notes: "Rust/WASM — the first build can take many minutes.",
+    prod: {
+      // index.html copies the devtools bundle in, so it has to exist first.
+      build: "pnpm --filter @techstore/devtools build && trunk build --release",
+      // Re-uses the release build above; no autoreload socket in the page.
+      serve: "trunk serve --release --port 4004 --no-autoreload",
+    },
   },
   {
     name: "web-phoenix",
@@ -72,6 +91,18 @@ export const APPS: TargetApp[] = [
     routes: ["/", "/lab"],
     startupMs: 180_000,
     notes: "Moved off 4000 to avoid colliding with web-react.",
+    prod: {
+      build: "mix do deps.get --only prod + compile + assets.deploy",
+      serve: "mix phx.server",
+      env: {
+        MIX_ENV: "prod",
+        PHX_SERVER: "true",
+        PHX_HOST: "localhost",
+        DATABASE_PATH: path.join(REPO_ROOT, "packages/db/prisma/dev.db"),
+        // Throwaway, local-only: prod config refuses to boot without one.
+        SECRET_KEY_BASE: "bench-only-not-a-secret-".repeat(4),
+      },
+    },
   },
 ];
 

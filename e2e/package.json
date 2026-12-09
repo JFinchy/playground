@@ -10,6 +10,7 @@
     "report": "playwright show-report playwright-report",
     "install:browsers": "playwright install chromium",
     "bench": "tsx scripts/run-audits.ts",
+    "bench:prod": "tsx scripts/run-audits.ts --prod",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
