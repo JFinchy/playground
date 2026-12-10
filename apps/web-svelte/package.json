@@ -7,13 +7,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
     "@techstore/devtools": "workspace:*",
     "@techstore/types": "workspace:*",
-    "@unocss/preset-uno": "^66.5.10",
-    "unocss": "^66.5.10"
+    "unocss": "^66.6.0"
   },
   "devDependencies": {
     "@sveltejs/adapter-auto": "^7.0.0",

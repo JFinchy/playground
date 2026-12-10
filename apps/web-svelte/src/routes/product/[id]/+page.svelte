@@ -4,7 +4,7 @@
   
   // Mock Data (In real app, use +page.server.ts)
   const product = {
-    id: $page.params.id,
+    id: $page.params.id ?? "",
     name: `Product ${$page.params.id}`,
     description: "This is a detailed description of the product. Svelte makes it snappy!",
     price: 99.99,

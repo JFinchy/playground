@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Header } from "../components/Header";
 import { PerformanceTracker } from "../components/PerformanceTracker";
@@ -17,10 +15,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${GeistSans.variable} ${GeistMono.variable} antialiased min-h-screen bg-gray-50 font-sans text-gray-800`}>
+      <body className="min-h-screen flex flex-col bg-gray-50 text-gray-900">
         <PerformanceTracker />
         <Header />
-        <main className="max-w-7xl mx-auto p-4 py-6">
+        <main className="flex-1 container mx-auto px-4 py-8">
           {children}
         </main>
       </body>

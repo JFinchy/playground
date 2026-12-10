@@ -27,15 +27,16 @@ pub fn Header() -> impl IntoView {
     };
 
     view! {
-        <header class=move || format!("bg-white shadow-sm p-4 border-b border-gray-200 transition-colors duration-300 sticky top-0 z-50 {}", if flash.get() { "bg-yellow-200" } else { "" })>
-            <div class="max-w-7xl mx-auto flex justify-between items-center">
-                <h1 class="text-2xl font-bold text-blue-600">
-                    "TechStore " <span class="font-light text-gray-400">"Leptos"</span>
-                </h1>
-                
-                <nav class="hidden md:flex gap-4">
-                    <A href="/" class="text-sm font-medium text-gray-600 hover:text-blue-600">"Shop"</A>
-                </nav>
+        <header class=move || format!("bg-white border-b sticky top-0 z-10 transition-colors duration-300 {}", if flash.get() { "bg-yellow-200" } else { "" })>
+            <div class="container mx-auto px-4 h-16 flex justify-between items-center">
+                <div class="flex items-center gap-8">
+                    <h1 class="text-xl font-black tracking-tight text-blue-600">
+                        "TechStore " <span class="font-light text-gray-400">"Leptos"</span>
+                    </h1>
+                    <nav class="hidden md:flex gap-4">
+                        <A href="/" class="text-sm font-medium text-gray-600 hover:text-blue-600">"Shop"</A>
+                    </nav>
+                </div>
 
                 <div class="flex items-center gap-4">
                     <div class="text-[10px] text-gray-400 font-mono">

@@ -1,0 +1,3 @@
+[tools]
+# Same Tailwind as web-react and web-next; trunk downloads the standalone CLI.
+tailwindcss = "4.3.5"

@@ -82,7 +82,7 @@ flowchart LR
 | `web-solid` | [4001](http://localhost:4001) | Vite + SolidJS |
 | `web-svelte` | [4002](http://localhost:4002) | SvelteKit |
 | `web-next` | [4003](http://localhost:4003) | Next.js |
-| `web-leptos` | [4004](http://localhost:4004) | Rust/WASM, served by `trunk` (still on hardcoded mock products) |
+| `web-leptos` | [4004](http://localhost:4004) | Rust/WASM (Leptos 0.6), served by `trunk`, Tailwind compiled at build time |
 | `web-phoenix` | [4005](http://localhost:4005) | Phoenix 1.8 + LiveView, Ecto on the Prisma SQLite file |
 | `web-compare` | [4006](http://localhost:4006) | All six storefronts side by side, driven together (plain TypeScript) |
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
@@ -205,7 +205,7 @@ default, and `pnpm bench` stays the source of real numbers. Iframes are the only
 put all six on one page: Phoenix renders over a websocket, Leptos is WASM, and Next.js
 has its own server and router.
 
-![The compare page: six storefronts in a 3x2 grid, and a ranked bar chart of how long each took to settle after Add to cart](docs/images/compare-page.jpg)
+![The compare page: six storefronts with the same header, product cards and blue Add buttons in a 3x2 grid, each card showing that app's live INP, LCP and TBT](docs/images/compare-page.jpg)
 
 ### MCP TechStore server
 `apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 11 tools
@@ -267,27 +267,27 @@ discarded warm-up visit and five measured runs; the tables show medians.
 it on its usual port (`vite preview`, `next start`, a release `trunk` build, Phoenix
 under `MIX_ENV=prod`), measures it, and stops it before starting the next.
 
-**Production builds** (2026-12-08):
+**Production builds** (2026-12-09):
 
 | App | FCP | LCP | INP | DOM mutations per click | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `web-next` | 64 ms | 64 ms | 48 ms | 3 | 34 ms | 0 ms |
-| `web-phoenix` | 64 ms | 64 ms | 40 ms | 33 | 45 ms | 0 ms |
-| `web-solid` | 60 ms | 72 ms | 48 ms | 8 | 35 ms | 0 ms |
-| `web-svelte` | 36 ms | 80 ms | 48 ms | 9 | 37 ms | 0 ms |
-| `web-react` | 252 ms | 316 ms | 56 ms | 11 | 45 ms | 146 ms |
-| `web-leptos` | 588 ms | 1,548 ms | 56 ms | 12 | 44 ms | 0 ms |
+| `web-next` | 68 ms | 68 ms | 40 ms | 3 | 32 ms | 0 ms |
+| `web-phoenix` | 68 ms | 68 ms | 48 ms | 33 | 47 ms | 0 ms |
+| `web-svelte` | 36 ms | 80 ms | 48 ms | 9 | 35 ms | 0 ms |
+| `web-leptos` | 52 ms | 84 ms | 56 ms | 12 | 42 ms | 0 ms |
+| `web-solid` | 56 ms | 92 ms | 48 ms | 8 | 36 ms | 0 ms |
+| `web-react` | 252 ms | 320 ms | 48 ms | 11 | 39 ms | 147 ms |
 
-**What production buys each app** (dev server, then production build, in the same session):
+**What production buys each app** (dev server, then production build, same day):
 
 | App | LCP | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: |
-| `web-solid` | 200 → 72 ms | 33 → 35 ms | 0 → 0 ms |
-| `web-svelte` | 252 → 80 ms | 37 → 37 ms | 0 → 0 ms |
-| `web-next` | 100 → 64 ms | 33 → 34 ms | 29 → 0 ms |
-| `web-phoenix` | 76 → 64 ms | 46 → 45 ms | 0 → 0 ms |
-| `web-react` | 400 → 316 ms | 60 → 45 ms | 162 → 146 ms |
-| `web-leptos` | 1,620 → 1,548 ms | 53 → 44 ms | 26 → 0 ms |
+| `web-solid` | 216 → 92 ms | 34 → 36 ms | 0 → 0 ms |
+| `web-svelte` | 248 → 80 ms | 36 → 35 ms | 0 → 0 ms |
+| `web-next` | 96 → 68 ms | 32 → 32 ms | 30 → 0 ms |
+| `web-phoenix` | 84 → 68 ms | 45 → 47 ms | 0 → 0 ms |
+| `web-leptos` | 168 → 84 ms | 52 → 42 ms | 14 → 0 ms |
+| `web-react` | 396 → 320 ms | 58 → 39 ms | 161 → 147 ms |
 
 What the numbers say:
 
@@ -298,8 +298,10 @@ What the numbers say:
   gzip) with no route splitting, so the dashboard's Recharts and the Apollo, tRPC and
   TanStack Query clients all load on the home page. Parsing and running that chunk is the
   146 ms startup task. It is on the roadmap.
-- **Leptos renders on the client.** Nothing paints until the WASM module has loaded, and
-  its mock data sleeps 500 ms before rendering the grid. That is most of its LCP.
+- **Leptos was slow because of its setup, not WASM.** It loaded the Tailwind Play CDN,
+  which compiles CSS in the browser before the first paint, and rendered fake data after
+  a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
+  LCP went from 1,548 ms to 84 ms.
 - **Next.js and Phoenix render on the server**, which is why their first paint is early.
 - **Phoenix's 33 mutations** are LiveView's DOM patcher reusing nodes when the cart
   drawer opens (see the roadmap), even though it settles in about 45 ms over a local socket.

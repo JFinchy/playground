@@ -76,18 +76,19 @@ export function Header() {
   return (
     <header 
       ref={flashRef}
-      className="bg-white shadow-sm p-4 border-b border-gray-200 transition-colors duration-300 sticky top-0 z-50"
+      className="bg-white border-b sticky top-0 z-10 transition-colors duration-300"
     >
-      <div className="max-w-7xl mx-auto flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-gray-900">TechStore <span className="font-light text-gray-400">Next.js</span></h1>
-        
-        <div className="flex items-center gap-6">
-          <nav>
-            <ul className="flex space-x-4 text-sm font-medium">
-              <li><Link href="/" className="text-gray-600 hover:text-blue-600">Shop</Link></li>
-            </ul>
+      <div className="container mx-auto px-4 h-16 flex justify-between items-center">
+        <div className="flex items-center gap-8">
+          <h1 className="text-xl font-black tracking-tight text-blue-600">
+            TechStore <span className="font-light text-gray-400">Next.js</span>
+          </h1>
+          <nav className="hidden md:flex gap-4">
+            <Link href="/" className="text-sm font-medium text-gray-600 hover:text-blue-600">Shop</Link>
           </nav>
+        </div>
 
+        <div className="flex items-center gap-6">
           <div className="flex items-center gap-4">
              <div className="text-[10px] text-gray-400 font-mono">
                Renders: <span ref={renderCountEl}>0</span>
