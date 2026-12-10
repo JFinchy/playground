@@ -12,6 +12,11 @@
  * to <html>, so the body observer never sees the overlay's own updates.
  */
 
+import { startBridge } from "./bridge";
+
+export { BRIDGE } from "./bridge";
+export type { ActionSample, BridgeCommand, CompareAction, FromFrame, ToFrame } from "./bridge";
+
 export type DevtoolsFeature = "highlight" | "hud" | "layoutShifts" | "lcp";
 
 export interface DevtoolsSettings {
@@ -519,6 +524,7 @@ export function initDevtools(framework: string): DevtoolsHandle | undefined {
     set,
     reset,
     destroy() {
+      stopBridge();
       observer.disconnect();
       observers.forEach((o) => o.disconnect());
       cancelAnimationFrame(raf);
@@ -532,5 +538,7 @@ export function initDevtools(framework: string): DevtoolsHandle | undefined {
     },
   };
   window.__techstoreDevtools = handle;
+  // Framed by the compare page: let it drive this app and read its numbers.
+  const stopBridge = startBridge(framework, handle);
   return handle;
 }

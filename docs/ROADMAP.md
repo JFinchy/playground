@@ -80,6 +80,11 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
 - [ ] **Stable ids on the cart drawer:** the devtools overlay showed LiveView's DOM patcher reusing an id-less `<div>` as the backdrop when the drawer opens (stripping four child elements), where stable `id`s would make it a plain insert.
 - [ ] **Cart persistence across reloads** (currently resets — the honest trade-off of server-held state).
 
+### Side by side and visual parity
+- [x] **Compare page (2026-12-09):** `apps/web-compare` on :4006 frames all six apps (scaled 1280px desktop layouts) and drives them through a `postMessage` bridge in `packages/devtools` (`bridge.ts`): Add to cart / Add ×10 in each app, ranked by time until the DOM settled; overlay toggles in every frame; live INP/LCP/TBT per card; apps that are down show their start command and reconnect on their own. Phoenix sends `frame-ancestors` for :4006 (its default `x-frame-options: SAMEORIGIN` blocked the frame).
+- [ ] **One site, a path per app:** `/react`, `/solid`, ... behind one origin (Caddy locally, Vercel Microfrontends deployed). Needs a base path per app (Vite `base`, SvelteKit `paths.base`, Next `basePath`, trunk `--public-url`, a Phoenix scope); Phoenix and the APIs need a server host.
+- [ ] **Cart UI parity:** React, Solid and Phoenix open a cart drawer from the header; Svelte and Leptos render the cart as a permanent sidebar and their header cart button has no handler; Next.js links to a `/cart` page. Pick one and apply it everywhere, then add "open cart" to the compare bridge.
+
 ## Phase 5: The Agent Interface (`apps/mcp-techstore`)
 A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM.
 
