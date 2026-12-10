@@ -8,6 +8,13 @@ import { defineConfig, presetWind4 } from "unocss";
  * browser's 1.17em). Checked by `pnpm parity`.
  */
 export default defineConfig({
+  // Scan the JSX source as well as Vite's module pipeline: vite-plugin-solid
+  // compiles single-class attributes to an unquoted `class=p-6`, which the
+  // extractor cannot read, so those rules silently went missing (the product
+  // page lost its padding).
+  content: {
+    filesystem: ["src/**/*.{ts,tsx}"],
+  },
   presets: [
     presetWind4({
       preflights: { reset: true },

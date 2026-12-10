@@ -69,7 +69,7 @@ export function ProductDetail() {
                   Active Strategy: <span className="text-gray-900 font-bold uppercase">{strategy}</span>
                 </p>
                 <p className="text-xs text-gray-400">
-                  Adding to cart will update the {strategy} store. Watch the State Viewer above!
+                  Adding to cart updates the {strategy} store; open Under the hood to watch it.
                 </p>
               </div>
 

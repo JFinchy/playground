@@ -9,7 +9,7 @@ export function AddToCartButton({ product }: { product: Product }) {
   return (
     <button 
       onClick={() => addToCart(product)}
-      className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700 transition-colors"
+      className="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-bold text-lg hover:bg-blue-700 transition-colors active:scale-95 shadow-md hover:shadow-lg"
     >
       Add to Cart
     </button>

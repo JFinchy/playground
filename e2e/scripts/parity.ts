@@ -4,9 +4,11 @@
  *   pnpm parity                        # every app that responds; writes parity-report/
  *   APPS=web-react,web-solid pnpm parity
  *   PARITY_REF=web-next pnpm parity    # diff pixels against a chosen app
- *   pnpm parity --check                # exit 1 on any difference (for a future gate)
+ *   pnpm parity --check                # exit 1 on any difference
+ *   pnpm parity --prod --check         # build + serve every app first (what CI runs)
  *
- * Three checks per app, on the home page at 1280x900 with remote images stubbed:
+ * Three checks per app, on the home page and on the first product's detail page,
+ * at 1280x900 with remote images stubbed:
  *
  * 1. Styles: computed styles of the parts every storefront shares (page, header,
  *    logo, product card, image, title, price, Add button, grid). Each value is
@@ -15,23 +17,29 @@
  *    Colors are compared as rendered RGB, so oklch (Tailwind 4) and rgb (UnoCSS)
  *    spellings of the same color agree.
  * 2. Content: how many products, and in what order.
- * 3. Pixels: the first screen diffed against a reference app (the one closest
- *    to the majority, unless PARITY_REF says otherwise), with a diff image.
+ * 3. Pixels: the first screen of each page diffed against a reference app (the
+ *    one closest to the majority, unless PARITY_REF says otherwise), with a diff
+ *    image.
+ *
+ * Detail-page keys are prefixed `detail.`.
  *
  * All six apps style with Tailwind-compatible utilities (Tailwind 4, UnoCSS,
  * Tailwind + daisyUI), so close-to-identical output is a reachable target.
  */
 import { chromium, type Browser, type Page } from "@playwright/test";
+import type { ChildProcess } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import { baseUrl, selectedApps, type TargetApp } from "../apps";
+import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { settle, stabilize } from "../stabilize";
 
 const OUT_DIR = path.join(import.meta.dirname, "..", "parity-report");
 const VIEWPORT = { width: 1280, height: 900 };
 const CHECK = process.argv.includes("--check");
+const PROD = process.argv.includes("--prod");
 const MAX_PIXEL_RATIO = Number(process.env.PARITY_MAX_PIXELS ?? 0.02);
 /** Two colors this close (RGB distance) render the same to the eye. */
 const COLOR_TOLERANCE = 6;
@@ -53,7 +61,7 @@ declare global {
  * Runs in the page. Built as a string: tsx/esbuild wraps named functions in a
  * `__name()` helper that does not exist inside the page.
  */
-const PROBE = `(() => {
+const HELPERS = `
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -98,6 +106,9 @@ const PROBE = `(() => {
 
   const out = {};
   const put = (k, v) => { out[k] = v === undefined ? null : v; };
+`;
+
+const PROBE = `(() => {${HELPERS}
 
   // Page background: what is visible at the left edge, halfway down.
   put("page.background", bgOf(document.elementFromPoint(2, innerHeight / 2) ?? document.body));
@@ -172,6 +183,61 @@ const PROBE = `(() => {
   return out;
 })()`;
 
+/** The detail page: the panel, back link, title, price, image, strategy note and Add to Cart. */
+const DETAIL_PROBE = `(() => {${HELPERS}
+  const h1 = document.querySelector("main h1");
+  let panel = h1;
+  while (panel && panel.parentElement && panel.parentElement.tagName !== "MAIN") panel = panel.parentElement;
+  const pcs = panel && getComputedStyle(panel);
+  const pb = box(panel);
+  put("detail.panel.width", pb ? Math.round(pb.width) : null);
+  put("detail.panel.left", pb ? Math.round(pb.left) : null);
+  put("detail.panel.top", pb ? Math.round(pb.top + scrollY) : null);
+  put("detail.panel.background", panel ? bgOf(panel) : null);
+  put("detail.panel.radius", pcs ? parseFloat(pcs.borderTopLeftRadius) : null);
+  put("detail.panel.border", pcs ? border(pcs) : null);
+  put("detail.panel.shadow", pcs ? shadow(pcs.boxShadow) : null);
+
+  const back = [...document.querySelectorAll("main a")].find((a) => /back/i.test(a.textContent || ""));
+  const bf = font(back);
+  put("detail.back.size", bf.size); put("detail.back.weight", bf.weight); put("detail.back.color", bf.color);
+  put("detail.back.text", back ? (back.textContent || "").replace(/\\s+/g, " ").trim() : null);
+
+  const hf = font(h1);
+  put("detail.title.size", hf.size); put("detail.title.weight", hf.weight); put("detail.title.color", hf.color);
+  put("detail.title.text", h1 ? ownText(h1) : null);
+
+  const price = panel && [...panel.querySelectorAll("*")].find((e) => /^\\$\\s?[\\d,.]+$/.test(ownText(e)));
+  const prf = font(price);
+  put("detail.price.size", prf.size); put("detail.price.weight", prf.weight); put("detail.price.color", prf.color);
+  put("detail.price.text", price ? ownText(price) : null);
+
+  const img = panel && panel.querySelector("img");
+  const ib = box(img && img.parentElement);
+  put("detail.image.width", ib ? Math.round(ib.width) : null);
+  put("detail.image.height", ib ? Math.round(ib.height) : null);
+  put("detail.image.radius", img ? parseFloat(getComputedStyle(img.parentElement).borderTopLeftRadius) : null);
+
+  const strategy = panel && [...panel.querySelectorAll("p")].find((e) => /^active strategy/i.test((e.textContent || "").trim()));
+  const note = strategy && strategy.parentElement;
+  put("detail.strategy.background", note ? bgOf(note) : null);
+  put("detail.strategy.border", note ? border(getComputedStyle(note)) : null);
+  put("detail.strategy.size", strategy ? font(strategy).size : null);
+
+  const add = [...document.querySelectorAll("main button")].find((b) => /^add to cart/i.test((b.textContent || "").trim()));
+  const acs = add && getComputedStyle(add);
+  const ab = box(add);
+  put("detail.add.width", ab ? Math.round(ab.width) : null);
+  put("detail.add.height", ab ? Math.round(ab.height) : null);
+  put("detail.add.background", add ? bgOf(add) : null);
+  put("detail.add.color", acs ? rgb(acs.color) : null);
+  put("detail.add.radius", acs ? parseFloat(acs.borderTopLeftRadius) : null);
+  put("detail.add.size", acs ? parseFloat(acs.fontSize) : null);
+  put("detail.add.weight", acs ? Number(acs.fontWeight) : null);
+  put("detail.add.shadow", acs ? shadow(acs.boxShadow) : null);
+  return out;
+})()`;
+
 /** Groups for the report: which probe keys describe which part of the page. */
 const GROUPS: [string, string][] = [
   ["page", "Page"],
@@ -184,26 +250,28 @@ const GROUPS: [string, string][] = [
   ["price", "Price"],
   ["add", "Add button"],
   ["products", "Products"],
+  ["detail.panel", "Detail: panel"],
+  ["detail.back", "Detail: back link"],
+  ["detail.title", "Detail: title"],
+  ["detail.price", "Detail: price"],
+  ["detail.image", "Detail: image"],
+  ["detail.strategy", "Detail: strategy note"],
+  ["detail.add", "Detail: Add to Cart"],
 ];
+
+/** The two pages compared: the home page, and the first product's detail page. */
+const PAGES = ["home", "detail"] as const;
+type PageName = (typeof PAGES)[number];
 
 interface Capture {
   app: TargetApp;
   probe: Probe;
-  png: Buffer;
+  png: Record<PageName, Buffer>;
 }
 
-async function reachable(url: string): Promise<boolean> {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
-    return res.status < 400;
-  } catch {
-    return false;
-  }
-}
-
-async function ready(page: Page) {
+async function ready(page: Page, button: RegExp = /^add/i) {
   await page
-    .getByRole("button", { name: /^add/i })
+    .getByRole("button", { name: button })
     .first()
     .waitFor({ state: "visible", timeout: 30_000 })
     .catch(() => {});
@@ -212,7 +280,7 @@ async function ready(page: Page) {
   await page.waitForTimeout(500);
 }
 
-async function capture(browser: Browser, app: TargetApp): Promise<Capture> {
+async function capture(browser: Browser, app: TargetApp, productId: string): Promise<Capture> {
   const context = await browser.newContext({
     viewport: VIEWPORT,
     deviceScaleFactor: 1,
@@ -226,8 +294,13 @@ async function capture(browser: Browser, app: TargetApp): Promise<Capture> {
     await page.goto(`${baseUrl(app)}/?devtools=0`, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await ready(page);
     const probe = (await page.evaluate(PROBE)) as Probe;
-    const png = await page.screenshot({ fullPage: false, mask: (app.mask ?? []).map((s) => page.locator(s)) });
-    return { app, probe, png };
+    const shoot = () => page.screenshot({ fullPage: false, mask: (app.mask ?? []).map((s) => page.locator(s)) });
+    const home = await shoot();
+
+    await page.goto(`${baseUrl(app)}/product/${productId}?devtools=0`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    await ready(page, /^add to cart/i);
+    Object.assign(probe, await page.evaluate(DETAIL_PROBE));
+    return { app, probe, png: { home, detail: await shoot() } };
   } finally {
     await context.close();
   }
@@ -290,7 +363,13 @@ const esc = (s: unknown) =>
 const swatch = (v: Value) =>
   typeof v === "string" && /^rgba?\(/.test(v) ? `<i class="sw" style="background:${v}"></i>` : "";
 
-function renderHtml(caps: Capture[], keys: string[], verdicts: Map<string, Verdict>, ref: string, pixels: Map<string, number>) {
+function renderHtml(
+  caps: Capture[],
+  keys: string[],
+  verdicts: Map<string, Verdict>,
+  ref: string,
+  pixels: Record<PageName, Map<string, number>>,
+) {
   const head = caps.map((c) => `<th>${esc(c.app.name)}${c.app.name === ref ? " <small>(reference)</small>" : ""}</th>`).join("");
   const body = GROUPS.map(([prefix, label]) => {
     const rows = keys.filter((k) => k.startsWith(`${prefix}.`));
@@ -306,26 +385,30 @@ function renderHtml(caps: Capture[], keys: string[], verdicts: Map<string, Verdi
               return `<td class="${cls}">${swatch(val)}${esc(val)}</td>`;
             })
             .join("");
-          return `<tr><th>${esc(k.split(".").slice(1).join("."))}</th>${cells}</tr>`;
+          return `<tr><th>${esc(k.slice(prefix.length + 1))}</th>${cells}</tr>`;
         })
         .join("")
     );
   }).join("");
 
-  const shots = caps
-    .map((c) => {
-      const p = pixels.get(c.app.name);
-      const caption = c.app.name === ref ? "reference" : `${((p ?? 0) * 100).toFixed(1)}% of pixels differ from ${ref}`;
-      return `<figure><figcaption><b>${esc(c.app.name)}</b> ${esc(caption)}</figcaption>
-        <div class="pair"><img src="${c.app.name}.png" alt="${esc(c.app.name)} home page">
-        ${c.app.name === ref ? "" : `<img src="${c.app.name}-diff.png" alt="pixels that differ from ${esc(ref)}">`}</div></figure>`;
-    })
-    .join("");
+  const shots = PAGES.map(
+    (pg) =>
+      `<h2>${pg === "home" ? "Home page" : "Product detail page"}</h2>` +
+      caps
+        .map((c) => {
+          const p = pixels[pg].get(c.app.name);
+          const caption = c.app.name === ref ? "reference" : `${((p ?? 0) * 100).toFixed(1)}% of pixels differ from ${ref}`;
+          return `<figure><figcaption><b>${esc(c.app.name)}</b> ${esc(caption)}</figcaption>
+        <div class="pair"><img src="${shotName(c.app.name, pg)}.png" alt="${esc(c.app.name)} ${pg} page">
+        ${c.app.name === ref ? "" : `<img src="${shotName(c.app.name, pg)}-diff.png" alt="pixels that differ from ${esc(ref)}">`}</div></figure>`;
+        })
+        .join(""),
+  ).join("");
 
   return `<!doctype html><meta charset="utf-8"><title>Visual parity</title>
 <style>
   body{font:13px/1.4 system-ui,sans-serif;margin:24px;color:#0b0b0b;background:#fbfbf9}
-  h1{font-size:20px;margin:0 0 4px} p{color:#555;margin:0 0 16px}
+  h1{font-size:20px;margin:0 0 4px} h2{font-size:16px;margin:24px 0 8px} p{color:#555;margin:0 0 16px}
   table{border-collapse:collapse;background:#fff;margin-bottom:28px}
   th,td{border:1px solid #e1e0d9;padding:4px 8px;text-align:left;vertical-align:top;font-variant-numeric:tabular-nums}
   td{max-width:260px;overflow-wrap:anywhere}
@@ -337,36 +420,79 @@ function renderHtml(caps: Capture[], keys: string[], verdicts: Map<string, Verdi
   .pair img{width:calc(50% - 4px);border:1px solid #e1e0d9}
 </style>
 <h1>Visual parity</h1>
-<p>Red cells differ from what most apps render; yellow rows have no majority at all. Colors are compared as rendered RGB; sizes within ${PX_TOLERANCE}px match. Pixel diffs are against <b>${esc(ref)}</b> (first screen, 1280×900, product images stubbed).</p>
+<p>Red cells differ from what most apps render; yellow rows have no majority at all. Colors are compared as rendered RGB; sizes within ${PX_TOLERANCE}px match. Pixel diffs are against <b>${esc(ref)}</b> (first screen of each page, 1280×900, product images stubbed).</p>
 <table><tr><th></th>${head}</tr>${body}</table>
 ${shots}`;
+}
+
+const shotName = (app: string, pg: PageName) => (pg === "home" ? app : `${app}-detail`);
+
+/** Every app reads the same catalogue, so the API's first product exists in all of them. */
+async function firstProductId(): Promise<string> {
+  const api = process.env.API_URL ?? "http://localhost:3001";
+  try {
+    const res = await fetch(`${api}/products`, { signal: AbortSignal.timeout(5000) });
+    const [first] = (await res.json()) as { id: string }[];
+    if (first?.id) return first.id;
+  } catch {}
+  console.error(`The REST API is not answering at ${api}; start it first: pnpm --filter api-rest dev`);
+  process.exit(1);
 }
 
 // ------------------------------------------------------------------ main
 
 async function main() {
   const apps = selectedApps();
+  const productId = await firstProductId();
   const live: TargetApp[] = [];
   const skipped: string[] = [];
-  for (const app of apps) {
-    if (await reachable(baseUrl(app))) live.push(app);
-    else skipped.push(app.name);
-  }
-  if (live.length < 2) {
-    console.error(`Need at least two running apps to compare (running: ${live.map((a) => a.name).join(", ") || "none"}).`);
-    process.exit(1);
+  const servers = new Map<TargetApp, ChildProcess>();
+
+  if (PROD) {
+    const busy = await busyPorts(apps);
+    if (busy.length) {
+      console.error(`--prod starts its own servers, but these ports are in use: ${busy.join(", ")}. Stop the dev servers first.`);
+      process.exit(1);
+    }
+    const logDir = path.join(OUT_DIR, "logs");
+    await mkdir(logDir, { recursive: true });
+    for (const app of apps) {
+      process.stdout.write(`  ${app.name}: building + starting...`);
+      try {
+        servers.set(app, await startProd(app, logDir));
+        live.push(app);
+        process.stdout.write(" up\n");
+      } catch (err) {
+        process.stdout.write(" failed\n");
+        console.error((err as Error).message);
+        skipped.push(app.name);
+      }
+    }
+  } else {
+    for (const app of apps) {
+      if (await reachable(baseUrl(app))) live.push(app);
+      else skipped.push(app.name);
+    }
   }
 
-  const browser = await chromium.launch();
   const caps: Capture[] = [];
   try {
-    for (const app of live) {
-      process.stdout.write(`  capturing ${app.name}...`);
-      caps.push(await capture(browser, app));
-      process.stdout.write(" done\n");
+    // Throw, not exit: the finally below must still stop the servers we started.
+    if (live.length < 2) {
+      throw new Error(`Need at least two running apps to compare (running: ${live.map((a) => a.name).join(", ") || "none"}).`);
+    }
+    const browser = await chromium.launch();
+    try {
+      for (const app of live) {
+        process.stdout.write(`  capturing ${app.name}...`);
+        caps.push(await capture(browser, app, productId));
+        process.stdout.write(" done\n");
+      }
+    } finally {
+      await browser.close();
     }
   } finally {
-    await browser.close();
+    for (const [app, server] of servers) await stopProd(app, server);
   }
 
   const keys = Object.keys(caps[0].probe);
@@ -382,28 +508,46 @@ async function main() {
   if (!refCap) throw new Error(`PARITY_REF=${ref} is not among the running apps`);
 
   await mkdir(OUT_DIR, { recursive: true });
-  const pixels = new Map<string, number>();
-  for (const c of caps) {
-    await writeFile(path.join(OUT_DIR, `${c.app.name}.png`), c.png);
-    if (c === refCap) continue;
-    const d = diffPixels(refCap.png, c.png);
-    pixels.set(c.app.name, d.ratio);
-    await writeFile(path.join(OUT_DIR, `${c.app.name}-diff.png`), d.png);
+  const pixels = { home: new Map<string, number>(), detail: new Map<string, number>() };
+  for (const pg of PAGES) {
+    for (const c of caps) {
+      await writeFile(path.join(OUT_DIR, `${shotName(c.app.name, pg)}.png`), c.png[pg]);
+      if (c === refCap) continue;
+      const d = diffPixels(refCap.png[pg], c.png[pg]);
+      pixels[pg].set(c.app.name, d.ratio);
+      await writeFile(path.join(OUT_DIR, `${shotName(c.app.name, pg)}-diff.png`), d.png);
+    }
   }
+  const worstPixels = (name: string) => Math.max(...PAGES.map((pg) => pixels[pg].get(name) ?? 0));
   await writeFile(path.join(OUT_DIR, "index.html"), renderHtml(caps, keys, verdicts, ref, pixels));
   await writeFile(
     path.join(OUT_DIR, "parity.json"),
-    JSON.stringify({ reference: ref, apps: caps.map((c) => ({ name: c.app.name, probe: c.probe, pixelRatio: pixels.get(c.app.name) ?? 0 })) }, null, 2),
+    JSON.stringify(
+      {
+        reference: ref,
+        productId,
+        apps: caps.map((c) => ({
+          name: c.app.name,
+          probe: c.probe,
+          pixelRatio: Object.fromEntries(PAGES.map((pg) => [pg, pixels[pg].get(c.app.name) ?? 0])),
+        })),
+      },
+      null,
+      2,
+    ),
   );
 
   // Console summary: one line per app, then what makes each one the odd one out.
   console.log(`\nPixel reference: ${ref}${process.env.PARITY_REF ? "" : " (closest to the majority)"}\n`);
-  console.log("| app | styles that differ from the majority | pixels differing from reference | products |");
-  console.log("| --- | ---: | ---: | --- |");
+  console.log("| app | styles that differ from the majority | pixels differing (home) | pixels differing (detail) | products |");
+  console.log("| --- | ---: | ---: | ---: | --- |");
+  const pct = (name: string, pg: PageName) => {
+    const p = pixels[pg].get(name);
+    return p === undefined ? "reference" : `${(p * 100).toFixed(1)}%`;
+  };
   for (const c of caps) {
-    const p = pixels.get(c.app.name);
     console.log(
-      `| ${c.app.name} | ${oddCount(c.app.name)} | ${p === undefined ? "reference" : `${(p * 100).toFixed(1)}%`} | ${c.probe["products.count"]}: ${String(c.probe["products.names"]).split(" | ").slice(0, 3).join(", ")}… |`,
+      `| ${c.app.name} | ${oddCount(c.app.name)} | ${pct(c.app.name, "home")} | ${pct(c.app.name, "detail")} | ${c.probe["products.count"]}: ${String(c.probe["products.names"]).split(" | ").slice(0, 3).join(", ")}… |`,
     );
   }
   console.log("");
@@ -427,11 +571,16 @@ async function main() {
   }
   const split = keys.filter((k) => verdicts.get(k)!.split);
   if (split.length) console.log(`\nNo majority at all: ${split.join(", ")}`);
-  if (skipped.length) console.log(`\nSkipped (not running): ${skipped.join(", ")}`);
+  if (skipped.length) console.log(`\nSkipped (${PROD ? "failed to build or start" : "not running"}): ${skipped.join(", ")}`);
   console.log(`\nReport: ${path.relative(process.cwd(), path.join(OUT_DIR, "index.html"))}`);
 
   if (CHECK) {
-    const failing = caps.filter((c) => oddCount(c.app.name) > 0 || (pixels.get(c.app.name) ?? 0) > MAX_PIXEL_RATIO);
+    const failing = caps.filter((c) => oddCount(c.app.name) > 0 || worstPixels(c.app.name) > MAX_PIXEL_RATIO);
+    // Built by us, so an app that did not come up is a failure, not a skip.
+    if (PROD && skipped.length) {
+      console.error(`\nParity check failed: ${skipped.join(", ")} did not build or start.`);
+      process.exit(1);
+    }
     if (impostors.length) {
       console.error("\nParity check failed: some ports serve the same app.");
       process.exit(1);

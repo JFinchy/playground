@@ -1,6 +1,7 @@
 use leptos::*;
 use leptos_router::*;
 use crate::components::header::Header;
+use crate::components::product_detail::ProductDetail;
 use crate::components::product_list::ProductList;
 use crate::components::cart::Cart;
 use crate::state::{CartContext, CartOpen};
@@ -18,7 +19,7 @@ pub fn App() -> impl IntoView {
                 <main class="flex-1 container mx-auto px-4 py-8">
                     <Routes>
                         <Route path="/" view=ProductList/>
-                        // Add ProductDetail later
+                        <Route path="/product/:id" view=ProductDetail/>
                     </Routes>
                 </main>
                 <Cart/>

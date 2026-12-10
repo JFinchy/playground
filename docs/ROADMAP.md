@@ -42,7 +42,7 @@
 The goal is to implement "The Gauntlet" features in other frameworks to compare performance and DX.
 
 ### SolidJS App (`apps/web-solid`)
-- [ ] **Routing:** Add `/product/:id` detail page.
+- [x] **Routing:** `/product/:id` detail page (real API data, 2026-12-10).
 - [ ] **State:** Implement Cart Store with Signals/Store.
 - [ ] **The Gauntlet:**
     -   **Timer/Header:** Demonstrate how Signals update the DOM *without* re-rendering the component (vs React).
@@ -50,7 +50,7 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
     -   **Resources:** Async promo code validation.
 
 ### Next.js App (`apps/web-next`)
-- [ ] **Routing:** Add `/product/[id]` Server Component.
+- [x] **Routing:** `/product/[id]` Server Component (fetches from api-rest, 2026-12-10).
 - [ ] **State:**
     -   **Server Actions:** Handle Cart/Promo logic on the server? Or keep client-side for comparison? (Likely mix: Server Action for Promo validation).
     -   **Optimistic UI:** Use `useOptimistic` hook for "Add to Cart".
@@ -58,7 +58,7 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
     -   Compare `useOptimistic` vs TanStack Query.
 
 ### SvelteKit App (`apps/web-svelte`)
-- [ ] **Routing:** Add `/product/[id]` route.
+- [x] **Routing:** `/product/[id]` route (`+page.ts` load from api-rest, 2026-12-10).
 - [ ] **State:** Use Svelte Stores (or Runes if upgrading to Svelte 5).
 - [ ] **The Gauntlet:**
     -   **Derived Stores:** Implement "Cart Count" and "Total" as derived stores.
@@ -79,7 +79,8 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
     -   Promo codes via an async `Task` messaging back into the LiveView.
     -   `/lab` demonstrates LiveView Streams and documents the diff-vs-re-render contrast against React Context.
 - [x] **Stable ids on the cart drawer (2026-12-10):** the drawer, its items, timer and backdrop have `id`s, so opening it is one class change and a plain backdrop insert (LiveView's patcher used to reuse an id-less `<div>` as the backdrop, stripping four children).
-- [ ] **Phoenix's 33 mutations per Add:** 15 are LiveView's `phx-click-loading` bookkeeping on the clicked button (every LiveView click does this); 14 are child adds/removes directly under `#cart-drawer` when the first item makes the timer row appear. Adding `id`s to the drawer's other rows made it worse (49), so the next thing to try is rendering the timer row always and toggling it with a class instead of `:if`.
+- [x] **Phoenix's mutations per Add, 33 → 28 (2026-12-10):** the drawer's timer row, item list, empty message and promo box are always rendered and hidden with a class instead of `:if`, so the first item no longer makes the patcher re-match every row after the timer. What is left is 15 of LiveView's own loading bookkeeping on the clicked button (every LiveView click) and 13 for the cart, in line with the other apps.
+- [x] **One LiveView for shop and product page (2026-12-10):** `/product/:id` is a `:show` action of `ShopLive`, reached by `patch`, so it has the same header and drawer and the cart survives moving between the pages. (`ProductLive` used to send you back to `/?add=` to add an item.)
 - [ ] **Cart persistence across reloads** (currently resets — the honest trade-off of server-held state).
 
 ### Side by side and visual parity
@@ -88,8 +89,8 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
 - [x] **Parity check (2026-12-09):** `pnpm parity` (`e2e/scripts/parity.ts`) compares the apps' computed styles for the shared storefront parts against the majority, product count and order, and pixels against a reference, into `e2e/parity-report/`. First run: React 5 differences, Solid 9, Next 12, Leptos 12, Svelte 17, Phoenix 18.
 - [x] **Converge the storefront styling (2026-12-09):** 66 style differences down to 8. One Tailwind (4.3.5 in React, Next, Leptos and Phoenix; UnoCSS `presetWind4` with Tailwind's reset in Solid and Svelte, which fixes the palette, shadows, borders, `h3` sizes and button heights); React's shell, header, grid and card classes in every app; Next's leftover create-next-app CSS (Arial, white body, Geist) removed; Phoenix off daisyUI's theme for the storefront and listing products in insertion order instead of by name.
 - [x] **Converge the layout (2026-12-10):** 0 differences; `pnpm parity --check` passes. React's cart-strategy panels and Phoenix's server-state banner moved behind an "Under the hood" header toggle, the "Products" headings went, and every app uses React's slide-out cart drawer (Svelte and Leptos had a permanent sidebar whose header button did nothing; Next had a `/cart` page). Phoenix no longer pops the drawer open on Add, like the others. Every cart button is labelled "Open cart", which the compare page's new **Open cart** action uses. Parity now also fails if two ports serve the same app (a stale Vite on `[::1]` once shadowed Next).
-- [ ] **Gate CI on `pnpm parity --check`.** Needs all six apps (and Phoenix's Elixir toolchain) running in CI, or a lighter job comparing the four JS apps.
-- [ ] **Product detail parity:** Svelte's and Leptos's product pages are still mock data (Leptos has no route at all), and the detail layouts differ per app.
+- [x] **Gate CI on parity (2026-12-10):** the **Visual parity** job installs Node, Rust + trunk and Erlang/Elixir, seeds the database, starts api-rest and runs `pnpm parity --prod --check`, which builds and serves all six production builds.
+- [x] **Product detail parity (2026-12-10):** every app's `/product/:id` loads the product from the API (Solid, Svelte and Next.js showed mock data; Leptos had no route and its cards did not link) and uses web-react's layout. `pnpm parity` now checks this page too. On the way: Solid's UnoCSS never saw single-class attributes such as `class="p-6"` because vite-plugin-solid compiles them to unquoted `class=p-6`; `uno.config.ts` now also scans the source files.
 
 ## Phase 5: The Agent Interface (`apps/mcp-techstore`)
 A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM.

@@ -9,29 +9,6 @@ defmodule TechstoreWeb.ShopLive do
     "MINUS20" => {:flat, 20}
   }
 
-  def mount(%{"add" => id}, _session, socket) do
-    socket = mount_base(socket)
-    product = Enum.find(socket.assigns.products, &(&1.id == id))
-
-    if product do
-      cart_items = add_item(socket.assigns.cart_items, product)
-      seconds = if socket.assigns.seconds_remaining == nil do
-        schedule_tick()
-        @initial_timer
-      else
-        socket.assigns.seconds_remaining
-      end
-
-      {:ok,
-       socket
-       |> assign(:cart_items, cart_items)
-       |> assign(:seconds_remaining, seconds)
-       |> assign(:cart_open, true)}
-    else
-      {:ok, socket}
-    end
-  end
-
   def mount(_params, _session, socket) do
     {:ok, mount_base(socket)}
   end
@@ -41,6 +18,7 @@ defmodule TechstoreWeb.ShopLive do
 
     socket
     |> assign(:products, products)
+    |> assign(:product, nil)
     |> assign(:cart_items, [])
     |> assign(:cart_open, false)
     |> assign(:promo_code, nil)
@@ -50,6 +28,12 @@ defmodule TechstoreWeb.ShopLive do
     |> assign(:seconds_remaining, nil)
     |> assign(:render_count, 0)
   end
+
+  def handle_params(%{"id" => id}, _uri, socket) do
+    {:noreply, assign(socket, :product, Catalog.get_product(id))}
+  end
+
+  def handle_params(_params, _uri, socket), do: {:noreply, assign(socket, :product, nil)}
 
   def handle_event("add_to_cart", %{"id" => id}, socket) do
     product = Enum.find(socket.assigns.products, &(&1.id == id))
@@ -181,6 +165,60 @@ defmodule TechstoreWeb.ShopLive do
 
   defp format_price(price), do: to_string(price)
 
+  # Same markup as web-react's ProductDetail (checked by `pnpm parity`).
+  attr :product, :any, required: true
+
+  defp product_detail(%{product: nil} = assigns) do
+    ~H"""
+    <div class="p-8 text-center text-red-500">Product not found</div>
+    """
+  end
+
+  defp product_detail(assigns) do
+    ~H"""
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div class="p-6">
+        <.link patch={~p"/"} class="text-blue-600 hover:text-blue-800 text-sm font-medium mb-6 inline-block">
+          ← Back to Products
+        </.link>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div class="bg-gray-100 rounded-lg aspect-square overflow-hidden">
+            <img src={@product.image} alt={@product.name} class="w-full h-full object-cover" />
+          </div>
+
+          <div class="flex flex-col">
+            <h1 class="text-3xl font-black text-gray-900 mb-2">{@product.name}</h1>
+            <p class="text-2xl font-bold text-blue-600 mb-6">${format_price(@product.price)}</p>
+
+            <div class="prose prose-sm text-gray-600 mb-8">
+              <p>{@product.description}</p>
+              <p>Stock: {@product.stock}</p>
+            </div>
+
+            <div class="mt-auto">
+              <div class="bg-gray-50 p-4 rounded-lg border border-gray-100 mb-4">
+                <p class="text-sm font-medium text-gray-500 mb-2">
+                  Active Strategy: <span class="text-gray-900 font-bold uppercase">LiveView server state</span>
+                </p>
+                <p class="text-xs text-gray-400">Adding to cart updates this LiveView process.</p>
+              </div>
+
+              <button
+                phx-click="add_to_cart"
+                phx-value-id={@product.id}
+                class="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-bold text-lg hover:bg-blue-700 transition-colors active:scale-95 shadow-md hover:shadow-lg"
+              >
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
   def render(assigns) do
     ~H"""
     <div class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
@@ -192,7 +230,7 @@ defmodule TechstoreWeb.ShopLive do
               TechStore <span class="font-light text-gray-400">Phoenix</span>
             </h1>
             <nav class="hidden md:flex gap-4">
-              <.link navigate={~p"/"} class="text-sm font-medium text-gray-600 hover:text-blue-600">
+              <.link patch={~p"/"} class="text-sm font-medium text-gray-600 hover:text-blue-600">
                 Shop
               </.link>
               <.link navigate={~p"/lab"} class="text-sm font-medium text-gray-600 hover:text-blue-600">
@@ -245,12 +283,13 @@ defmodule TechstoreWeb.ShopLive do
 
       <%!-- Main Content --%>
       <main class="flex-1 container mx-auto px-4 py-8">
-        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <.product_detail :if={@live_action == :show} product={@product} />
+        <div :if={@live_action == :index} class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
           <div
             :for={product <- @products}
             class="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
           >
-            <.link navigate={~p"/product/#{product.id}"} class="block h-48 overflow-hidden bg-gray-100 relative group">
+            <.link patch={~p"/product/#{product.id}"} class="block h-48 overflow-hidden bg-gray-100 relative group">
               <img
                 src={product.image}
                 alt={product.name}
@@ -258,7 +297,7 @@ defmodule TechstoreWeb.ShopLive do
               />
             </.link>
             <div class="p-4 flex flex-col flex-1">
-              <.link navigate={~p"/product/#{product.id}"} class="block">
+              <.link patch={~p"/product/#{product.id}"} class="block">
                 <h3 class="font-bold text-gray-900 mb-1 hover:text-blue-600 transition-colors">
                   {product.name}
                 </h3>
@@ -292,8 +331,14 @@ defmodule TechstoreWeb.ShopLive do
           <button phx-click="close_cart" class="text-gray-500 hover:text-black">Close</button>
         </div>
 
-        <div :if={@seconds_remaining != nil} id="cart-timer" class="bg-orange-100 text-orange-800 p-2 text-center font-bold text-sm">
-          Time Remaining: {format_time(@seconds_remaining)}
+        <%!-- Rows that come and go are always rendered and hidden with a class:
+             an `:if` here makes LiveView's patcher insert a node mid-drawer and
+             re-match every id-less sibling after it (33 mutations per first Add). --%>
+        <div
+          id="cart-timer"
+          class={["bg-orange-100 text-orange-800 p-2 text-center font-bold text-sm", @seconds_remaining == nil && "hidden"]}
+        >
+          Time Remaining: {format_time(@seconds_remaining || 0)}
         </div>
 
         <div class="p-2 bg-blue-100 text-blue-800 text-xs font-mono text-center">
@@ -301,8 +346,8 @@ defmodule TechstoreWeb.ShopLive do
         </div>
 
         <div class="flex-1 overflow-y-auto p-4">
-          <p :if={@cart_items == []} class="text-gray-500 text-center mt-10">Your cart is empty.</p>
-          <div :if={@cart_items != []} id="cart-items" class="space-y-4">
+          <p class={["text-gray-500 text-center mt-10", @cart_items != [] && "hidden"]}>Your cart is empty.</p>
+          <div id="cart-items" class={["space-y-4", @cart_items == [] && "hidden"]}>
             <div
               :for={item <- @cart_items}
               id={"cart-item-#{item.product.id}"}
@@ -330,7 +375,7 @@ defmodule TechstoreWeb.ShopLive do
         </div>
 
         <div class="p-4 border-t bg-gray-50 space-y-4">
-          <div :if={@cart_items != []} class="bg-white p-3 rounded border border-gray-200">
+          <div class={["bg-white p-3 rounded border border-gray-200", @cart_items == [] && "hidden"]}>
             <div :if={@promo_code} class="flex justify-between items-center">
               <span class="text-green-600 font-medium">Code {String.upcase(@promo_code)} applied!</span>
               <button phx-click="reset_promo" class="text-red-500 text-xs underline">Remove</button>
