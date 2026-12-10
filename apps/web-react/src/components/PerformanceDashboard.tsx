@@ -10,6 +10,7 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
+import { frameworkColor } from "@techstore/types";
 import { getTelemetry } from "../lib/api";
 
 // Web Vitals first, then the audit runner's interaction metrics (pnpm bench).
@@ -41,28 +42,9 @@ const METRIC_UNIT: Record<string, string> = {
   JSHeap: "MB",
 };
 
-// Fixed categorical order (never cycled/reassigned as filters change the
-// framework set present). Validated with the dataviz validator in the order the
-// charts draw them (alphabetical: leptos, next, phoenix, react, solid, svelte):
-// all checks pass; worst adjacent CVD ΔE 7.8 (phoenix/next), which is legal
-// because every bar carries its framework name on the x-axis.
-const FRAMEWORK_COLOR: Record<string, string> = {
-  leptos: "#ee7fac",
-  next: "#2a78d6",
-  phoenix: "#7b2cbf",
-  react: "#eb6834",
-  solid: "#1baf7a",
-  svelte: "#eda100",
-};
-const FALLBACK_COLOR = "#4a3aa7";
-
 const CHART_INK = "#0b0b0b";
 const CHART_MUTED = "#898781";
 const CHART_GRID = "#e1e0d9";
-
-function frameworkColor(framework: string) {
-  return FRAMEWORK_COLOR[framework] ?? FALLBACK_COLOR;
-}
 
 function metricSortKey(name: string) {
   const i = METRIC_ORDER.indexOf(name);

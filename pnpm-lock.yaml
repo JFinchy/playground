@@ -160,6 +160,22 @@ importers:
         specifier: ^2.3.3
         version: 2.3.3(vite@8.2.0(@types/node@24.19.4)(esbuild@0.28.1)(jiti@2.6.1)(tsx@4.23.1))
 
+  apps/web-compare:
+    dependencies:
+      '@techstore/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
+      '@techstore/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+    devDependencies:
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^7.3.1
+        version: 7.3.1(@types/node@26.1.2)(jiti@2.6.1)(lightningcss@1.33.0)(tsx@4.23.1)
+
   apps/web-leptos:
     dependencies:
       '@techstore/devtools':

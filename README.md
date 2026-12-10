@@ -84,6 +84,7 @@ flowchart LR
 | `web-next` | [4003](http://localhost:4003) | Next.js |
 | `web-leptos` | [4004](http://localhost:4004) | Rust/WASM, served by `trunk` (still on hardcoded mock products) |
 | `web-phoenix` | [4005](http://localhost:4005) | Phoenix 1.8 + LiveView, Ecto on the Prisma SQLite file |
+| `web-compare` | [4006](http://localhost:4006) | All six storefronts side by side, driven together (plain TypeScript) |
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |
 | `api-graphql` | [3003/graphql](http://localhost:3003/graphql) | GraphQL (Pothos) |
@@ -113,7 +114,7 @@ Then open <http://localhost:4000>.
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | `web-react` + `api-rest` + `api-trpc` + `api-graphql` |
-| `pnpm dev:all` | Every app above, plus Solid, Svelte, Next, Leptos and the MCP server (not Phoenix) |
+| `pnpm dev:all` | Every app above, plus Solid, Svelte, Next, Leptos, the compare page and the MCP server (not Phoenix) |
 | `pnpm dev:mcp` | `mcp-techstore` + the three APIs |
 | `pnpm build` / `pnpm lint` / `pnpm typecheck` / `pnpm clean` | Turbo pipelines across the workspace |
 | `pnpm test:visual` | Playwright visual-regression run |
@@ -185,6 +186,25 @@ visual baselines stay clean; force it with `?devtools=1` or hide it with `?devto
 > get there. Start the checkout timer under React Context and the header re-renders
 > every second while the overlay shows only the timer text changing. That gap is the
 > whole VDOM-vs-signals story in one screen.
+
+### Side by side (`web-compare`)
+<http://localhost:4006> shows all six storefronts on one page, each in its own frame,
+scaled from a 1280px desktop layout. The toolbar drives every app through the devtools
+overlay (a small `postMessage` bridge in `packages/devtools`):
+
+- **Add to cart** and **Add to cart ×10** run in each app, and the page ranks them by
+  time until the DOM settled, with each app's mutation count.
+- **Highlight updates**, **Metrics HUD** and **Layout shifts** switch the overlay in
+  every frame at once; each card also shows that app's live INP, LCP, TBT and last click.
+- Apps that are not running say so, with the command to start them, and come up on
+  their own once they answer.
+
+Frames on localhost share one main thread, so actions run in one app at a time by
+default, and `pnpm bench` stays the source of real numbers. Iframes are the only way to
+put all six on one page: Phoenix renders over a websocket, Leptos is WASM, and Next.js
+has its own server and router.
+
+![The compare page: six storefronts in a 3x2 grid, and a ranked bar chart of how long each took to settle after Add to cart](docs/images/compare-page.jpg)
 
 ### MCP TechStore server
 `apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 11 tools
@@ -296,6 +316,7 @@ apps/
   mcp-techstore/                         # MCP server for LLM clients
   web-react/  web-solid/  web-svelte/    # Vite / SvelteKit frontends
   web-next/  web-leptos/  web-phoenix/   # Next.js, Rust/WASM, Elixir
+  web-compare/                           # all six side by side, driven together
 packages/
   db/                                    # Prisma schema (SQLite) + seed
   devtools/                              # shared DOM-update overlay + metrics HUD

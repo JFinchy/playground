@@ -1,0 +1,273 @@
+:root {
+  --ink: #0b0b0b;
+  --muted: #6b6a65;
+  --line: #e1e0d9;
+  --surface: #ffffff;
+  --page: #f6f5f1;
+  --accent: #2a2a2a;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+code {
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #ecebe5;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 20px 10px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+}
+
+.group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.group.apps {
+  flex-basis: 100%;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+}
+
+button,
+select,
+a.small {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+button:hover,
+a.small:hover {
+  border-color: #b9b8b0;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+body.running button.primary {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.small {
+  font-size: 12px !important;
+  padding: 2px 8px !important;
+}
+
+.toggle {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- results */
+
+#results:empty {
+  display: none;
+}
+
+#results {
+  margin: 16px 20px 0;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#results h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.bars {
+  display: grid;
+  gap: 2px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 150px 1fr 70px 110px;
+  gap: 10px;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.row .name {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.track {
+  height: 12px;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.muts {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+/* ------------------------------------------------------------------- grid */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px 20px 40px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: box-shadow 0.15s;
+}
+
+.card.busy {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.card header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.status {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.status::before {
+  content: "●";
+  margin-right: 4px;
+}
+
+.card[data-status="live"] .status::before {
+  color: #1f9d55;
+}
+
+.card[data-status="down"] .status::before,
+.card[data-status="silent"] .status::before {
+  color: #c2410c;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  min-height: 30px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--line);
+}
+
+.stats .last {
+  color: var(--ink);
+}
+
+.viewport {
+  position: relative;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.viewport iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 0;
+  transform-origin: 0 0;
+  background: #fff;
+}
+
+.down-hint {
+  display: none;
+  margin: 0;
+  padding: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.card[data-status="down"] .viewport {
+  display: none;
+}
+
+.card[data-status="down"] .down-hint {
+  display: block;
+}
