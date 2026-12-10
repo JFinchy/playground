@@ -186,22 +186,28 @@ defmodule TechstoreWeb.ShopLive do
     "#{m}:#{String.pad_leading(Integer.to_string(s), 2, "0")}"
   end
 
+  # Same as the JS frontends' `${product.price}`: 107 -> "107", 107.5 -> "107.5".
+  defp format_price(price) when is_float(price) do
+    if price == Float.round(price), do: Integer.to_string(trunc(price)), else: :erlang.float_to_binary(price, [:short])
+  end
+
+  defp format_price(price), do: to_string(price)
+
   def render(assigns) do
     ~H"""
-    <div class="min-h-screen bg-base-200 flex flex-col">
+    <div class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
       <%!-- Header --%>
-      <header id="header" class="bg-base-100 border-b border-base-300 sticky top-0 z-40 shadow-sm">
+      <header id="header" class="bg-white border-b sticky top-0 z-10 transition-colors duration-300">
         <div class="container mx-auto px-4 h-16 flex justify-between items-center">
           <div class="flex items-center gap-8">
-            <h1 class="text-xl font-black tracking-tight">
-              <span class="text-primary">TechStore</span>
-              <span class="font-light text-base-content/40"> Phoenix</span>
+            <h1 class="text-xl font-black tracking-tight text-blue-600">
+              TechStore <span class="font-light text-gray-400">Phoenix</span>
             </h1>
             <nav class="hidden md:flex gap-4">
-              <.link navigate={~p"/"} class="text-sm font-medium text-base-content/60 hover:text-primary transition-colors">
+              <.link navigate={~p"/"} class="text-sm font-medium text-gray-600 hover:text-blue-600">
                 Shop
               </.link>
-              <.link navigate={~p"/lab"} class="text-sm font-medium text-base-content/60 hover:text-primary transition-colors">
+              <.link navigate={~p"/lab"} class="text-sm font-medium text-gray-600 hover:text-blue-600">
                 The Lab
               </.link>
             </nav>
@@ -214,7 +220,7 @@ defmodule TechstoreWeb.ShopLive do
 
             <button
               phx-click="open_cart"
-              class="relative btn btn-ghost btn-sm btn-circle"
+              class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
               aria-label="Open cart"
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -222,7 +228,7 @@ defmodule TechstoreWeb.ShopLive do
               </svg>
               <span
                 :if={cart_count(@cart_items) > 0}
-                class="absolute -top-1 -right-1 badge badge-error badge-xs text-white font-bold min-w-[1.25rem] h-5 flex items-center justify-center rounded-full text-[10px]"
+                class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white"
               >
                 {cart_count(@cart_items)}
               </span>
@@ -242,9 +248,9 @@ defmodule TechstoreWeb.ShopLive do
         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
           <div
             :for={product <- @products}
-            class="bg-base-100 rounded-xl border border-base-300 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
+            class="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
           >
-            <.link navigate={~p"/product/#{product.id}"} class="block h-48 overflow-hidden bg-base-200 relative group">
+            <.link navigate={~p"/product/#{product.id}"} class="block h-48 overflow-hidden bg-gray-100 relative group">
               <img
                 src={product.image}
                 alt={product.name}
@@ -253,17 +259,17 @@ defmodule TechstoreWeb.ShopLive do
             </.link>
             <div class="p-4 flex flex-col flex-1">
               <.link navigate={~p"/product/#{product.id}"} class="block">
-                <h3 class="font-bold text-base-content mb-1 hover:text-primary transition-colors">
+                <h3 class="font-bold text-gray-900 mb-1 hover:text-blue-600 transition-colors">
                   {product.name}
                 </h3>
               </.link>
-              <p class="text-base-content/50 text-sm line-clamp-2 mb-4 flex-1">{product.description}</p>
-              <div class="flex justify-between items-center pt-2 border-t border-base-200">
-                <span class="font-bold text-lg">${:erlang.float_to_binary(product.price, decimals: 2)}</span>
+              <p class="text-gray-500 text-sm line-clamp-2 mb-4 flex-1">{product.description}</p>
+              <div class="flex justify-between items-center pt-2 border-t border-gray-50">
+                <span class="font-bold text-lg text-gray-900">${format_price(product.price)}</span>
                 <button
                   phx-click="add_to_cart"
                   phx-value-id={product.id}
-                  class="btn btn-primary btn-sm"
+                  class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors active:scale-95"
                 >
                   Add
                 </button>

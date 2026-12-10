@@ -12,9 +12,9 @@ pub fn App() -> impl IntoView {
 
     view! {
         <Router>
-            <div class="min-h-screen bg-gray-50 font-sans text-gray-800">
+            <div class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
                 <Header/>
-                <main class="max-w-7xl mx-auto p-4 py-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <main class="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="md:col-span-2">
                         <Routes>
                             <Route path="/" view=ProductList/>

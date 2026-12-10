@@ -11,7 +11,7 @@
       src={product.image} 
       alt={product.name} 
       class="object-cover h-full w-full hover:scale-105 transition-transform duration-300" 
-      on:error={(e) => (e.currentTarget.src = 'https://placehold.co/300x200?text=No+Image')}
+      on:error={(e) => ((e.currentTarget as HTMLImageElement).src = 'https://placehold.co/300x200?text=No+Image')}
     />
   </a>
   <div class="p-4 flex flex-col flex-1">

@@ -8,10 +8,13 @@ pub fn ProductList() -> impl IntoView {
     let products = create_resource(|| (), |_| async move { get_products().await });
 
     view! {
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Suspense fallback=move || view! { <p class="text-center col-span-2">"Loading products..."</p> }>
-                {move || products.get().map(|data| {
-                    view! {
+        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <Suspense fallback=move || view! { <p class="p-4 text-center col-span-full">"Loading products..."</p> }>
+                {move || products.get().map(|result| match result {
+                    Err(_) => view! {
+                        <p class="p-4 text-center text-red-500 col-span-full">"Error loading products. Is the API running?"</p>
+                    }.into_view(),
+                    Ok(data) => view! {
                         <For
                             each=move || data.clone()
                             key=|p| p.id.clone()
@@ -39,7 +42,7 @@ pub fn ProductList() -> impl IntoView {
                                 }
                             }
                         />
-                    }
+                    }.into_view(),
                 })}
             </Suspense>
         </div>
