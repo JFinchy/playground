@@ -104,6 +104,16 @@ export const APPS: TargetApp[] = [
       },
     },
   },
+  {
+    // The benchmark baseline: no framework, same markup (see apps/web-vanilla).
+    name: "web-vanilla",
+    port: 4007,
+    cwd: "apps/web-vanilla",
+    command: "pnpm dev",
+    routes: ["/"],
+    notes: "Plain TypeScript, no framework: the baseline `pnpm bench` reports overhead against.",
+    prod: { build: "pnpm build", serve: "pnpm exec vite preview --port 4007 --strictPort" },
+  },
 ];
 
 export const baseUrl = (app: TargetApp): string => `http://localhost:${app.port}`;

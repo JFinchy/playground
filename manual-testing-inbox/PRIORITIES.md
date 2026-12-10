@@ -14,6 +14,7 @@
 
 ## Minor
 
+- [ ] Bench ranges, overlap verdicts, A/A run and the plain-JS baseline - see `bench-rigor-and-baseline.md`
 - [ ] Cross-app visual parity report (`pnpm parity`) - see `visual-parity.md`
 - [ ] `pnpm bench` on your machine - see `bench-runner.md`
 - [ ] `pnpm bench:prod` on your machine - see `prod-bench.md`

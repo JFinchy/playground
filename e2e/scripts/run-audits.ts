@@ -4,10 +4,13 @@
  *
  *   pnpm bench                           # every app that responds, 5 runs each
  *   RUNS=10 APPS=web-react,web-solid pnpm bench
- *   pnpm bench:prod                      # production builds, one app at a time
+ *   pnpm bench:prod                      # production builds
+ *   pnpm bench --aa                      # also bench the first app twice: the noise floor
  *
- * Per app: one untimed warm-up visit (dev servers compile on first request),
- * then RUNS cold runs, each in a fresh browser context:
+ * Per app: one untimed warm-up visit (dev servers compile on first request).
+ * Then RUNS rounds; each round visits every app once, in a rotated order, so
+ * drift on the machine (thermals, background work) lands on every app alike
+ * rather than on whichever app ran last. Each visit is a fresh browser context:
  *   1. load "/" and wait for the product grid,
  *   2. read load metrics (TTFB, FCP, DCL, Load, LCP, CLS),
  *   3. wait for the page to go idle, click the first "Add" button and
@@ -20,12 +23,19 @@
  * host cannot masquerade as a slow framework, and the apps' own telemetry POSTs
  * are blocked so audit browsers do not leak "live" rows into the dashboard.
  *
+ * Every cell is "median (fastest–slowest)". Below the table, each metric gets an
+ * ordering that only separates two apps when one's slowest run beats the
+ * other's fastest (see stats.ts); "≈" means this run cannot tell them apart.
+ * With --aa the first app is benched a second time as "<app>#2": the gap
+ * between the two is what identical code scatters by on this machine.
+ *
  * `pnpm bench` measures whatever is listening on the ports: normally dev
- * servers. `pnpm bench:prod` (--prod) needs those ports free: for each app it
- * runs the production build, starts the production server on the app's usual
- * port, measures it, and stops it before the next app, so no two apps compete
- * for the CPU. Either way the APIs must be up (`pnpm --filter api-rest dev`).
- * Compare apps within one session; dev and prod numbers are not comparable.
+ * servers. `pnpm bench:prod` (--prod) needs those ports free: it builds every
+ * app and starts its production server on the app's usual port, all of them up
+ * at once so the rounds can interleave (an idle server costs next to nothing),
+ * and stops them all at the end. Either way the APIs must be up
+ * (`pnpm --filter api-rest dev`). Compare apps within one session; dev and prod
+ * numbers are not comparable.
  */
 import { chromium, type Browser } from "@playwright/test";
 // Type-only: brings in the window.__techstoreDevtools declaration.
@@ -37,6 +47,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { baseUrl, selectedApps, type TargetApp } from "../apps";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
+import { cell, overhead, summarize, tierLine, tiers, type Summary } from "../stats";
 import { stubRemoteImages } from "../stabilize";
 
 const RUNS = Number(process.env.RUNS ?? 5);
@@ -47,6 +58,9 @@ const ADD_BUTTON = /^add/i;
 const QUIET_MS = 500;
 const PROD = process.argv.includes("--prod");
 const MODE = PROD ? "prod" : "dev";
+const AA = process.argv.includes("--aa");
+/** The plain-JS storefront (apps/web-vanilla): overhead columns are measured against it. */
+const BASELINE = "vanilla";
 const LOG_DIR = path.join(OUT_DIR, "logs");
 
 type MetricName = PerformanceMetric["metricName"];
@@ -58,6 +72,9 @@ declare global {
     liveSocket?: { isConnected(): boolean };
   }
 }
+
+/** Metrics that get an overlap verdict. CLS and JS heap are too coarse to rank. */
+const RANKED: MetricName[] = ["FCP", "LCP", "ClickMutations", "ClickSettle", "INP", "TBT"];
 
 /** Order and units for the printed table; also the order metrics are posted in. */
 const COLUMNS: [MetricName, string][] = [
@@ -176,16 +193,6 @@ async function measure(browser: Browser, app: TargetApp): Promise<Sample> {
   }
 }
 
-function median(values: number[]): number | undefined {
-  if (values.length === 0) return undefined;
-  const s = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
-
-const fmt = (v: number | undefined, unit: string) =>
-  v === undefined ? "–" : unit === "" && v < 1 ? v.toFixed(3) : `${Math.round(v * 10) / 10}`;
-
 async function main() {
   const testSession = randomUUID();
   const apps = selectedApps();
@@ -216,62 +223,119 @@ async function main() {
     }
   }
 
-  console.log(`Audit session ${testSession} (${MODE}): ${live.length} app(s) x ${RUNS} run(s)\n`);
   const browser = await chromium.launch();
   const results: Record<string, Sample[]> = {};
   const failures: string[] = [];
+  const servers = new Map<TargetApp, ChildProcess>();
   try {
-    for (const app of live) {
-      const fw = frameworkOf(app);
-      let server: ChildProcess | undefined;
-      if (PROD) {
-        process.stdout.write(`  ${fw.padEnd(8)} building + starting...`);
+    if (PROD) {
+      for (const app of [...live]) {
+        process.stdout.write(`  ${frameworkOf(app).padEnd(8)} building + starting...`);
         try {
-          server = await startProd(app, LOG_DIR);
+          servers.set(app, await startProd(app, LOG_DIR));
           process.stdout.write(" up\n");
         } catch (err) {
           process.stdout.write(" failed\n");
           skipped.push(`${app.name}: ${(err as Error).message}`);
-          continue;
+          live.splice(live.indexOf(app), 1);
         }
       }
-      results[fw] = [];
-      process.stdout.write(`  ${fw.padEnd(8)} warm-up`);
-      try {
-        await measure(browser, app).catch(() => {}); // compile-on-first-request / cold caches, discarded
-        for (let i = 0; i < RUNS; i++) {
-          try {
-            results[fw].push(await measure(browser, app));
-            process.stdout.write(" .");
-          } catch (err) {
-            process.stdout.write(" x");
-            failures.push(`${fw} run ${i + 1}: ${(err as Error).message.split("\n")[0]}`);
-          }
+    }
+
+    // A subject is one column of results. With --aa the first app is a second
+    // subject too, measured in the same rounds.
+    const subjects = live.map((app) => ({ app, key: frameworkOf(app) }));
+    if (AA && subjects.length) subjects.push({ app: subjects[0].app, key: `${subjects[0].key}#2` });
+    for (const s of subjects) results[s.key] = [];
+
+    console.log(`\nAudit session ${testSession} (${MODE}): ${subjects.length} subject(s) x ${RUNS} round(s)\n`);
+    process.stdout.write("  warm-up ");
+    for (const app of live) {
+      await measure(browser, app).catch(() => {}); // compile-on-first-request / cold caches, discarded
+      process.stdout.write(".");
+    }
+    process.stdout.write("\n");
+
+    for (let r = 0; r < RUNS; r++) {
+      process.stdout.write(`  round ${r + 1}/${RUNS} `);
+      // Rotate the order every round, so no app always goes first or last.
+      const order = subjects.map((_, i) => subjects[(i + r) % subjects.length]);
+      for (const s of order) {
+        try {
+          results[s.key].push(await measure(browser, s.app));
+          process.stdout.write(".");
+        } catch (err) {
+          process.stdout.write("x");
+          failures.push(`${s.key} round ${r + 1}: ${(err as Error).message.split("\n")[0]}`);
         }
-      } finally {
-        process.stdout.write("\n");
-        if (server) await stopProd(app, server);
       }
+      process.stdout.write("\n");
     }
   } finally {
     await browser.close();
+    for (const [app, server] of servers) await stopProd(app, server);
   }
 
   // ------------------------------------------------------------- report
+  const summaries: Record<string, Partial<Record<MetricName, Summary>>> = {};
+  for (const [key, samples] of Object.entries(results)) {
+    summaries[key] = Object.fromEntries(COLUMNS.map(([m]) => [m, summarize(samples.map((x) => x[m]))]));
+  }
+  const keys = Object.keys(results);
   const header = ["app", ...COLUMNS.map(([m, u]) => (u ? `${m} (${u})` : m))];
-  const rows = Object.entries(results).map(([fw, samples]) => [
-    fw,
-    ...COLUMNS.map(([m, u]) =>
-      fmt(median(samples.map((s) => s[m]).filter((v): v is number => v !== undefined)), u),
-    ),
-  ]);
-  const table = [header, header.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
-  console.log(`\nMedians over ${RUNS} run(s), ${MODE} builds:\n\n${table}\n`);
+  const rows = keys.map((k) => [k, ...COLUMNS.map(([m]) => cell(summaries[k][m], m === "CLS"))]);
+  const md = (rs: string[][]) => rs.map((r) => `| ${r.join(" | ")} |`).join("\n");
+  const table = md([header, header.map(() => "---"), ...rows]);
+  console.log(`\nMedian (fastest–slowest) over ${RUNS} round(s), ${MODE} builds:\n\n${table}\n`);
+
+  // A/A subjects are noise measurements, not contenders: keep them out of the ordering.
+  const contenders = keys.filter((k) => !k.includes("#"));
+  const verdicts: Record<string, string> = {};
+  console.log("Ordering that survives overlap (A < B only if every run of A beat every run of B; ≈ = cannot tell):");
+  for (const m of RANKED) {
+    const t = tiers(Object.fromEntries(contenders.map((k) => [k, summaries[k][m]])));
+    verdicts[m] = tierLine(t);
+    console.log(`  ${m.padEnd(15)} ${verdicts[m]}${t.length === 1 && contenders.length > 1 ? "   (no app separates)" : ""}`);
+  }
+  console.log("  INP comes from Chrome in 8 ms steps, so it rarely separates anything.\n");
+
+  let noise: Record<string, number> | undefined;
+  const aaKey = keys.find((k) => k.endsWith("#2"));
+  if (aaKey) {
+    const a = aaKey.replace(/#2$/, "");
+    noise = {};
+    const parts: string[] = [];
+    for (const m of RANKED) {
+      const [x, y] = [summaries[a][m], summaries[aaKey][m]];
+      if (!x || !y) continue;
+      noise[m] = Math.abs(x.median - y.median);
+      parts.push(`${m} ${Math.round(noise[m] * 10) / 10}`);
+    }
+    console.log(`Noise floor (A/A: ${a} benched twice, gap between medians): ${parts.join(", ")}\n`);
+  }
+
+  let overheadTable: string | undefined;
+  if (results[BASELINE]) {
+    // ClickMutations counts MutationObserver records, not work: inserting a whole
+    // subtree is one record, patching three text nodes is three. The baseline
+    // patches, so it "loses" on records while doing less. Not a cost to subtract.
+    const cols = RANKED.filter((m) => m !== "INP" && m !== "ClickMutations");
+    const head = ["app", ...cols.map((m) => `${m} over ${BASELINE}`)];
+    const body = contenders
+      .filter((k) => k !== BASELINE)
+      .map((k) => [k, ...cols.map((m) => overhead(summaries[k][m], summaries[BASELINE][m]))]);
+    overheadTable = md([head, head.map(() => "---"), ...body]);
+    console.log(`Overhead over the plain-JS baseline (median difference; ≈ = ranges overlap):\n\n${overheadTable}\n`);
+  }
+
   if (failures.length) console.log(`Failed runs:\n  ${failures.join("\n  ")}\n`);
   if (skipped.length) console.log(`Skipped:\n  ${skipped.join("\n  ")}\n`);
 
   // ---------------------------------------------- persist and post
-  const metrics: PerformanceMetric[] = Object.entries(results).flatMap(([framework, samples]) =>
+  // A/A duplicates are not frameworks: they stay in the file, out of the dashboard.
+  const metrics: PerformanceMetric[] = Object.entries(results)
+    .filter(([framework]) => !framework.includes("#"))
+    .flatMap(([framework, samples]) =>
     samples.flatMap((s) =>
       COLUMNS.concat([["DCL", "ms"]])
         .filter(([m]) => s[m] !== undefined && Number.isFinite(s[m]))
@@ -286,7 +350,14 @@ async function main() {
 
   await mkdir(OUT_DIR, { recursive: true });
   const file = path.join(OUT_DIR, `${new Date().toISOString().replace(/[:.]/g, "-")}-${MODE}.json`);
-  await writeFile(file, JSON.stringify({ testSession, mode: MODE, runs: RUNS, results, table }, null, 2));
+  await writeFile(
+    file,
+    JSON.stringify(
+      { testSession, mode: MODE, runs: RUNS, results, summaries, verdicts, noise, table, overheadTable },
+      null,
+      2,
+    ),
+  );
   console.log(`Saved ${path.relative(process.cwd(), file)}`);
 
   try {

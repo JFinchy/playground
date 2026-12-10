@@ -84,6 +84,7 @@ flowchart LR
 | `web-next` | [4003](http://localhost:4003) | Next.js |
 | `web-leptos` | [4004](http://localhost:4004) | Rust/WASM (Leptos 0.6), served by `trunk`, Tailwind compiled at build time |
 | `web-phoenix` | [4005](http://localhost:4005) | Phoenix 1.8 + LiveView, Ecto on the Prisma SQLite file |
+| `web-vanilla` | [4007](http://localhost:4007) | No framework: plain TypeScript and hand-written DOM updates, the benchmark baseline |
 | `web-compare` | [4006](http://localhost:4006) | All six storefronts side by side, driven together (plain TypeScript) |
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |
@@ -122,7 +123,7 @@ Then open <http://localhost:4000>.
 | `pnpm parity` | Cross-app visual parity: styles, products and pixels vs the majority (`e2e/parity-report/`) |
 | `pnpm contact-sheet` | Tile every app's home page into one image |
 | `pnpm bench` | Benchmark every running app and post the results to the Dashboard (`RUNS=10`, `APPS=web-react,web-solid`) |
-| `pnpm bench:prod` | Build, start and benchmark each app in production mode, one at a time (needs ports 4000-4005 free and `api-rest` running) |
+| `pnpm bench:prod` | Build, start and benchmark every app in production mode (needs ports 4000-4007 free and `api-rest` running); add `--aa` for a noise-floor run |
 | `cd apps/web-phoenix && mix setup && mix phx.server` | Run the Phoenix app |
 
 `web-leptos` needs `trunk` on your `PATH`; its first build compiles Rust and takes a while.
@@ -266,26 +267,70 @@ by design: they are thin layers over one shared Prisma package.
 `pnpm bench` drives the same flow through every running app: a cold load, then one
 add-to-cart click once the page is idle. It records Web Vitals and the click's DOM
 cost, then posts everything to the Dashboard as one *Test Session*. Each app gets a
-discarded warm-up visit and five measured runs; the tables show medians.
-`pnpm bench:prod` does the same against production builds: it builds each app, serves
-it on its usual port (`vite preview`, `next start`, a release `trunk` build, Phoenix
-under `MIX_ENV=prod`), measures it, and stops it before starting the next.
+discarded warm-up visit, then the measured runs go in rounds: each round visits every
+app once, in a rotated order, so drift on the machine lands on all of them alike.
+`pnpm bench:prod` does the same against production builds: it builds every app and
+serves each on its usual port (`vite preview`, `next start`, a release `trunk` build,
+Phoenix under `MIX_ENV=prod`), then stops them all.
 
-**Production builds** (2026-12-10):
+How to read the results:
 
-| App | FCP | LCP | INP | DOM mutations per click | Click until DOM settled | TBT |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `web-next` | 68 ms | 68 ms | 48 ms | 9 | 39 ms | 0 ms |
-| `web-solid` | 60 ms | 88 ms | 48 ms | 8 | 42 ms | 0 ms |
-| `web-phoenix` | 88 ms | 88 ms | 48 ms | 28 | 48 ms | 0 ms |
-| `web-svelte` | 36 ms | 92 ms | 48 ms | 9 | 35 ms | 0 ms |
-| `web-leptos` | 52 ms | 92 ms | 56 ms | 12 | 42 ms | 0 ms |
-| `web-react` | 256 ms | 340 ms | 56 ms | 8 | 42 ms | 147 ms |
+- **Every cell is median (fastest–slowest)**, not a lone median.
+- **A ranking only counts if it survives overlap:** A beats B only when A's slowest run
+  beat B's fastest. Otherwise the two are "≈", indistinguishable on this machine.
+- **`--aa` benches one app twice**, as `react` and `react#2`, to show how far identical
+  code scatters (the noise floor).
+- **`web-vanilla` is the baseline:** the same storefront with no framework. The overhead
+  table subtracts its median where the ranges do not overlap.
 
-Since 2026-12-10 every app renders the same cart drawer, so a click updates comparable
-DOM everywhere. Next.js went from 3 to 9 mutations per click because its cart used to
-live on a separate page. Phoenix's count is from a re-run the same day, after the change
-described below (33 before).
+**Production builds** (2026-12-10, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
+
+| App | FCP | LCP | Click until DOM settled | TBT | DOM mutation records per click |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `web-vanilla` | 44 (44–52) | 80 (68–92) | 36 (33–43) | 0 | 12 |
+| `web-svelte` | 36 (36–44) | 84 (80–92) | 40 (29–42) | 0 | 9 |
+| `web-solid` | 56 (56–60) | 80 (80–92) | 42 (29–43) | 0 | 8 |
+| `web-leptos` | 56 (24–56) | 96 (88–100) | 41 (28–43) | 0 | 12 |
+| `web-phoenix` | 56 (56–88) | 60 (56–88) | 44 (43–50) | 0 | 28 |
+| `web-next` | 68 (64–96) | 68 (64–116) | 37 (29–45) | 0 | 9 |
+| `web-react` | 248 (248–264) | 312 (312–340) | 41 (33–51) | 146 (145–146) | 8 |
+| `web-react` again (A/A) | 248 (248–252) | 312 (308–320) | 37 (33–45) | 146 (144–146) | 8 |
+
+What survives overlap:
+
+| Metric | Ordering (`<` separates, `≈` cannot tell) |
+| --- | --- |
+| FCP | svelte ≈ vanilla < solid ≈ leptos ≈ phoenix ≈ next < react |
+| LCP | everything else < react |
+| Click until DOM settled | no app separates, not even from the baseline |
+| TBT | everything else < react |
+| INP | no app separates (Chrome reports it in 8 ms steps here) |
+
+Overhead over the baseline (ms, ≈ = ranges overlap):
+
+| App | FCP | LCP | Click until DOM settled | TBT |
+| --- | ---: | ---: | ---: | ---: |
+| `web-react` | +204 | +232 | ≈ | +146 |
+| `web-next` | +24 | ≈ | ≈ | ≈ |
+| `web-solid` | +12 | ≈ | ≈ | ≈ |
+| `web-phoenix` | +12 | ≈ | ≈ | ≈ |
+| `web-svelte` | ≈ | ≈ | ≈ | ≈ |
+| `web-leptos` | ≈ | ≈ | ≈ | ≈ |
+
+What this run supports, and what it does not:
+
+- **On this page, no framework's click cost is measurable.** All seven settle a click in
+  28–51 ms, and React benched twice moved 3.5 ms between medians. The earlier
+  click rankings (Svelte 35 ms "beating" Solid's 42 ms) were noise. A page this small
+  can't separate them; the scaling page and CPU throttling on the roadmap might.
+- **Loading is where frameworks cost something.** React adds about 200 ms to first paint
+  and a 146 ms startup task (its 1 MB entry chunk, below). Next.js, Solid and Phoenix add
+  12–24 ms to first paint. Svelte's and Leptos's costs are within the noise.
+- **The mutation count measures records, not work.** One `MutationObserver` record can
+  be a whole inserted subtree or one changed text node. The baseline patches three text
+  nodes where React swaps a block, so it shows 12 records to React's 8 while doing less.
+  The column is kept for the record, not for ranking
+  ([#24](https://github.com/JFinchy/playground/issues/24)).
 
 **What production buys each app** (dev server, then production build, same day, 2026-12-09):
 
@@ -298,7 +343,7 @@ described below (33 before).
 | `web-leptos` | 168 → 84 ms | 52 → 42 ms | 14 → 0 ms |
 | `web-react` | 396 → 320 ms | 58 → 39 ms | 161 → 147 ms |
 
-What the numbers say:
+What the numbers say (the 2026-12-09 table is medians only, so treat small gaps as noise):
 
 - **Production mostly fixes loading, not clicks.** Bundling cuts Solid's and Svelte's LCP
   by about 3x, because their dev servers serve every module unbundled. Click cost barely
@@ -312,9 +357,9 @@ What the numbers say:
   a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
   LCP went from 1,548 ms to 84 ms.
 - **Next.js and Phoenix render on the server**, which is why their first paint is early.
-- **Phoenix's 28 mutations** are 15 of LiveView's own loading-state bookkeeping on the
-  clicked button (`phx-click-loading` and `data-phx-ref-*`, on every LiveView click) and
-  13 for the cart itself, in line with the other apps' 8 to 12. It was 33 while the
+- **Phoenix's 28 mutation records** are 15 of LiveView's own loading-state bookkeeping
+  on the clicked button (`phx-click-loading` and `data-phx-ref-*`, on every LiveView
+  click) and 13 for the cart itself. It was 33 while the
   drawer's timer, item list and promo box were rendered with `:if`: the first item made
   the timer appear mid-drawer and the patcher re-matched every row after it. They are now
   always rendered and hidden with a class.
@@ -322,7 +367,9 @@ What the numbers say:
   a page is cross-origin isolated, so most apps read exactly 9.5 MB. It is still recorded.
 
 Compare apps within one session: a run on a busier machine shifts every app together
-(an earlier dev session on this machine read about 10 ms faster across the board).
+(an earlier dev session on this machine read about 10 ms faster across the board). All of
+this is one laptop, with no CPU throttling, and every app was written by the same author,
+with web-react's markup as the parity reference.
 
 Live numbers from your own browsing land in the same Dashboard under their own sessions.
 

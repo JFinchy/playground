@@ -24,7 +24,7 @@ and it can't tell whether the cart survives navigation.
 4. Phoenix only: add from the product page, go back, add another product, then open the
    cart. Both items are listed, and the timer kept counting down across the pages.
 5. Open `/product/does-not-exist` in each app: it shows "Product not found".
-6. On GitHub, the PR's **Visual parity (all six apps)** job is green, and its
+6. On GitHub, the PR's **Visual parity (every app)** job is green, and its
    `parity-report` artifact holds both pages' screenshots.
 
 ## Pass criteria

@@ -122,6 +122,18 @@ Goal: instrument each frontend to record real Web Vitals, then compare framework
 - [ ] **Longer flows:** add a scroll, a second add, opening the cart and checkout; the runner measures one add-to-cart today.
 - [ ] **"Stock Tsunami" challenge:** High-frequency local stock ticker per framework; custom timers logging FPS / main-thread block time; beacon `FPS_StockTsunami` / `Lag_StockTsunami` metrics; chart in the dashboard to compare VDOM vs signal-based rendering under load.
 
+### Benchmark rigor (GitHub label `benchmark`)
+From a review of the [Putnami benchmark write-up](https://putnami.dev/blog/how-fast-can-a-react-framework-be) (2026-12-10). Most of our median rankings do not survive a min/max overlap check, so these come first.
+
+- [x] **[#18](https://github.com/JFinchy/playground/issues/18) Run spread, overlap and a noise floor (2026-12-10):** cells are median (fastest–slowest); an ordering per metric that only separates apps when ranges do not overlap; runs go in rotated rounds; `--aa` benches one app twice. First result: no app's click cost separates from any other's, including the baseline (React vs itself: 3.5 ms apart).
+- [x] **[#19](https://github.com/JFinchy/playground/issues/19) Plain-JavaScript baseline storefront (2026-12-10):** `apps/web-vanilla` on port 4007, passes parity, overhead table in the bench output and README. Not on the compare page yet (it lays out six frames).
+- [ ] **[#24](https://github.com/JFinchy/playground/issues/24) Measure DOM work, not mutation records:** the baseline shows 12 records per click to React's 8 while doing less, because one record can be a whole subtree.
+- [ ] **[#20](https://github.com/JFinchy/playground/issues/20) Scaling page:** `?count=` 50 / 500 / 5,000 cards, cost against N on a log–log chart.
+- [ ] **[#21](https://github.com/JFinchy/playground/issues/21) CPU throttling profile:** `THROTTLE=4 pnpm bench`.
+- [ ] **[#22](https://github.com/JFinchy/playground/issues/22) Server CPU per request** for Next.js, SvelteKit and Phoenix: fixed-rate load, one pinned core, p99 latency (Linux).
+- [ ] **[#23](https://github.com/JFinchy/playground/issues/23) "Where each app loses" and "What these numbers do not show"** in the README.
+- [ ] **[#25](https://github.com/JFinchy/playground/issues/25) Evaluate GPUI** (Rust, WASM, canvas-rendered): the first contender with no DOM. Needs pixel-only parity and frame-based bench metrics first.
+
 ### Devtools overlay (`packages/devtools`, all six apps)
 - [x] **Shared DOM-update overlay (2026-12-08):** framework-agnostic `MutationObserver` + one canvas, mounted outside `<body>` so it never observes itself. Heat-colored update outlines, a metrics HUD (FPS, mutations/s, long tasks/TBT, heap, LCP, CLS, INP, per-click DOM cost), layout-shift flashes and an LCP outline, all toggleable and persisted. Wired into React, Solid, Svelte and Next (source import), Phoenix (esbuild bundles the TS source) and Leptos (prebuilt `dist/auto.global.js` via trunk `copy-file`). Off under `navigator.webdriver`; `?devtools=1|0` overrides. `window.__techstoreDevtools.getStats()` exposes the numbers to scripts.
 - [x] **Per-interaction benchmark into telemetry:** the audit runner posts `ClickMutations` and `ClickSettle` (plus `TBT`, `JSHeap`) and the dashboard charts them, with validated colors for all six frameworks.

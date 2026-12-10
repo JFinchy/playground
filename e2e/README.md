@@ -5,7 +5,7 @@ Three tools here, answering three different questions.
 **`tests/visual.spec.ts`: per-app baselines.** Each app is diffed against *its own*
 stored screenshot. Answers **"did this app's appearance change?"** This is the gate.
 
-**`scripts/parity.ts` (`pnpm parity`): cross-app parity.** Answers **"do the six apps
+**`scripts/parity.ts` (`pnpm parity`): cross-app parity.** Answers **"do the seven apps
 look like the same store?"** For each running app it captures the home page and the
 first product's detail page (1280x900, product images stubbed) and checks:
 
@@ -25,7 +25,7 @@ first product's detail page (1280x900, product images stubbed) and checks:
 
 It prints a summary and writes `parity-report/index.html` (style matrix, screenshots,
 diff images) and `parity.json`. `pnpm parity --check` exits 1 on any difference. As of
-2026-12-10 all six apps pass it.
+2026-12-10 all seven apps pass it (the six frameworks plus the `web-vanilla` baseline).
 
 `pnpm parity --prod --check` builds and serves each app's production build first (the
 same commands as `pnpm bench:prod`, from `apps.ts`), then stops them; an app that fails
@@ -33,7 +33,7 @@ to build or start fails the check. This is what CI's **Visual parity** job runs,
 seeding the database and starting api-rest. The report is uploaded as the job's
 `parity-report` artifact.
 
-All six apps style with Tailwind-compatible utilities (Tailwind 4 in React and Next,
+All seven apps style with Tailwind-compatible utilities (Tailwind 4 in React, Next and vanilla,
 UnoCSS `presetWind4` in Solid and Svelte, Tailwind 4 in Leptos and Phoenix), so
 near-identical output is a reachable target. Note that one class name can still render
 differently: Tailwind 4 changed the default palette (`blue-600` is `rgb(21,93,252)`),
