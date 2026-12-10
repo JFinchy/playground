@@ -413,6 +413,18 @@ async function main() {
     console.log(`${c.app.name}:`);
     for (const k of diffs) console.log(`  ${k}: ${c.probe[k]}  (most apps: ${verdicts.get(k)!.majority})`);
   }
+  // Every app names itself in the logo, so two identical logos mean two ports
+  // serve the same app (a stale dev server holding another app's port, e.g. a
+  // second Vite on [::1] shadowing Next on 0.0.0.0). Comparing them proves nothing.
+  const byLogo = new Map<string, string[]>();
+  for (const c of caps) {
+    const logo = String(c.probe["logo.text"]);
+    byLogo.set(logo, [...(byLogo.get(logo) ?? []), c.app.name]);
+  }
+  const impostors = [...byLogo].filter(([, names]) => names.length > 1);
+  for (const [logo, names] of impostors) {
+    console.log(`\nSame app on several ports: ${names.join(", ")} all show "${logo}". Check what is listening on each port.`);
+  }
   const split = keys.filter((k) => verdicts.get(k)!.split);
   if (split.length) console.log(`\nNo majority at all: ${split.join(", ")}`);
   if (skipped.length) console.log(`\nSkipped (not running): ${skipped.join(", ")}`);
@@ -420,6 +432,10 @@ async function main() {
 
   if (CHECK) {
     const failing = caps.filter((c) => oddCount(c.app.name) > 0 || (pixels.get(c.app.name) ?? 0) > MAX_PIXEL_RATIO);
+    if (impostors.length) {
+      console.error("\nParity check failed: some ports serve the same app.");
+      process.exit(1);
+    }
     if (failing.length || split.length) {
       console.error(`\nParity check failed: ${failing.map((c) => c.app.name).join(", ") || "no majority on some styles"}`);
       process.exit(1);

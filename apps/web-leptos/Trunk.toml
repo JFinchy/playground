@@ -1,3 +1,10 @@
 [tools]
 # Same Tailwind as web-react and web-next; trunk downloads the standalone CLI.
 tailwindcss = "4.3.5"
+
+[watch]
+# With DEBUG set, the Tailwind CLI writes scanner logs here on every build;
+# watching them makes trunk rebuild (and reload the page) forever. The folder is
+# committed (with the same `*` .gitignore Tailwind writes) because trunk refuses
+# an ignore path that does not exist.
+ignore = [".tailwindcss"]

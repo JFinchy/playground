@@ -193,8 +193,8 @@ visual baselines stay clean; force it with `?devtools=1` or hide it with `?devto
 scaled from a 1280px desktop layout. The toolbar drives every app through the devtools
 overlay (a small `postMessage` bridge in `packages/devtools`):
 
-- **Add to cart** and **Add to cart ×10** run in each app, and the page ranks them by
-  time until the DOM settled, with each app's mutation count.
+- **Add to cart**, **Add to cart ×10** and **Open cart** run in each app, and the page
+  ranks them by time until the DOM settled, with each app's mutation count.
 - **Highlight updates**, **Metrics HUD** and **Layout shifts** switch the overlay in
   every frame at once; each card also shows that app's live INP, LCP, TBT and last click.
 - Apps that are not running say so, with the command to start them, and come up on
@@ -205,7 +205,7 @@ default, and `pnpm bench` stays the source of real numbers. Iframes are the only
 put all six on one page: Phoenix renders over a websocket, Leptos is WASM, and Next.js
 has its own server and router.
 
-![The compare page: six storefronts with the same header, product cards and blue Add buttons in a 3x2 grid, each card showing that app's live INP, LCP and TBT](docs/images/compare-page.jpg)
+![The compare page after an Open cart run: a ranked bar chart of how long each app took to open its cart drawer, above six identical storefronts in a 3x2 grid, each card showing that app's live INP, LCP and TBT](docs/images/compare-page.jpg)
 
 ### MCP TechStore server
 `apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 11 tools
@@ -219,7 +219,10 @@ and an interactive cart panel (`show_cart`). Details in its
 screenshot, with remote images stubbed and animations and live counters neutralised.
 `pnpm parity` checks the six apps against each other: computed styles of the shared
 storefront parts (flagging whichever app differs from the majority), product order, and
-a pixel diff, written to an HTML report. Details in the [e2e README](e2e/README.md).
+a pixel diff, written to an HTML report. All six storefronts match (0 differences,
+under 0.5% of pixels), so `pnpm parity --check` passes. Each app's demo internals (React's
+three cart stores side by side, Phoenix's server-state note) sit behind an **Under the
+hood** button in the header. Details in the [e2e README](e2e/README.md).
 
 ## Metrics
 
@@ -267,18 +270,22 @@ discarded warm-up visit and five measured runs; the tables show medians.
 it on its usual port (`vite preview`, `next start`, a release `trunk` build, Phoenix
 under `MIX_ENV=prod`), measures it, and stops it before starting the next.
 
-**Production builds** (2026-12-09):
+**Production builds** (2026-12-10):
 
 | App | FCP | LCP | INP | DOM mutations per click | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `web-next` | 68 ms | 68 ms | 40 ms | 3 | 32 ms | 0 ms |
-| `web-phoenix` | 68 ms | 68 ms | 48 ms | 33 | 47 ms | 0 ms |
-| `web-svelte` | 36 ms | 80 ms | 48 ms | 9 | 35 ms | 0 ms |
-| `web-leptos` | 52 ms | 84 ms | 56 ms | 12 | 42 ms | 0 ms |
-| `web-solid` | 56 ms | 92 ms | 48 ms | 8 | 36 ms | 0 ms |
-| `web-react` | 252 ms | 320 ms | 48 ms | 11 | 39 ms | 147 ms |
+| `web-next` | 68 ms | 68 ms | 48 ms | 9 | 39 ms | 0 ms |
+| `web-solid` | 60 ms | 88 ms | 48 ms | 8 | 42 ms | 0 ms |
+| `web-phoenix` | 88 ms | 88 ms | 48 ms | 33 | 48 ms | 0 ms |
+| `web-svelte` | 36 ms | 92 ms | 48 ms | 9 | 35 ms | 0 ms |
+| `web-leptos` | 52 ms | 92 ms | 56 ms | 12 | 42 ms | 0 ms |
+| `web-react` | 256 ms | 340 ms | 56 ms | 8 | 42 ms | 147 ms |
 
-**What production buys each app** (dev server, then production build, same day):
+Since 2026-12-10 every app renders the same cart drawer, so a click updates comparable
+DOM everywhere. Next.js went from 3 to 9 mutations per click because its cart used to
+live on a separate page.
+
+**What production buys each app** (dev server, then production build, same day, 2026-12-09):
 
 | App | LCP | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: |
@@ -303,8 +310,9 @@ What the numbers say:
   a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
   LCP went from 1,548 ms to 84 ms.
 - **Next.js and Phoenix render on the server**, which is why their first paint is early.
-- **Phoenix's 33 mutations** are LiveView's DOM patcher reusing nodes when the cart
-  drawer opens (see the roadmap), even though it settles in about 45 ms over a local socket.
+- **Phoenix's 33 mutations** are about half LiveView's own loading-state bookkeeping
+  on the clicked button, and half its DOM patcher re-inserting cart-drawer rows when the
+  timer row appears (see the roadmap). It still settles in under 50 ms over a local socket.
 - **JS heap is left out.** Chrome rounds `performance.memory` into coarse buckets unless
   a page is cross-origin isolated, so most apps read exactly 9.5 MB. It is still recorded.
 

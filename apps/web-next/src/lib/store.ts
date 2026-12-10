@@ -121,3 +121,9 @@ export const useCartStore = create<CartState>()(
     }
   )
 );
+
+/** Whether the cart drawer is open. UI-only, so kept out of the persisted cart store. */
+export const useCartDrawer = create<{ isOpen: boolean; setOpen: (isOpen: boolean) => void }>((set) => ({
+  isOpen: false,
+  setOpen: (isOpen) => set({ isOpen }),
+}));

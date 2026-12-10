@@ -15,15 +15,18 @@ product images stubbed) and checks:
   Colors are compared as rendered RGB, so Tailwind 4's `oklch` and UnoCSS's `rgb`
   spellings of one color agree, and sizes within 2px match.
 - **Content:** product count and order.
+- **Identity:** each app names itself in the logo, so two identical logos mean two ports
+  serve the same app (for example a stale Vite on `[::1]:4003` shadowing Next.js on
+  `0.0.0.0:4003`, which Chromium reaches first). That fails `--check`.
 - **Pixels:** the first screen diffed against a reference app (the one closest to the
   majority, or `PARITY_REF=web-next`), with a diff image per app.
 
 It prints a summary and writes `parity-report/index.html` (style matrix, screenshots,
-diff images) and `parity.json`. `pnpm parity --check` exits 1 on any difference, for
-when the apps have converged enough to gate on it.
+diff images) and `parity.json`. `pnpm parity --check` exits 1 on any difference. As of
+2026-12-10 all six apps pass it.
 
 All six apps style with Tailwind-compatible utilities (Tailwind 4 in React and Next,
-UnoCSS in Solid and Svelte, Tailwind in Leptos, Tailwind + daisyUI in Phoenix), so
+UnoCSS `presetWind4` in Solid and Svelte, Tailwind 4 in Leptos and Phoenix), so
 near-identical output is a reachable target. Note that one class name can still render
 differently: Tailwind 4 changed the default palette (`blue-600` is `rgb(21,93,252)`),
 while UnoCSS's `preset-uno` keeps Tailwind 3's (`rgb(37,99,235)`).

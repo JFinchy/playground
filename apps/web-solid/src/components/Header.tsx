@@ -80,6 +80,7 @@ export const Header: Component<HeaderProps> = (props) => {
           {/* Cart Trigger */}
           <button 
             onClick={() => props.onOpenCart()}
+            aria-label="Open cart"
             class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
           >
             <div class="relative">

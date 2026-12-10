@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "../components/Header";
+import { CartDrawer } from "../components/CartDrawer";
 import { PerformanceTracker } from "../components/PerformanceTracker";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export default function RootLayout({
         <main className="flex-1 container mx-auto px-4 py-8">
           {children}
         </main>
+        <CartDrawer />
       </body>
     </html>
   );

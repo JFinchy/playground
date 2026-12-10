@@ -48,7 +48,7 @@ export const StateViewer: React.FC<StateViewerProps> = ({ activeStrategy }) => {
   const queryCart = queryCartData || { items: [], total: 0 };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <StateDisplay
         label="React Context Cart"
         items={contextCart.items}

@@ -10,6 +10,10 @@ pub enum PromoStatus {
     Invalid,
 }
 
+/// Whether the cart drawer is open. Shared by the header button and the drawer.
+#[derive(Clone, Copy)]
+pub struct CartOpen(pub RwSignal<bool>);
+
 #[derive(Clone, Copy)]
 pub struct CartContext {
     pub items: ReadSignal<Vec<CartItem>>,
@@ -117,14 +121,6 @@ impl CartContext {
         let mut new_items = self.items.get();
         new_items.retain(|i| i.product_id != product_id);
         self.set_items.set(new_items);
-    }
-
-    pub fn clear_cart(&self) {
-        self.set_items.set(vec![]);
-        self.set_promo_code.set(None);
-        self.set_discount.set(0.0);
-        self.set_promo_status.set(PromoStatus::Idle);
-        self.set_seconds_remaining.set(None);
     }
 
     fn start_ticker(&self) {
