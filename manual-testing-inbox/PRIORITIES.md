@@ -11,6 +11,7 @@
 
 ## Minor
 
+- [ ] Cross-app visual parity report (`pnpm parity`) - see `visual-parity.md`
 - [ ] `pnpm bench` on your machine - see `bench-runner.md`
 - [ ] `pnpm bench:prod` on your machine - see `prod-bench.md`
 - [ ] Render counter and header flash (web-react, web-next) - see `render-counter.md`

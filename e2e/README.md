@@ -1,18 +1,36 @@
-# e2e — visual regression
+# e2e: visual regression and parity
 
-Two things live here, answering two different questions.
+Three tools here, answering three different questions.
 
-**`tests/visual.spec.ts` — per-app baselines.** Each app is diffed against *its own*
+**`tests/visual.spec.ts`: per-app baselines.** Each app is diffed against *its own*
 stored screenshot. Answers **"did this app's appearance change?"** This is the gate.
 
-**`scripts/contact-sheet.ts` — the side-by-side.** Tiles every app's home page into one
-image. Answers **"do these still look like the same store?"** This is not a gate; it's for
-looking.
+**`scripts/parity.ts` (`pnpm parity`): cross-app parity.** Answers **"do the six apps
+look like the same store?"** For each running app it captures the home page (1280x900,
+product images stubbed) and checks:
 
-> **Why there is no cross-app pixel diff.** By design every app uses a different styling
-> engine — Tailwind, Panda CSS, UnoCSS, CSS Modules, daisyUI. A daisyUI button will never
-> be pixel-identical to a raw Tailwind one. A cross-app diff would fail on differences you
-> chose on purpose, so the comparison is left to your eyes via the contact sheet.
+- **Styles:** computed styles of the parts every storefront shares (page, header, logo,
+  grid, product card, image, title, price, Add button), each compared with the value
+  most apps render. No single app is declared correct; the odd one out is flagged.
+  Colors are compared as rendered RGB, so Tailwind 4's `oklch` and UnoCSS's `rgb`
+  spellings of one color agree, and sizes within 2px match.
+- **Content:** product count and order.
+- **Pixels:** the first screen diffed against a reference app (the one closest to the
+  majority, or `PARITY_REF=web-next`), with a diff image per app.
+
+It prints a summary and writes `parity-report/index.html` (style matrix, screenshots,
+diff images) and `parity.json`. `pnpm parity --check` exits 1 on any difference, for
+when the apps have converged enough to gate on it.
+
+All six apps style with Tailwind-compatible utilities (Tailwind 4 in React and Next,
+UnoCSS in Solid and Svelte, Tailwind in Leptos, Tailwind + daisyUI in Phoenix), so
+near-identical output is a reachable target. Note that one class name can still render
+differently: Tailwind 4 changed the default palette (`blue-600` is `rgb(21,93,252)`),
+while UnoCSS's `preset-uno` keeps Tailwind 3's (`rgb(37,99,235)`).
+
+**`scripts/contact-sheet.ts`: the side-by-side image.** Tiles every app's home page
+into one picture for eyeballing. For a live, interactive version, use `web-compare`
+(<http://localhost:4006>).
 
 ## Ports
 
@@ -39,6 +57,7 @@ pnpm --filter e2e test:visual           # all apps
 APPS=web-react pnpm --filter e2e test:visual
 pnpm --filter e2e test:visual:update    # accept current rendering as baseline
 pnpm --filter e2e contact-sheet         # tiled side-by-side
+pnpm parity                             # cross-app parity report (from the repo root)
 pnpm --filter e2e report                # open the HTML report
 ```
 

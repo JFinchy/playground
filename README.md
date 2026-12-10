@@ -119,6 +119,7 @@ Then open <http://localhost:4000>.
 | `pnpm build` / `pnpm lint` / `pnpm typecheck` / `pnpm clean` | Turbo pipelines across the workspace |
 | `pnpm test:visual` | Playwright visual-regression run |
 | `pnpm test:visual:update` | Re-record baseline screenshots |
+| `pnpm parity` | Cross-app visual parity: styles, products and pixels vs the majority (`e2e/parity-report/`) |
 | `pnpm contact-sheet` | Tile every app's home page into one image |
 | `pnpm bench` | Benchmark every running app and post the results to the Dashboard (`RUNS=10`, `APPS=web-react,web-solid`) |
 | `pnpm bench:prod` | Build, start and benchmark each app in production mode, one at a time (needs ports 4000-4005 free and `api-rest` running) |
@@ -213,10 +214,12 @@ across REST/tRPC/GraphQL), schema resources, a `/trace` view of raw JSON-RPC fra
 and an interactive cart panel (`show_cart`). Details in its
 [README](apps/mcp-techstore/README.md).
 
-### Visual regression
+### Visual regression and parity
 `e2e/` holds a Playwright harness that diffs each app against its own stored
 screenshot, with remote images stubbed and animations and live counters neutralised.
-A contact sheet tiles all apps for eyeballing. Details in the [e2e README](e2e/README.md).
+`pnpm parity` checks the six apps against each other: computed styles of the shared
+storefront parts (flagging whichever app differs from the majority), product order, and
+a pixel diff, written to an HTML report. Details in the [e2e README](e2e/README.md).
 
 ## Metrics
 

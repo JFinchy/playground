@@ -2,8 +2,8 @@
  * Builds a single tiled image of every app's home page, side by side.
  *
  * This is the eyeball layer, not a gate. The per-app baselines in tests/ answer
- * "did this app change"; this answers "do these still look like the same store",
- * which is a judgement call a pixel diff cannot make across styling engines.
+ * "did this app change"; this answers "do these still look like the same store"
+ * by eye. `pnpm parity` answers it with numbers.
  *
  *   pnpm contact-sheet                  # every app that responds
  *   APPS=web-react,web-phoenix pnpm contact-sheet
