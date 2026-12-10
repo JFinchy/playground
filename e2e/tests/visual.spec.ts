@@ -6,10 +6,8 @@ import { settle, stabilize } from "../stabilize";
  * Per-app visual baselines.
  *
  * Each app is compared against **its own** stored screenshot, so this catches
- * "did this app's appearance change" over time. It deliberately does NOT compare
- * apps to each other: they use different styling engines by design (Tailwind,
- * Panda, UnoCSS, CSS Modules, daisyUI), so a cross-app pixel diff would fail on
- * differences that were chosen on purpose. Use the contact sheet for that.
+ * "did this app's appearance change" over time. Comparing apps with each other
+ * is `pnpm parity` (scripts/parity.ts).
  *
  *   pnpm test:visual                      # all apps
  *   APPS=web-react pnpm test:visual       # one app
