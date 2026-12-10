@@ -179,6 +179,19 @@ Full specs: [`docs/CHALLENGES.md`](CHALLENGES.md).
 - [x] **Repo health pass (2026-12-08):** every package builds and lints; `"latest"` dependency ranges pinned to what was installed; TypeScript unified on 5.9; `web-solid` no longer emits `.jsx` next to its sources; GitHub Actions CI added.
 - [ ] **Comparison Report:** bundle sizes are in the README's *Metrics* section; the dev-experience write-up is still to do.
 
+## Library comparisons (state and styling)
+Reviewed 2026-12-10. The framework comparison holds the page constant; these hold the framework
+constant and vary one library, so the library is the only difference. Both reuse the bench
+(#18: ranges, overlap, rounds) and parity.
+
+**State** (label `state`):
+- [ ] **[#27](https://github.com/JFinchy/playground/issues/27) One React storefront, many cart stores:** XState (cart + checkout as a statechart), Jotai, Redux Toolkit, MobX, Valtio, signals, and a hand-rolled `useSyncExternalStore` baseline, beside the existing Context / Zustand / TanStack Query. Each lazy-loaded behind one `useCart()` interface, selected by `?strategy=`, benched as its own subject. Headline metric: React renders per Add and per timer tick, plus KB per store.
+- [ ] **Fix first (part of #27):** web-react mounts all three current stores at once and `Header.tsx` subscribes to every one of them, so every React bench number so far is "three stores together". The bench also only ever measures the default (Context).
+- [ ] **[#28](https://github.com/JFinchy/playground/issues/28) The same store in every framework:** one XState / nanostores cart package, used from React, Solid, Svelte and vanilla, to separate the store's cost from the framework's cost of reacting to it.
+
+**Styling** (label `styling`):
+- [ ] **[#29](https://github.com/JFinchy/playground/issues/29) Style lab:** a small Vite + React storefront per engine (Tailwind 4, UnoCSS, Panda, vanilla-extract, StyleX, CSS Modules, plain CSS, Emotion or styled-components), each held to `pnpm parity --check` against the Tailwind one. Metrics: CSS and JS bytes, build and HMR time, FCP and TBT, runtime style insertion, style recalc per click. Replaces the per-app engines the PRD planned, which parity converged on purpose.
+
 ## Backlog
 Not scheduled. Pick up when the phases above leave room.
 

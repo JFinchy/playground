@@ -20,15 +20,22 @@ A unified monorepo containing a single "source of truth" database (SQLite) acces
 | `apps/api-grpc` *(planned, not built)* | Node.js + Protobuf | Binary serialization, strict contracts. |
 
 ### 3.2 Frontend Applications (The Consumers)
+Styling as built (2026-12-10): every storefront renders the same page, so the framework
+comparison is fair (`pnpm parity --check`, enforced in CI). That meant one utility vocabulary
+everywhere: Tailwind 4, or UnoCSS's Tailwind 4 mode in Solid and Svelte. The per-app engines
+originally planned here (Panda, CSS Modules, daisyUI) moved to a separate **style lab**,
+which holds the framework constant and varies only the styling engine: see ROADMAP,
+"Library comparisons" (#29).
+
 | App | Framework | Styling | Key Demo |
 | :--- | :--- | :--- | :--- |
-| `apps/web-react` | React (Vite) | Tailwind CSS | **The Lab:** `useSyncExternalStore`, `useDeferredValue`, Adapter Pattern for switching APIs. |
-| `apps/web-next` | Next.js (App Dir) | Panda CSS | RSC (React Server Components), Server Actions. |
-| `apps/web-solid` | SolidStart | UnoCSS | Fine-grained reactivity (Signals), compiled performance. |
-| `apps/web-svelte` | SvelteKit | CSS Modules | Svelte Runes/Stores, compile-time reactivity. |
+| `apps/web-react` | React (Vite) | Tailwind CSS 4 | **The Lab:** `useSyncExternalStore`, `useDeferredValue`, Adapter Pattern for switching APIs. |
+| `apps/web-next` | Next.js (App Dir) | Tailwind CSS 4 (Panda planned, moved to the style lab) | RSC (React Server Components), Server Actions. |
+| `apps/web-solid` | Vite + Solid (SolidStart planned) | UnoCSS (`presetWind4`) | Fine-grained reactivity (Signals), compiled performance. |
+| `apps/web-svelte` | SvelteKit | UnoCSS (`presetWind4`; CSS Modules planned, moved to the style lab) | Svelte Runes/Stores, compile-time reactivity. |
 | `apps/web-vue` *(planned, not built)* | Vue 3 | Plain CSS | Composition API, Mutable reactivity + VDOM. |
-| `apps/web-leptos` | Rust (Leptos) | Tailwind (CDN) | **The Curve Ball:** WASM-based Signals, fine-grained reactivity matching SolidJS performance but in Rust. |
-| `apps/web-phoenix` | Elixir (Phoenix LiveView) | Tailwind + daisyUI | **No client store at all:** cart state lives in a server process, diffed over WebSocket. The timer ticks without re-rendering the page. |
+| `apps/web-leptos` | Rust (Leptos) | Tailwind CSS 4, compiled by trunk | **The Curve Ball:** WASM-based Signals, fine-grained reactivity matching SolidJS performance but in Rust. |
+| `apps/web-phoenix` | Elixir (Phoenix LiveView) | Tailwind CSS 4 (daisyUI kept for The Lab only) | **No client store at all:** cart state lives in a server process, diffed over WebSocket. The timer ticks without re-rendering the page. |
 
 ### 3.3 Agent-Facing Consumers (The Other Axis)
 Every app above renders pixels for a human. This one renders *affordances for a model* — the same domain, expressed as tool schemas.
@@ -49,6 +56,10 @@ Every app above renders pixels for a human. This one renders *affordances for a 
     1.  **Context/Reducer:** The "Native" way.
     2.  **Zustand:** The "Atomic" way.
     3.  **TanStack Query:** The "Server State" way.
+- **Next (ROADMAP, "Library comparisons"):** one store per strategy behind one `useCart()` interface,
+  selectable by `?strategy=`, adding XState, Jotai, Redux Toolkit, MobX, Valtio, signals and a
+  hand-rolled `useSyncExternalStore` baseline (#27); then the same framework-agnostic store across
+  React, Solid, Svelte and vanilla (#28).
 - **Features Implemented:**
     -   Add/Remove Items.
     -   Global Cart Count.
