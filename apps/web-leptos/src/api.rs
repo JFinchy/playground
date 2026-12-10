@@ -15,7 +15,6 @@ pub async fn get_products() -> Result<Vec<Product>, String> {
     res.json::<Vec<Product>>().await.map_err(|e| e.to_string())
 }
 
-#[allow(dead_code)] // for the product detail route, not built yet
 pub async fn get_product(id: String) -> Result<Product, String> {
     let res = Request::get(&format!("{API}/products/{id}"))
         .send()

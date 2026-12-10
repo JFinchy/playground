@@ -43,3 +43,62 @@ jobs:
         with:
           workspaces: apps/web-leptos
       - run: cargo check --locked --target wasm32-unknown-unknown
+
+  parity:
+    name: Visual parity (all six apps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      # web-leptos: Rust + WASM + trunk (trunk fetches Tailwind and wasm-bindgen itself).
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/web-leptos
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.20.3
+      # web-phoenix. Not in mise.toml: mise builds Erlang from source, which is
+      # slow in CI; setup-beam installs prebuilt OTP. Keep in step with local.
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            apps/web-phoenix/deps
+            apps/web-phoenix/_build
+          key: mix-prod-${{ runner.os }}-${{ hashFiles('apps/web-phoenix/mix.lock') }}
+          restore-keys: mix-prod-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+      # One SQLite catalogue for every app (Phoenix reads it through DATABASE_PATH).
+      - run: |
+          pnpm --filter @techstore/db generate
+          pnpm --filter @techstore/db db:push
+          pnpm --filter @techstore/db seed
+      # Workspace packages the apps import (devtools, types, ...).
+      - run: pnpm turbo run build --filter='./packages/*'
+      - run: pnpm --filter e2e exec playwright install --with-deps chromium
+      - name: Start the REST API
+        run: |
+          nohup pnpm --filter api-rest dev > api-rest.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3001/products > /dev/null && exit 0; sleep 1; done
+          cat api-rest.log; exit 1
+      # Builds and serves each app's production build, compares the home and
+      # product pages, and fails on any difference or any app that did not start.
+      - run: pnpm parity --prod --check
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-report
+          path: e2e/parity-report

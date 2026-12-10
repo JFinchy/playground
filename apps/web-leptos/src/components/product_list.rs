@@ -1,4 +1,5 @@
 use leptos::*;
+use leptos_router::A;
 use crate::api::get_products;
 use crate::state::CartContext;
 
@@ -20,13 +21,17 @@ pub fn ProductList() -> impl IntoView {
                             key=|p| p.id.clone()
                             children=move |product| {
                                 let p_for_click = product.clone();
+                                let href = format!("/product/{}", product.id);
+                                let alt = product.name.clone();
                                 view! {
                                     <div class="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
-                                        <div class="h-48 overflow-hidden bg-gray-100 relative">
-                                            <img src={product.image} alt={product.name.clone()} class="w-full h-full object-cover transform hover:scale-105 transition-transform duration-300" />
-                                        </div>
+                                        <A href=href.clone() class="block h-48 overflow-hidden bg-gray-100 relative group">
+                                            <img src={product.image} alt={alt} class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-300" />
+                                        </A>
                                         <div class="p-4 flex flex-col flex-1">
-                                            <h3 class="font-bold text-gray-900 mb-1 hover:text-blue-600 transition-colors">{product.name}</h3>
+                                            <A href=href class="block">
+                                                <h3 class="font-bold text-gray-900 mb-1 hover:text-blue-600 transition-colors">{product.name}</h3>
+                                            </A>
                                             <p class="text-gray-500 text-sm line-clamp-2 mb-4 flex-1">{product.description}</p>
                                             <div class="flex justify-between items-center pt-2 border-t border-gray-50">
                                                 <span class="font-bold text-lg text-gray-900">"$" {product.price}</span>

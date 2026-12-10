@@ -6,11 +6,13 @@ Three tools here, answering three different questions.
 stored screenshot. Answers **"did this app's appearance change?"** This is the gate.
 
 **`scripts/parity.ts` (`pnpm parity`): cross-app parity.** Answers **"do the six apps
-look like the same store?"** For each running app it captures the home page (1280x900,
-product images stubbed) and checks:
+look like the same store?"** For each running app it captures the home page and the
+first product's detail page (1280x900, product images stubbed) and checks:
 
 - **Styles:** computed styles of the parts every storefront shares (page, header, logo,
-  grid, product card, image, title, price, Add button), each compared with the value
+  grid, product card, image, title, price, Add button; on the detail page the panel,
+  back link, title, price, image, strategy note and Add to Cart, as `detail.*`), each
+  compared with the value
   most apps render. No single app is declared correct; the odd one out is flagged.
   Colors are compared as rendered RGB, so Tailwind 4's `oklch` and UnoCSS's `rgb`
   spellings of one color agree, and sizes within 2px match.
@@ -18,12 +20,18 @@ product images stubbed) and checks:
 - **Identity:** each app names itself in the logo, so two identical logos mean two ports
   serve the same app (for example a stale Vite on `[::1]:4003` shadowing Next.js on
   `0.0.0.0:4003`, which Chromium reaches first). That fails `--check`.
-- **Pixels:** the first screen diffed against a reference app (the one closest to the
+- **Pixels:** the first screen of each page diffed against a reference app (the one closest to the
   majority, or `PARITY_REF=web-next`), with a diff image per app.
 
 It prints a summary and writes `parity-report/index.html` (style matrix, screenshots,
 diff images) and `parity.json`. `pnpm parity --check` exits 1 on any difference. As of
 2026-12-10 all six apps pass it.
+
+`pnpm parity --prod --check` builds and serves each app's production build first (the
+same commands as `pnpm bench:prod`, from `apps.ts`), then stops them; an app that fails
+to build or start fails the check. This is what CI's **Visual parity** job runs, after
+seeding the database and starting api-rest. The report is uploaded as the job's
+`parity-report` artifact.
 
 All six apps style with Tailwind-compatible utilities (Tailwind 4 in React and Next,
 UnoCSS `presetWind4` in Solid and Svelte, Tailwind 4 in Leptos and Phoenix), so
@@ -104,5 +112,6 @@ that one list, so they cannot drift. Add an entry, or push a path onto an existi
 - **`tsconfig.json` here does not extend the root.** It uses `moduleResolution: bundler`,
   which matches how Playwright resolves and sidesteps the root config's `baseUrl` (removed
   in TypeScript 7) and its extensionless-import convention.
-- **Only `/` is guaranteed.** Per the roadmap, product detail and cart routes are not
-  implemented in every app yet. `apps.ts` lists extra routes only where they exist.
+- **`/` and `/product/:id` exist in every app.** The visual-regression spec captures only
+  the routes `apps.ts` lists; parity visits the product page on its own, using the
+  API's first product.

@@ -23,8 +23,10 @@ defmodule TechstoreWeb.Router do
   scope "/", TechstoreWeb do
     pipe_through :browser
 
-    live "/", ShopLive
-    live "/product/:id", ProductLive
+    # One LiveView for the shop and the detail page: moving between them is a
+    # patch, so the cart (held in this process) survives.
+    live "/", ShopLive, :index
+    live "/product/:id", ShopLive, :show
     live "/lab", LabLive
   end
 end
