@@ -8,9 +8,11 @@ import { useEffect, useRef } from "react";
 
 interface HeaderProps {
   onOpenCart: () => void;
+  internalsOpen: boolean;
+  onToggleInternals: () => void;
 }
 
-export function Header({ onOpenCart }: HeaderProps) {
+export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderProps) {
   const { strategy, setStrategy, apiStrategy, setApiStrategy } = usePlayground();
   const renderCountRef = useRef(0);
   const renderCountEl = useRef<HTMLSpanElement>(null);
@@ -109,9 +111,20 @@ export function Header({ onOpenCart }: HeaderProps) {
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={onToggleInternals}
+            aria-expanded={internalsOpen}
+            aria-controls="internals"
+            className="text-xs font-medium text-gray-500 hover:text-blue-600 border border-gray-200 rounded px-2 py-1"
+          >
+            Under the hood
+          </button>
+
           {/* Cart Trigger */}
           <button 
             onClick={onOpenCart}
+            aria-label="Open cart"
             className="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
           >
             <div className="relative">

@@ -13,7 +13,7 @@ import type { DevtoolsFeature, DevtoolsHandle, DevtoolsSettings, DevtoolsStats }
 export const BRIDGE = "techstore-bridge:v1";
 
 /** Actions every app supports. (Cart UIs differ per app, so "open cart" is not one.) */
-export type CompareAction = "add" | "add10";
+export type CompareAction = "add" | "add10" | "cart";
 
 export type BridgeCommand =
   | { op: "action"; action: CompareAction }
@@ -90,7 +90,24 @@ async function measure(action: CompareAction, act: () => void): Promise<ActionSa
   }
 }
 
+/** A button by its exact accessible name (aria-label, else text). */
+function findButton(name: string): HTMLElement | null {
+  for (const el of document.querySelectorAll<HTMLElement>("button, [role=button]")) {
+    if ((el.getAttribute("aria-label") ?? el.textContent ?? "").trim() === name) return el;
+  }
+  return null;
+}
+
 async function runAction(action: CompareAction): Promise<ActionSample> {
+  if (action === "cart") {
+    // Every storefront has the same drawer, opened by an "Open cart" button and
+    // closed by "Close". Measure opening it, then close it again unmeasured.
+    const open = findButton("Open cart");
+    if (!open) throw new Error('no "Open cart" button on this page');
+    const sample = await measure(action, () => open.click());
+    findButton("Close")?.click();
+    return sample;
+  }
   const button = findAddButton();
   if (!button) throw new Error('no "Add" button on this page yet');
   const clicks = action === "add10" ? 10 : 1;

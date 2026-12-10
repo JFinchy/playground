@@ -1,24 +1,27 @@
 use leptos::*;
 use leptos_router::*;
-use crate::state::CartContext;
+use crate::state::{CartContext, CartOpen};
 use gloo_timers::callback::Timeout;
 
 #[component]
 pub fn Header() -> impl IntoView {
     let ctx = use_context::<CartContext>().expect("CartContext missing");
+    let CartOpen(cart_open) = use_context::<CartOpen>().expect("CartOpen missing");
     let (flash, set_flash) = create_signal(false);
     let (updates, set_updates) = create_signal(0);
 
     // Effect to track updates to cart count
-    create_effect(move |_| {
+    // `prev` is None on the effect's first run (mount): count it, but only flash
+    // on real updates, like the other apps.
+    create_effect(move |prev: Option<()>| {
         // We track the length.
         let _ = ctx.items.get().len();
-        
+
         set_updates.update(|n| *n += 1);
-        set_flash.set(true);
-        
-        // Timeout to clear flash
-        Timeout::new(300, move || set_flash.set(false)).forget();
+        if prev.is_some() {
+            set_flash.set(true);
+            Timeout::new(300, move || set_flash.set(false)).forget();
+        }
     });
 
     // Derived signal for count
@@ -43,7 +46,11 @@ pub fn Header() -> impl IntoView {
                         "Updates: " {updates}
                     </div>
                     
-                    <button class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group">
+                    <button
+                        on:click=move |_| cart_open.set(true)
+                        aria-label="Open cart"
+                        class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
+                    >
                         <div class="relative">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />

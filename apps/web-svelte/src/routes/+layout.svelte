@@ -15,12 +15,8 @@
 
 <div class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
   <Header />
-  <main class="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-    <div class="md:col-span-2">
-      <slot />
-    </div>
-    <div class="md:col-span-1">
-      <CartDrawer />
-    </div>
+  <main class="flex-1 container mx-auto px-4 py-8">
+    <slot />
   </main>
+  <CartDrawer />
 </div>

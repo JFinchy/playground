@@ -24,9 +24,6 @@
 </script>
 
 <div class="flex-1">
-  <div class="flex items-center justify-between mb-4">
-    <h2 class="text-xl font-bold">Products</h2>
-  </div>
 
   {#if loading}
     <div class="p-10 text-center text-gray-500">Loading products...</div>

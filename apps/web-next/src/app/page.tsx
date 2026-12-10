@@ -15,10 +15,6 @@ export default async function Home() {
 
   return (
     <div className="flex-1">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold">Products</h2>
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {products.map((product) => (
           <ProductCard key={product.id} product={product} />

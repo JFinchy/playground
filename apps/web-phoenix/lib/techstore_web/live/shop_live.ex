@@ -66,8 +66,7 @@ defmodule TechstoreWeb.ShopLive do
     {:noreply,
      socket
      |> assign(:cart_items, cart_items)
-     |> assign(:seconds_remaining, seconds)
-     |> assign(:cart_open, true)}
+     |> assign(:seconds_remaining, seconds)}
   end
 
   def handle_event("remove_from_cart", %{"id" => id}, socket) do
@@ -81,17 +80,6 @@ defmodule TechstoreWeb.ShopLive do
 
   def handle_event("close_cart", _params, socket) do
     {:noreply, assign(socket, :cart_open, false)}
-  end
-
-  def handle_event("clear_cart", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:cart_items, [])
-     |> assign(:promo_code, nil)
-     |> assign(:promo_input, "")
-     |> assign(:promo_status, :idle)
-     |> assign(:discount, 0.0)
-     |> assign(:seconds_remaining, nil)}
   end
 
   def handle_event("set_promo_input", %{"value" => value}, socket) do
@@ -214,9 +202,18 @@ defmodule TechstoreWeb.ShopLive do
           </div>
 
           <div class="flex items-center gap-4">
-            <div class="badge badge-primary badge-outline text-xs font-mono">
-              LiveView
-            </div>
+            <button
+              type="button"
+              phx-click={
+                JS.toggle(to: "#internals")
+                |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+              }
+              aria-expanded="false"
+              aria-controls="internals"
+              class="text-xs font-medium text-gray-500 hover:text-blue-600 border border-gray-200 rounded px-2 py-1"
+            >
+              Under the hood
+            </button>
 
             <button
               phx-click="open_cart"
@@ -237,11 +234,14 @@ defmodule TechstoreWeb.ShopLive do
         </div>
       </header>
 
-      <%!-- LiveView Story Banner --%>
-      <div class="bg-indigo-950 text-indigo-200 text-xs py-2 px-4 text-center font-mono">
-        Cart state lives on the <strong class="text-white">server</strong> in this LiveView process.
-        The timer sends <strong class="text-white">~30 bytes/sec</strong> over WebSocket — only the changed element is patched.
-      </div>
+      <%!-- Demo internals sit behind the header toggle (toggled client-side, no
+           round trip), so the storefront lines up with the other five apps. --%>
+      <section id="internals" aria-label="Under the hood" class="hidden bg-white border-b" phx-update="ignore">
+        <div class="container mx-auto px-4 py-4 text-sm text-gray-700 font-mono">
+          Cart state lives on the <strong>server</strong> in this LiveView process.
+          The timer sends <strong>~30 bytes/sec</strong> over WebSocket; only the changed element is patched.
+        </div>
+      </section>
 
       <%!-- Main Content --%>
       <main class="flex-1 container mx-auto px-4 py-8">
@@ -279,73 +279,61 @@ defmodule TechstoreWeb.ShopLive do
         </div>
       </main>
 
-      <%!-- Cart Drawer Overlay --%>
+      <%!-- Cart drawer: same markup as web-react (checked by `pnpm parity`). --%>
       <div
-        :if={@cart_open}
-        phx-click="close_cart"
-        class="fixed inset-0 bg-black/40 z-40 transition-opacity"
-      />
-
-      <%!-- Cart Drawer --%>
-      <div class={[
-        "fixed inset-y-0 right-0 w-96 bg-base-100 shadow-2xl z-50 flex flex-col transition-transform duration-300 ease-in-out",
-        if(@cart_open, do: "translate-x-0", else: "translate-x-full")
-      ]}>
-        <div class="p-4 border-b border-base-300 flex justify-between items-center bg-base-200">
+        id="cart-drawer"
+        class={[
+          "fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col",
+          if(@cart_open, do: "translate-x-0", else: "translate-x-full")
+        ]}
+      >
+        <div class="p-4 border-b flex justify-between items-center bg-gray-50">
           <h2 class="text-xl font-bold">Shopping Cart</h2>
-          <button phx-click="close_cart" class="btn btn-ghost btn-sm btn-circle">✕</button>
+          <button phx-click="close_cart" class="text-gray-500 hover:text-black">Close</button>
         </div>
 
-        <%!-- Timer --%>
-        <div :if={@seconds_remaining != nil} class="bg-warning/20 text-warning-content px-4 py-2 text-center font-bold text-sm border-b border-warning/30">
-          ⏱ Cart expires in: <span class="font-mono">{format_time(@seconds_remaining)}</span>
+        <div :if={@seconds_remaining != nil} id="cart-timer" class="bg-orange-100 text-orange-800 p-2 text-center font-bold text-sm">
+          Time Remaining: {format_time(@seconds_remaining)}
         </div>
 
-        <%!-- Strategy badge --%>
-        <div class="px-4 py-2 bg-primary/10 text-primary text-xs font-mono text-center border-b border-primary/20">
-          Strategy: <span class="font-bold">LiveView Server State</span>
-          — no localStorage, no Zustand, no Context
+        <div class="p-2 bg-blue-100 text-blue-800 text-xs font-mono text-center">
+          Active Strategy: <span class="font-bold uppercase">LiveView server state</span>
         </div>
 
-        <%!-- Items --%>
         <div class="flex-1 overflow-y-auto p-4">
-          <p :if={@cart_items == []} class="text-base-content/50 text-center mt-10">
-            Your cart is empty.
-          </p>
-          <div :if={@cart_items != []} class="space-y-4">
+          <p :if={@cart_items == []} class="text-gray-500 text-center mt-10">Your cart is empty.</p>
+          <div :if={@cart_items != []} id="cart-items" class="space-y-4">
             <div
               :for={item <- @cart_items}
-              class="flex justify-between items-center border-b border-base-200 pb-3"
+              id={"cart-item-#{item.product.id}"}
+              class="flex justify-between items-center border-b pb-2"
             >
               <div>
-                <p class="font-medium text-sm">{item.product.name}</p>
-                <p class="text-xs text-base-content/50">
-                  ${:erlang.float_to_binary(item.product.price, decimals: 2)} × {item.quantity}
-                </p>
+                <p class="font-medium">{item.product.name}</p>
+                <p class="text-sm text-gray-500">${format_price(item.product.price)} x {item.quantity}</p>
               </div>
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-sm">
+              <div class="flex items-center gap-3">
+                <span class="font-bold">
                   ${:erlang.float_to_binary(item.product.price * item.quantity, decimals: 2)}
                 </span>
                 <button
                   phx-click="remove_from_cart"
                   phx-value-id={item.product.id}
-                  class="btn btn-ghost btn-xs btn-circle text-error"
+                  class="text-gray-400 hover:text-red-500"
+                  aria-label={"Remove #{item.product.name}"}
                 >
-                  ✕
+                  ×
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        <%!-- Footer --%>
-        <div class="p-4 border-t border-base-300 bg-base-200 space-y-4">
-          <%!-- Promo Code --%>
-          <div :if={@cart_items != []} class="bg-base-100 p-3 rounded-lg border border-base-300">
+        <div class="p-4 border-t bg-gray-50 space-y-4">
+          <div :if={@cart_items != []} class="bg-white p-3 rounded border border-gray-200">
             <div :if={@promo_code} class="flex justify-between items-center">
-              <span class="text-success font-medium text-sm">✓ Code {String.upcase(@promo_code)} applied!</span>
-              <button phx-click="reset_promo" class="text-error text-xs underline">Remove</button>
+              <span class="text-green-600 font-medium">Code {String.upcase(@promo_code)} applied!</span>
+              <button phx-click="reset_promo" class="text-red-500 text-xs underline">Remove</button>
             </div>
             <div :if={!@promo_code} class="flex gap-2">
               <input
@@ -353,44 +341,47 @@ defmodule TechstoreWeb.ShopLive do
                 value={@promo_input}
                 phx-keyup="set_promo_input"
                 phx-value-value={@promo_input}
-                placeholder="Promo code (SAVE10, MINUS20)"
-                class="input input-bordered input-sm flex-1 text-xs"
+                placeholder="Promo Code"
+                class="flex-1 border rounded px-2 py-1 text-sm"
               />
               <button
                 phx-click="apply_promo"
                 disabled={@promo_status == :validating}
-                class="btn btn-neutral btn-sm"
+                class="bg-gray-800 text-white px-3 py-1 rounded text-sm disabled:opacity-50"
               >
                 {if @promo_status == :validating, do: "...", else: "Apply"}
               </button>
             </div>
-            <p :if={@promo_status == :invalid} class="text-error text-xs mt-1">Invalid code</p>
+            <p :if={@promo_status == :invalid} class="text-red-500 text-xs mt-1">Invalid code</p>
           </div>
 
-          <%!-- Totals --%>
           <div>
-            <div class="flex justify-between items-center mb-1 text-sm">
-              <span class="text-base-content/60">Subtotal:</span>
-              <span>${:erlang.float_to_binary(cart_total(@cart_items), decimals: 2)}</span>
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-gray-600">Subtotal:</span>
+              <span class="font-medium">${:erlang.float_to_binary(cart_total(@cart_items), decimals: 2)}</span>
             </div>
-            <div :if={@discount > 0} class="flex justify-between items-center mb-1 text-sm text-success">
+            <div :if={@discount > 0} class="flex justify-between items-center mb-1 text-green-600">
               <span>Discount:</span>
               <span>-${:erlang.float_to_binary(@discount, decimals: 2)}</span>
             </div>
-            <div class="flex justify-between items-center mt-2 pt-2 border-t border-base-300">
-              <span class="font-bold">Total:</span>
-              <span class="font-bold text-xl text-success">
+            <div class="flex justify-between items-center mt-2 pt-2 border-t">
+              <span class="font-bold text-lg">Total:</span>
+              <span class="font-bold text-xl text-green-600">
                 ${:erlang.float_to_binary(max(cart_total(@cart_items) - @discount, 0.0), decimals: 2)}
               </span>
             </div>
           </div>
 
-          <button class="btn btn-success w-full font-bold">Checkout</button>
-          <button :if={@cart_items != []} phx-click="clear_cart" class="btn btn-ghost btn-sm w-full text-error">
-            Clear cart
-          </button>
+          <button class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">Checkout</button>
         </div>
       </div>
+
+      <div
+        :if={@cart_open}
+        id="cart-backdrop"
+        phx-click="close_cart"
+        class="fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"
+      />
     </div>
     """
   end

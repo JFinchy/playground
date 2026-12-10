@@ -5,6 +5,7 @@
 
 ## Important
 
+- [ ] Layout parity: one cart drawer, internals behind a toggle - see `layout-parity.md`
 - [ ] Storefront styling parity across all six apps - see `storefront-parity.md`
 - [ ] Side-by-side compare page (`web-compare`) - see `compare-page.md`
 - [ ] Devtools overlay in all six apps - see `devtools-overlay.md`

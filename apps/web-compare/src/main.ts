@@ -214,6 +214,7 @@ function renderStats(app: AppState) {
 const ACTION_LABEL: Record<CompareAction, string> = {
   add: "Add to cart",
   add10: "Add to cart ×10",
+  cart: "Open cart",
 };
 
 interface RunResult {
@@ -376,6 +377,7 @@ document.querySelector("#app")!.append(
         { class: "group" },
         button(ACTION_LABEL.add, () => void runAction("add"), "primary"),
         button(ACTION_LABEL.add10, () => void runAction("add10"), "primary"),
+        button(ACTION_LABEL.cart, () => void runAction("cart"), "primary"),
         toggle("All at once", prefs.together, (on) => {
           prefs.together = on;
           savePrefs();
