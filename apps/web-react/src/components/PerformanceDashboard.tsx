@@ -16,11 +16,12 @@ import { getTelemetry } from "../lib/api";
 // Web Vitals first, then the audit runner's interaction metrics (pnpm bench).
 // FID last: superseded by INP in 2024, only shown if old rows are present.
 const METRIC_ORDER = [
-  "TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load",
+  "TTFB", "FCP", "LCP", "CLS", "INP", "DCL", "Load", "ProductsPaint",
   "ClickMutations", "ClickSettle", "TBT", "JSHeap",
   "FID",
 ];
 const METRIC_LABEL: Record<string, string> = {
+  ProductsPaint: "Products committed and painted",
   ClickMutations: "DOM mutations per click",
   ClickSettle: "Click until DOM settled",
   TBT: "Total Blocking Time",
@@ -35,6 +36,7 @@ const METRIC_UNIT: Record<string, string> = {
   FID: "ms",
   DCL: "ms",
   Load: "ms",
+  ProductsPaint: "ms",
   CLS: "score",
   ClickMutations: "count",
   ClickSettle: "ms",

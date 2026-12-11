@@ -5,16 +5,19 @@
  *   pnpm bench                           # every app that responds, 5 runs each
  *   RUNS=10 APPS=web-react,web-solid pnpm bench
  *   pnpm bench:prod                      # production builds
+ *   pnpm bench:prod --scaling            # every app at 50 / 500 / 5,000 cards + log–log SVG
+ *   COUNTS=50,1000 RUNS=3 pnpm bench:prod --scaling
  *   pnpm bench --aa                      # also bench the first app twice: the noise floor
  *
  * Per app: one untimed warm-up visit (dev servers compile on first request).
- * Then RUNS rounds; each round visits every app once, in a rotated order, so
- * drift on the machine (thermals, background work) lands on every app alike
- * rather than on whichever app ran last. Each visit is a fresh browser context:
- *   1. load "/" and wait for the product grid,
- *   2. read load metrics (TTFB, FCP, DCL, Load, LCP, CLS),
- *   3. wait for the page to go idle, click the first "Add" button and
- *      wait for the DOM to settle,
+ * Then RUNS rounds; each round visits every subject once. Ordinary audits rotate
+ * the order; scaling audits use seeded independent permutations so app/count
+ * order is not preserved across rounds. Each visit is a fresh browser context:
+ *   1. load "/", assert the requested card count, and record ProductsPaint
+ *      after the committed grid has had a following paint,
+ *   2. read secondary Web Vitals (TTFB, FCP, DCL, Load, LCP, CLS),
+ *   3. require an idle page, click the first "Add" button and wait for the DOM
+ *      to settle (a capped quiet window or click is a failed sample),
  *   4. read the click's DOM cost, INP, Total Blocking Time and JS heap.
  *
  * Measurements come from the browser's own Performance APIs and the shared
@@ -48,6 +51,7 @@ import path from "node:path";
 import { baseUrl, selectedApps, type TargetApp } from "../apps";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { cell, overhead, summarize, tierLine, tiers, type Summary } from "../stats";
+import { scalingReport, type ScalingReport } from "../scaling";
 import { stubRemoteImages } from "../stabilize";
 
 const RUNS = Number(process.env.RUNS ?? 5);
@@ -57,7 +61,11 @@ const DEVTOOLS_KEY = "techstore-devtools:v1";
 const ADD_BUTTON = /^add/i;
 const QUIET_MS = 500;
 const PROD = process.argv.includes("--prod");
-const MODE = PROD ? "prod" : "dev";
+const SCALING = process.argv.includes("--scaling");
+const COUNTS = SCALING
+  ? (process.env.COUNTS ?? "50,500,5000").split(",").map(Number).sort((a, b) => a - b)
+  : [];
+const MODE = `${PROD ? "prod" : "dev"}${SCALING ? "-scaling" : ""}`;
 const AA = process.argv.includes("--aa");
 /** The plain-JS storefront (apps/web-vanilla): overhead columns are measured against it. */
 const BASELINE = "vanilla";
@@ -65,6 +73,18 @@ const LOG_DIR = path.join(OUT_DIR, "logs");
 
 type MetricName = PerformanceMetric["metricName"];
 type Sample = Partial<Record<MetricName, number>>;
+interface Subject {
+  app: TargetApp;
+  key: string;
+  count?: number;
+}
+
+/** A failed click still carries any load/render metrics captured before it. */
+class MeasureError extends Error {
+  constructor(message: string, readonly sample: Sample) {
+    super(message);
+  }
+}
 
 // window.__techstoreDevtools is declared by @techstore/devtools.
 declare global {
@@ -74,13 +94,14 @@ declare global {
 }
 
 /** Metrics that get an overlap verdict. CLS and JS heap are too coarse to rank. */
-const RANKED: MetricName[] = ["FCP", "LCP", "ClickMutations", "ClickSettle", "INP", "TBT"];
+const RANKED: MetricName[] = ["ProductsPaint", "ClickMutations", "ClickSettle", "INP", "TBT"];
 
 /** Order and units for the printed table; also the order metrics are posted in. */
 const COLUMNS: [MetricName, string][] = [
   ["TTFB", "ms"],
   ["FCP", "ms"],
   ["LCP", "ms"],
+  ["ProductsPaint", "ms"],
   ["CLS", ""],
   ["Load", "ms"],
   ["ClickMutations", ""],
@@ -92,10 +113,31 @@ const COLUMNS: [MetricName, string][] = [
 
 /** framework id as the in-app tracker reports it: "web-react" -> "react". */
 const frameworkOf = (app: TargetApp) => app.name.replace(/^web-/, "");
+const SCALING_ORDER_SEED = Number(process.env.SCALING_ORDER_SEED ?? 0x20_24_12_10);
+
+/** Reproducible, independent app/count permutations for each scaling round. */
+function subjectOrder(subjects: Subject[], round: number): Subject[] {
+  if (!SCALING) return subjects.map((_, i) => subjects[(i + round) % subjects.length]);
+  const order = [...subjects];
+  let state = (SCALING_ORDER_SEED + Math.imul(round + 1, 0x9e3779b1)) >>> 0;
+  const random = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
 
 /**
  * Resolves once the page is idle: no long task AND no DOM mutation for
- * `quietMs` (or after `capMs`). Both matter: a click that lands behind startup
+ * `quietMs`; reaching `capMs` resolves false and fails the visit. Both matter:
+ * a click that lands behind startup
  * work (React dev mode's ~140ms long task) or beside a late async render (the
  * simulated TanStack Query cart resolving 500ms after mount) would count that
  * unrelated work as the click's cost.
@@ -118,12 +160,13 @@ const waitForQuietMainThread = (quietMs: number, capMs: number) => `
     (function check() {
       const now = performance.now();
       const quiet = now - lastEnd >= ${quietMs} && now - lastMutation >= ${quietMs};
-      if (quiet || now - start >= ${capMs}) resolve(undefined);
+      if (quiet) resolve(true);
+      else if (now - start >= ${capMs}) resolve(false);
       else setTimeout(check, 50);
     })();
   })`;
 
-async function measure(browser: Browser, app: TargetApp): Promise<Sample> {
+async function measure(browser: Browser, app: TargetApp, count?: number): Promise<Sample> {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     deviceScaleFactor: 1,
@@ -136,22 +179,67 @@ async function measure(browser: Browser, app: TargetApp): Promise<Sample> {
     );
   }, DEVTOOLS_KEY);
   const page = await context.newPage();
+  const sample: Sample = {};
   try {
     await stubRemoteImages(page);
     await page.route("**/telemetry", (route) =>
       route.request().method() === "POST" ? route.abort() : route.continue(),
     );
 
-    await page.goto(`${baseUrl(app)}/?devtools=1`, { waitUntil: "load", timeout: 60_000 });
+    const query = `devtools=1${count === undefined ? "" : `&count=${count}`}`;
+    // Commit navigation before observing the grid. Waiting for Load here would
+    // include SSR resources but miss CSR grid work that happens after Load.
+    await page.goto(`${baseUrl(app)}/?${query}`, { waitUntil: "commit", timeout: 120_000 });
     const add = page.getByRole("button", { name: ADD_BUTTON }).first();
-    await add.waitFor({ state: "visible", timeout: 30_000 });
+    if (count === undefined) {
+      await add.waitFor({ state: "visible", timeout: 30_000 });
+    } else {
+      // One Add button belongs to every product card. An app that ignores or
+      // misparses ?count=N must fail, not silently benchmark its default page.
+      await page.waitForFunction(
+        (expected) => {
+          const adds = [...document.querySelectorAll("button")].filter((button) =>
+            /^add$/i.test(button.textContent?.trim() ?? ""),
+          );
+          const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/product/"]')];
+          const hrefs = links.map((link) => link.getAttribute("href"));
+          const validLinks =
+            links.length === expected * 2 &&
+            hrefs.every((href) => /^\/product\/[0-9a-f-]{36}$/.test(href ?? ""));
+          const repeatsOriginalIDs =
+            expected <= 50 ||
+            new Set(hrefs).size === new Set(hrefs.slice(0, 100)).size;
+          return adds.length === expected && validLinks && repeatsOriginalIDs;
+        },
+        count,
+        { timeout: 30_000 },
+      );
+    }
+    // The second rAF runs after a paint that can include the committed grid.
+    // Unlike Load or LCP, this milestone means the same thing for SSR and CSR.
+    sample.ProductsPaint = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              performance.clearMarks("techstore:products-painted");
+              performance.mark("techstore:products-painted");
+              resolve(performance.getEntriesByName("techstore:products-painted").at(-1)!.startTime);
+            }),
+          );
+        }),
+    );
+    // ProductsPaint is intentionally captured before Load. The traditional
+    // Web Vitals remain secondary and are collected after the same Load event.
+    await page.waitForLoadState("load", { timeout: 120_000 });
     // LiveView ignores clicks until its socket is up.
     await page.waitForFunction(() => !window.liveSocket || window.liveSocket.isConnected(), null, {
-      timeout: 15_000,
-    });
+      timeout: 15_000 },
+    );
     await page.waitForTimeout(500); // let LCP and late layout shifts land
     // Click only once the page is idle, so "click cost" is the click's alone.
-    await page.evaluate(waitForQuietMainThread(QUIET_MS, 10_000));
+    const idle = await page.evaluate(waitForQuietMainThread(QUIET_MS, 10_000));
+    if (!idle) throw new Error("page did not become idle within 10s");
 
     const load = await page.evaluate(() => {
       const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
@@ -167,33 +255,82 @@ async function measure(browser: Browser, app: TargetApp): Promise<Sample> {
         before: JSON.stringify(stats.lastInteraction),
       };
     });
+    const { before, ...loadMetrics } = load;
+    Object.assign(sample, loadMetrics);
 
+    const cartBefore = await page.evaluate(() => {
+      const counts = [...document.querySelectorAll('button[aria-label="Open cart"] span')]
+        .map((badge) => Number(badge.textContent?.trim()))
+        .filter(Number.isFinite);
+      return Math.max(0, ...counts);
+    });
     await add.click();
     await page.waitForFunction(
       (prev) => {
         const li = window.__techstoreDevtools?.getStats().lastInteraction;
         return !!li && JSON.stringify(li) !== prev;
       },
-      load.before,
+      before,
       { timeout: 10_000 },
     );
 
+    // A click with no real cart effect is not a successful benchmark sample.
+    await page.waitForFunction(
+      (previous) => {
+        const counts = [...document.querySelectorAll('button[aria-label="Open cart"] span')]
+          .map((badge) => Number(badge.textContent?.trim()))
+          .filter(Number.isFinite);
+        return Math.max(0, ...counts) > previous;
+      },
+      cartBefore,
+      { timeout: 10_000 },
+    );
     const after = await page.evaluate(() => window.__techstoreDevtools!.getStats());
-    const { before: _before, ...loadMetrics } = load;
+    if (after.lastInteraction?.settled !== true) {
+      throw new Error("click DOM mutations did not settle within the 3s cap");
+    }
     return {
-      ...loadMetrics,
-      ClickMutations: after.lastInteraction?.mutations,
-      ClickSettle: after.lastInteraction?.ms,
+      ...sample,
+      ClickMutations: after.lastInteraction.mutations,
+      ClickSettle: after.lastInteraction.ms,
       INP: after.inp ?? undefined,
       TBT: after.tbt,
       JSHeap: after.heapMB ?? undefined,
     };
+  } catch (err) {
+    throw new MeasureError(err instanceof Error ? err.message : String(err), sample);
   } finally {
     await context.close();
   }
 }
 
 async function main() {
+  if (!Number.isInteger(RUNS) || RUNS < 1) {
+    console.error("RUNS must be a positive integer.");
+    process.exit(1);
+  }
+  if (AA && SCALING) {
+    console.error("--aa measures the default page only; run it without --scaling.");
+    process.exit(1);
+  }
+  if (
+    SCALING &&
+    (!COUNTS.length ||
+      new Set(COUNTS).size !== COUNTS.length ||
+      COUNTS.some((count) => !Number.isInteger(count) || count < 1 || count > 5_000))
+  ) {
+    console.error("COUNTS must be unique integers from 1 to 5,000 (for example COUNTS=50,500,5000).");
+    process.exit(1);
+  }
+
+  if (
+    SCALING &&
+    (!Number.isInteger(SCALING_ORDER_SEED) || SCALING_ORDER_SEED < 0 || SCALING_ORDER_SEED > 0xff_ff_ff_ff)
+  ) {
+    console.error("SCALING_ORDER_SEED must be an unsigned 32-bit integer.");
+    process.exit(1);
+  }
+
   const testSession = randomUUID();
   const apps = selectedApps();
   const live: TargetApp[] = [];
@@ -226,6 +363,7 @@ async function main() {
   const browser = await chromium.launch();
   const results: Record<string, Sample[]> = {};
   const failures: string[] = [];
+  const warmupFailures: string[] = [];
   const servers = new Map<TargetApp, ChildProcess>();
   try {
     if (PROD) {
@@ -244,28 +382,39 @@ async function main() {
 
     // A subject is one column of results. With --aa the first app is a second
     // subject too, measured in the same rounds.
-    const subjects = live.map((app) => ({ app, key: frameworkOf(app) }));
+    const subjects: Subject[] = live.flatMap((app) =>
+      SCALING
+        ? COUNTS.map((count) => ({ app, count, key: `${frameworkOf(app)}@${count}` }))
+        : [{ app, key: frameworkOf(app) }],
+    );
     if (AA && subjects.length) subjects.push({ app: subjects[0].app, key: `${subjects[0].key}#2` });
     for (const s of subjects) results[s.key] = [];
 
-    console.log(`\nAudit session ${testSession} (${MODE}): ${subjects.length} subject(s) x ${RUNS} round(s)\n`);
+    console.log(
+      `\nAudit session ${testSession} (${MODE}): ${subjects.length} subject(s) x ${RUNS} round(s)${SCALING ? `; counts ${COUNTS.join(", ")}` : ""}\n`,
+    );
     process.stdout.write("  warm-up ");
-    for (const app of live) {
-      await measure(browser, app).catch(() => {}); // compile-on-first-request / cold caches, discarded
+    for (const subject of subjects) {
+      // Cold caches are discarded, but a failed card-count assertion is visible.
+      await measure(browser, subject.app, subject.count).catch((err) => {
+        warmupFailures.push(`${subject.key}: ${(err as Error).message.split("\n")[0]}`);
+      });
       process.stdout.write(".");
     }
     process.stdout.write("\n");
 
     for (let r = 0; r < RUNS; r++) {
       process.stdout.write(`  round ${r + 1}/${RUNS} `);
-      // Rotate the order every round, so no app always goes first or last.
-      const order = subjects.map((_, i) => subjects[(i + r) % subjects.length]);
+      const order = subjectOrder(subjects, r);
       for (const s of order) {
         try {
-          results[s.key].push(await measure(browser, s.app));
+          results[s.key].push(await measure(browser, s.app, s.count));
           process.stdout.write(".");
         } catch (err) {
           process.stdout.write("x");
+          // In scaling mode every attempted round keeps its slot. Partial samples
+          // retain successful load/render metrics; empty slots censor later steps.
+          if (SCALING) results[s.key].push(err instanceof MeasureError ? err.sample : {});
           failures.push(`${s.key} round ${r + 1}: ${(err as Error).message.split("\n")[0]}`);
         }
       }
@@ -283,7 +432,13 @@ async function main() {
   }
   const keys = Object.keys(results);
   const header = ["app", ...COLUMNS.map(([m, u]) => (u ? `${m} (${u})` : m))];
-  const rows = keys.map((k) => [k, ...COLUMNS.map(([m]) => cell(summaries[k][m], m === "CLS"))]);
+  const rows = keys.map((k) => [
+    k,
+    ...COLUMNS.map(([m]) => {
+      const value = cell(summaries[k][m], m === "CLS");
+      return SCALING ? `${value} [n=${summaries[k][m]?.n ?? 0}]` : value;
+    }),
+  ]);
   const md = (rs: string[][]) => rs.map((r) => `| ${r.join(" | ")} |`).join("\n");
   const table = md([header, header.map(() => "---"), ...rows]);
   console.log(`\nMedian (fastest–slowest) over ${RUNS} round(s), ${MODE} builds:\n\n${table}\n`);
@@ -292,12 +447,33 @@ async function main() {
   const contenders = keys.filter((k) => !k.includes("#"));
   const verdicts: Record<string, string> = {};
   console.log("Ordering that survives overlap (A < B only if every run of A beat every run of B; ≈ = cannot tell):");
-  for (const m of RANKED) {
-    const t = tiers(Object.fromEntries(contenders.map((k) => [k, summaries[k][m]])));
-    verdicts[m] = tierLine(t);
-    console.log(`  ${m.padEnd(15)} ${verdicts[m]}${t.length === 1 && contenders.length > 1 ? "   (no app separates)" : ""}`);
+  if (SCALING) {
+    for (const count of COUNTS) {
+      const atCount = contenders.filter((key) => key.endsWith(`@${count}`));
+      console.log(`\n  ${count.toLocaleString("en-US")} cards:`);
+      for (const m of RANKED) {
+        const complete = atCount.filter((key) => summaries[key][m]?.n === RUNS);
+        const incomplete = atCount.filter((key) => !complete.includes(key));
+        const t = tiers(
+          Object.fromEntries(complete.map((k) => [k.replace(`@${count}`, ""), summaries[k][m]])),
+        );
+        const exclusion = incomplete.length
+          ? ` (excluded incomplete: ${incomplete.map((k) => `${k.replace(`@${count}`, "")} n=${summaries[k][m]?.n ?? 0}/${RUNS}`).join(", ")})`
+          : "";
+        verdicts[`${m}@${count}`] = `${tierLine(t)}${exclusion}`;
+        console.log(
+          `    ${m.padEnd(15)} ${verdicts[`${m}@${count}`]}${t.length === 1 && complete.length > 1 ? "   (no app separates)" : ""}`,
+        );
+      }
+    }
+  } else {
+    for (const m of RANKED) {
+      const t = tiers(Object.fromEntries(contenders.map((k) => [k, summaries[k][m]])));
+      verdicts[m] = tierLine(t);
+      console.log(`  ${m.padEnd(15)} ${verdicts[m]}${t.length === 1 && contenders.length > 1 ? "   (no app separates)" : ""}`);
+    }
   }
-  console.log("  INP comes from Chrome in 8 ms steps, so it rarely separates anything.\n");
+  console.log("\n  INP comes from Chrome in 8 ms steps, so it rarely separates anything.\n");
 
   let noise: Record<string, number> | undefined;
   const aaKey = keys.find((k) => k.endsWith("#2"));
@@ -328,20 +504,29 @@ async function main() {
     console.log(`Overhead over the plain-JS baseline (median difference; ≈ = ranges overlap):\n\n${overheadTable}\n`);
   }
 
+  let scaling: ScalingReport | undefined;
+  if (SCALING) {
+    scaling = scalingReport(summaries, results, COUNTS, RUNS);
+    console.log(`Scaling exponents (empirical cost ∝ N^exponent; 1.00 = linear):\n\n${scaling.table}\n`);
+  }
+
+  if (warmupFailures.length) console.log(`Warm-up failures:\n  ${warmupFailures.join("\n  ")}\n`);
   if (failures.length) console.log(`Failed runs:\n  ${failures.join("\n  ")}\n`);
   if (skipped.length) console.log(`Skipped:\n  ${skipped.join("\n  ")}\n`);
 
   // ---------------------------------------------- persist and post
   // A/A duplicates are not frameworks: they stay in the file, out of the dashboard.
   const metrics: PerformanceMetric[] = Object.entries(results)
-    .filter(([framework]) => !framework.includes("#"))
-    .flatMap(([framework, samples]) =>
-    samples.flatMap((s) =>
-      COLUMNS.concat([["DCL", "ms"]])
-        .filter(([m]) => s[m] !== undefined && Number.isFinite(s[m]))
-        .map(([metricName]) => ({ framework, metricName, value: s[metricName]!, path: "/", testSession })),
-    ),
-  );
+    .filter(([key]) => !key.includes("#"))
+    .flatMap(([key, samples]) => {
+      const framework = key.split("@")[0];
+      const metricPath = SCALING ? `/?count=${key.slice(key.lastIndexOf("@") + 1)}` : "/";
+      return samples.flatMap((s) =>
+        COLUMNS.concat([["DCL", "ms"]])
+          .filter(([m]) => s[m] !== undefined && Number.isFinite(s[m]))
+          .map(([metricName]) => ({ framework, metricName, value: s[metricName]!, path: metricPath, testSession })),
+      );
+    });
 
   if (metrics.length === 0) {
     console.error("Every run failed; nothing to save or post.");
@@ -353,26 +538,57 @@ async function main() {
   await writeFile(
     file,
     JSON.stringify(
-      { testSession, mode: MODE, runs: RUNS, results, summaries, verdicts, noise, table, overheadTable },
+      {
+        testSession,
+        mode: MODE,
+        runs: RUNS,
+        counts: SCALING ? COUNTS : undefined,
+        scalingOrderSeed: SCALING ? SCALING_ORDER_SEED : undefined,
+        warmupFailures,
+        failures,
+        skipped,
+        results,
+        summaries,
+        verdicts,
+        noise,
+        table,
+        overheadTable,
+        scalingExponents: scaling?.exponents,
+      },
       null,
       2,
     ),
   );
   console.log(`Saved ${path.relative(process.cwd(), file)}`);
+  if (scaling) {
+    const chart = file.replace(/\.json$/, ".svg");
+    await writeFile(chart, scaling.svg);
+    console.log(`Saved ${path.relative(process.cwd(), chart)}`);
+  }
 
+  // The REST API uses Express's default 100 KB JSON limit. A full scaling
+  // session is larger than that, so post bounded batches from the same session.
+  const TELEMETRY_BATCH_SIZE = 400;
+  let postedMetrics = 0;
   try {
-    const res = await fetch(`${API_URL}/telemetry`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(metrics),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    for (let start = 0; start < metrics.length; start += TELEMETRY_BATCH_SIZE) {
+      const batch = metrics.slice(start, start + TELEMETRY_BATCH_SIZE);
+      const res = await fetch(`${API_URL}/telemetry`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(batch),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+      postedMetrics += batch.length;
+    }
     console.log(
-      `Posted ${metrics.length} metrics. Dashboard: http://localhost:4000/performance-dashboard` +
+      `Posted ${postedMetrics} metrics. Dashboard: http://localhost:4000/performance-dashboard` +
         ` (Test Session ${testSession})`,
     );
   } catch (err) {
-    console.warn(`Could not post to ${API_URL}/telemetry (${(err as Error).message}); results are in the file above.`);
+    console.warn(
+      `Could not post to ${API_URL}/telemetry after ${postedMetrics}/${metrics.length} metrics (${(err as Error).message}); results are in the file above.`,
+    );
   }
 }
 

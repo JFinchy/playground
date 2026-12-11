@@ -1,4 +1,4 @@
-import { Product } from '@techstore/types';
+import { scaleProducts, type Product } from '@techstore/types';
 import { ProductCard } from '../components/ProductCard';
 
 async function getProducts(): Promise<Product[]> {
@@ -10,14 +10,20 @@ async function getProducts(): Promise<Product[]> {
   return res.json();
 }
 
-export default async function Home() {
-  const products = await getProducts();
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ count?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const count = Array.isArray(params.count) ? params.count[0] : params.count;
+  const products = scaleProducts(await getProducts(), count);
 
   return (
     <div className="flex-1">
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} />
+        {products.map((product, index) => (
+          <ProductCard key={`${product.id}-${index}`} product={product} />
         ))}
       </div>
     </div>

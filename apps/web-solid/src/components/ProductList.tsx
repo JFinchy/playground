@@ -1,22 +1,25 @@
-import { Component, createResource, For, Show } from 'solid-js';
+import { Component, createMemo, createResource, For, Show } from 'solid-js';
 import { addToCart } from '../lib/store';
 import { usePlayground } from '../context/PlaygroundContext';
 import { getApi } from '../lib/api';
 import { A } from '@solidjs/router';
+import { scaleProducts } from '@techstore/types';
 
 export const ProductList: Component = () => {
   const { apiStrategy } = usePlayground();
 
   // Create a resource that re-fetches when apiStrategy changes
-  const [products] = createResource(apiStrategy, (strategy) => getApi(strategy).getProducts());
+  const [catalogue] = createResource(apiStrategy, (strategy) => getApi(strategy).getProducts());
+  const count = new URLSearchParams(window.location.search).get('count');
+  const products = createMemo(() => scaleProducts(catalogue() ?? [], count));
 
   return (
     <Show 
-      when={!products.loading} 
+      when={!catalogue.loading}
       fallback={<div class="p-4 text-center">Loading products...</div>}
     >
       <Show 
-        when={!products.error} 
+        when={!catalogue.error}
         fallback={<div class="p-4 text-center text-red-500">Error loading products. Is the API running?</div>}
       >
         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">

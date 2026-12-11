@@ -124,7 +124,7 @@ Then open <http://localhost:4000>.
 | `pnpm parity` | Cross-app visual parity: styles, products and pixels vs the majority (`e2e/parity-report/`) |
 | `pnpm contact-sheet` | Tile every app's home page into one image |
 | `pnpm bench` | Benchmark every running app and post the results to the Dashboard (`RUNS=10`, `APPS=web-react,web-solid`) |
-| `pnpm bench:prod` | Build, start and benchmark every app in production mode (needs ports 4000-4007 free and `api-rest` running); add `--aa` for a noise-floor run |
+| `pnpm bench:prod` | Build, start and benchmark every app in production mode (needs ports 4000-4007 free and `api-rest` running); add `--aa` for a noise-floor run or `--scaling` for 50/500/5,000 cards |
 | `cd apps/web-phoenix && mix setup && mix phx.server` | Run the Phoenix app |
 
 `web-leptos` needs `trunk` on your `PATH`; its first build compiles Rust and takes a while.
@@ -371,6 +371,73 @@ Compare apps within one session: a run on a busier machine shifts every app toge
 (an earlier dev session on this machine read about 10 ms faster across the board). All of
 this is one laptop, with no CPU throttling, and every app was written by the same author,
 with web-react's markup as the parity reference.
+
+### Scaling: 50, 500 and 5,000 cards
+
+Every DOM storefront accepts `?count=N` on its home page and repeats the real catalogue to
+exactly N cards, retaining product IDs for working detail links and cart operations. Valid
+fractions are floored, invalid values leave the ordinary catalogue unchanged, and allocation
+is capped at 5,000 cards. `?count=0` intentionally renders an empty grid. GPUI is excluded:
+it draws to a canvas and has no DOM grid for the shared bench to measure.
+
+Reproduce the production run with `api-rest` running:
+
+```bash
+RUNS=5 COUNTS=50,500,5000 pnpm bench:prod --scaling
+```
+
+**Results from 2026-12-11 UTC**, on an Apple M1 Pro with no CPU throttling: one warm-up and
+five measured visits per app/count, independently permuted in each round (seed `539234832`).
+There were no warm-up failures, measured failures or skipped subjects. Every cell below is a
+**median of five samples**, in milliseconds; each triplet is ordered **50 / 500 / 5,000 cards**.
+These are medians rather than five-sample ranges, so do not rank small gaps.
+
+| App | Response (TTFB) | Products painted | Click to last DOM mutation |
+| --- | ---: | ---: | ---: |
+| `web-react` | 5.1 / 4.5 / 3.4 | 316 / 399 / 1,137 | 41.6 / 58.5 / 225 |
+| `web-solid` | 7.7 / 3.4 / 4.3 | 94.2 / 150 / 773 | 36.2 / 41.9 / 70.3 |
+| `web-svelte` | 5.0 / 6.2 / 4.3 | 104 / 143 / 606 | 37.4 / 35.8 / 58.3 |
+| `web-next` | 16.2 / 37.6 / 237 | 147 / 219 / 954 | 36.6 / 40.0 / 72.2 |
+| `web-leptos` | 4.6 / 3.1 / 3.3 | 89.5 / 166 / 863 | 37.5 / 41.9 / 71.7 |
+| `web-phoenix` | 6.6 / 10.2 / 74.2 | 112 / 234 / 869 | 49.5 / 74.1 / 373 |
+| `web-vanilla` | 3.6 / 4.2 / 4.3 | 88.6 / 128 / 637 | 36.9 / 33.8 / 69.3 |
+
+![Seven per-framework log–log charts of response, products-painted and click-to-last-DOM-mutation cost at 50, 500 and 5,000 cards, with the vanilla baseline dashed in each panel. All fitted slopes are below linear.](docs/images/scaling.svg)
+
+The chart repeats `web-vanilla` as a dashed baseline in every panel. A missing point would
+break its line and an incomplete point would be hollow; this run has neither. The accessible
+SVG description includes every median and sample count.
+
+For each round and metric, the runner fits `log(cost) = a + b log(N)` through the three sizes.
+The empirical slope `b` is shown below as **median (range across the five rounds), median R²**;
+1.00 would be linear over this interval. Fits are withheld unless every round has every count.
+
+| App | Response exponent | Products-painted exponent | Click exponent |
+| --- | ---: | ---: | ---: |
+| `web-react` | -0.10 (-0.25–0.05); 0.26 | 0.28 (0.26–0.28); 0.88 | 0.37 (0.35–0.39); 0.92 |
+| `web-solid` | -0.05 (-0.14–-0.03); 0.38 | 0.46 (0.43–0.49); 0.91 | 0.14 (0.13–0.19); 0.90 |
+| `web-svelte` | -0.01 (-0.18–0.11); 0.33 | 0.38 (0.38–0.44); 0.88 | 0.10 (0.05–0.11); 0.72 |
+| `web-next` | 0.58 (0.49–0.62); 0.96 | 0.41 (0.40–0.43); 0.90 | 0.13 (0.11–0.17); 0.85 |
+| `web-leptos` | -0.07 (-0.20–0.16); 0.75 | 0.50 (0.44–0.51); 0.94 | 0.14 (0.10–0.18); 0.80 |
+| `web-phoenix` | 0.52 (0.51–0.64); 0.87 | 0.45 (0.43–0.45); 0.97 | 0.44 (0.43–0.47); 0.90 |
+| `web-vanilla` | 0.03 (-0.09–0.11); 0.78 | 0.43 (0.36–0.44); 0.87 | 0.14 (0.11–0.23); 0.68 |
+
+**No framework grew faster than linear in this run:** every fitted slope, including the ends
+of the per-round ranges, is below 1. The steepest median slopes are Next.js response (0.58),
+Leptos products-painted (0.50), and Phoenix click cost (0.44). At 5,000 cards the largest
+medians are Next.js response (237 ms), React products-painted (1,137 ms), and Phoenix click
+(373 ms). A slope below 1 does not mean large pages are cheap: fixed startup costs at 50 cards
+lower the fitted slope, while absolute costs still rise substantially.
+
+These are three-point empirical fits, not asymptotic complexity claims or predictions beyond
+5,000 cards. In particular, small response timings are noisy and some negative TTFB slopes have
+low R². ProductsPaint is measured from navigation start until exactly N cards (including their
+product links) have committed and reached a following double-`requestAnimationFrame` paint,
+before waiting for Load; this avoids comparing SSR Load with a CSR page whose grid arrives
+later. Click timing ends at the last DOM mutation after a 150 ms quiet window, **not** at a
+confirmed paint. Load, LCP and the other Web Vitals remain secondary measurements in the raw
+run. Product images are stubbed, each measured Add click must increase the real cart count,
+and incomplete subjects are excluded from rankings rather than silently censored.
 
 Live numbers from your own browsing land in the same Dashboard under their own sessions.
 
