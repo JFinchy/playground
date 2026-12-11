@@ -85,6 +85,7 @@ flowchart LR
 | `web-leptos` | [4004](http://localhost:4004) | Rust/WASM (Leptos 0.6), served by `trunk`, Tailwind compiled at build time |
 | `web-phoenix` | [4005](http://localhost:4005) | Phoenix 1.8 + LiveView, Ecto on the Prisma SQLite file |
 | `web-vanilla` | [4007](http://localhost:4007) | No framework: plain TypeScript and hand-written DOM updates, the benchmark baseline |
+| `web-gpui` | [4008](http://localhost:4008) | GPUI (Zed's Rust UI framework) as WASM: no DOM, painted into one canvas via WebGPU/WebGL2. Experimental, not in parity or bench yet ([README](apps/web-gpui/README.md)) |
 | `web-compare` | [4006](http://localhost:4006) | All six storefronts side by side, driven together (plain TypeScript) |
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |

@@ -14,6 +14,7 @@
 
 ## Minor
 
+- [ ] GPUI storefront on WebAssembly (`web-gpui`, port 4008) - see `gpui-storefront.md`
 - [ ] Bench ranges, overlap verdicts, A/A run and the plain-JS baseline - see `bench-rigor-and-baseline.md`
 - [ ] Cross-app visual parity report (`pnpm parity`) - see `visual-parity.md`
 - [ ] `pnpm bench` on your machine - see `bench-runner.md`

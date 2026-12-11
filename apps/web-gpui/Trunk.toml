@@ -1,0 +1,6 @@
+[serve]
+port = 4008
+# No COOP/COEP headers: this is GPUI's single-threaded web build. The
+# multithreaded one shares WebAssembly memory through SharedArrayBuffer and
+# would need `Cross-Origin-Opener-Policy: same-origin` and
+# `Cross-Origin-Embedder-Policy: require-corp` (see README).

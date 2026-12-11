@@ -1,0 +1,9 @@
+{
+  "name": "web-gpui",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "trunk serve --port 4008",
+    "build": "trunk build --release"
+  }
+}

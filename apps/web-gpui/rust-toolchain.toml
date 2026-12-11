@@ -1,0 +1,7 @@
+# GPUI 0.3 uses std APIs stabilised after Rust 1.97 (e.g. `str::trim_prefix`),
+# so this app pins the same stable toolchain as the GPUI repo. rustup installs it
+# on first use; other apps keep the default toolchain.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]
