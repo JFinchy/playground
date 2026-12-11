@@ -25,8 +25,8 @@ jobs:
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @techstore/db generate
-      # web-leptos needs Rust + trunk; it is checked in the rust job below.
-      - run: pnpm turbo run build lint typecheck --filter='!web-leptos'
+      # web-leptos and web-gpui need Rust + trunk; they are checked in the jobs below.
+      - run: pnpm turbo run build lint typecheck --filter='!web-leptos' --filter='!web-gpui'
 
   rust:
     name: Check web-leptos (Rust/WASM)
@@ -42,6 +42,25 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/web-leptos
+      - run: cargo check --locked --target wasm32-unknown-unknown
+
+  gpui:
+    name: Check web-gpui (GPUI, Rust/WASM)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web-gpui
+    steps:
+      - uses: actions/checkout@v4
+      # GPUI 0.3 needs newer std APIs than older stables; keep in step with
+      # apps/web-gpui/rust-toolchain.toml (rustup would pick that up here anyway).
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/web-gpui
       - run: cargo check --locked --target wasm32-unknown-unknown
 
   parity:
