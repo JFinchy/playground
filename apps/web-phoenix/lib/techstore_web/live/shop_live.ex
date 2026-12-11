@@ -9,15 +9,16 @@ defmodule TechstoreWeb.ShopLive do
     "MINUS20" => {:flat, 20}
   }
 
-  def mount(_params, _session, socket) do
-    {:ok, mount_base(socket)}
+  def mount(params, _session, socket) do
+    {:ok, mount_base(socket, params)}
   end
 
-  defp mount_base(socket) do
+  defp mount_base(socket, params) do
     products = Catalog.list_products()
 
     socket
-    |> assign(:products, products)
+    |> assign(:catalogue, products)
+    |> assign(:products, scale_products(products, params))
     |> assign(:product, nil)
     |> assign(:cart_items, [])
     |> assign(:cart_open, false)
@@ -33,24 +34,36 @@ defmodule TechstoreWeb.ShopLive do
     {:noreply, assign(socket, :product, Catalog.get_product(id))}
   end
 
-  def handle_params(_params, _uri, socket), do: {:noreply, assign(socket, :product, nil)}
-
-  def handle_event("add_to_cart", %{"id" => id}, socket) do
-    product = Enum.find(socket.assigns.products, &(&1.id == id))
-    cart_items = add_item(socket.assigns.cart_items, product)
-
-    seconds =
-      if socket.assigns.seconds_remaining == nil and length(cart_items) > 0 do
-        schedule_tick()
-        @initial_timer
-      else
-        socket.assigns.seconds_remaining
-      end
-
+  def handle_params(params, _uri, socket) do
     {:noreply,
      socket
-     |> assign(:cart_items, cart_items)
-     |> assign(:seconds_remaining, seconds)}
+     |> assign(:product, nil)
+     |> assign(:products, scale_products(socket.assigns.catalogue, params))}
+  end
+
+  def handle_event("add_to_cart", %{"id" => id}, socket) do
+    # Detail pages and repeated cards must resolve against the full catalogue,
+    # not a scaled display list that may be empty or omit the requested ID.
+    case Enum.find(socket.assigns.catalogue, &(&1.id == id)) do
+      nil ->
+        {:noreply, socket}
+
+      product ->
+        cart_items = add_item(socket.assigns.cart_items, product)
+
+        seconds =
+          if socket.assigns.seconds_remaining == nil and length(cart_items) > 0 do
+            schedule_tick()
+            @initial_timer
+          else
+            socket.assigns.seconds_remaining
+          end
+
+        {:noreply,
+         socket
+         |> assign(:cart_items, cart_items)
+         |> assign(:seconds_remaining, seconds)}
+    end
   end
 
   def handle_event("remove_from_cart", %{"id" => id}, socket) do
@@ -131,6 +144,22 @@ defmodule TechstoreWeb.ShopLive do
         {:noreply, assign(socket, :seconds_remaining, n - 1)}
     end
   end
+
+  defp scale_products([], _params), do: []
+
+  defp scale_products(products, %{"count" => raw}) when is_binary(raw) do
+    # ASCII digits with an optional fraction, matching the JS and Rust parsers.
+    # Parse only the integer part: fractions floor and huge integers safely cap.
+    with true <- Regex.match?(~r/\A\d+(?:\.\d+)?\z/, raw),
+         [whole | _] <- String.split(raw, "."),
+         {count, ""} <- Integer.parse(whole) do
+      products |> Stream.cycle() |> Enum.take(min(count, 5_000))
+    else
+      _ -> products
+    end
+  end
+
+  defp scale_products(products, _params), do: products
 
   defp schedule_tick, do: Process.send_after(self(), :tick, 1000)
 

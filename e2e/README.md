@@ -43,6 +43,39 @@ while UnoCSS's `preset-uno` keeps Tailwind 3's (`rgb(37,99,235)`).
 into one picture for eyeballing. For a live, interactive version, use `web-compare`
 (<http://localhost:4006>).
 
+## Scaling benchmark
+
+From the repo root, with `api-rest` running:
+
+```sh
+RUNS=5 COUNTS=50,500,5000 pnpm bench:prod --scaling
+```
+
+This builds and starts every DOM storefront, then stops it afterward. `COUNTS` defaults to
+`50,500,5000` (unique integers from 1 through 5,000), `RUNS` defaults to 5, and `APPS` can
+select a subset. Scaling visits use independent seeded permutations; set
+`SCALING_ORDER_SEED` to an unsigned 32-bit integer to choose and reproduce an order. The seed
+is recorded in the JSON. `--aa` and `--scaling` are mutually exclusive. Timestamped JSON and SVG land in `e2e/bench-results/`.
+
+The primary metrics are:
+
+- **TTFB:** response timing from the browser's navigation entry.
+- **ProductsPaint:** navigation start until exactly N Add buttons and two valid product links
+  per card exist, larger grids retain the original IDs, and the committed grid reaches a
+  following double-`requestAnimationFrame` paint. Navigation starts at `commit`; this mark is
+  taken before waiting for Load so SSR and CSR grids use the same milestone.
+- **Click to last DOM mutation:** a click on Add until the final mutation after a 150 ms quiet
+  window. This is not a confirmed paint timestamp. The click must also increase the numeric
+  cart badge, and idle/settling caps fail the sample instead of fabricating a value.
+
+Load, LCP and the other audit metrics remain in the JSON as secondary measurements. Tables
+show each metric's sample count. Incomplete subjects are excluded from same-count rankings;
+failed rounds keep their slots, and exponents require every requested count in every round.
+The log–log SVG breaks lines at missing counts, uses hollow markers for partial samples, and
+repeats vanilla as a dashed baseline. The root README contains the published full-run results.
+
+Run the pure scaling/report/parser tests with `pnpm --filter e2e test`.
+
 ## Ports
 
 | App | Port | Notes |

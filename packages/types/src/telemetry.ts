@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scaledProductCount } from "./scaling";
 
 export const PerformanceMetricSchema = z.object({
   framework: z.string().min(1),
@@ -9,7 +10,7 @@ export const PerformanceMetricSchema = z.object({
     // Recorded by the audit runner (e2e/scripts/run-audits.ts) from the devtools
     // overlay: Total Blocking Time, the DOM cost of one add-to-cart click
     // (mutations, and ms until the DOM settled), and JS heap after the flow (MB).
-    "TBT", "ClickMutations", "ClickSettle", "JSHeap",
+    "ProductsPaint", "TBT", "ClickMutations", "ClickSettle", "JSHeap",
   ]),
   value: z.number(),
   path: z.string().min(1),
@@ -59,7 +60,10 @@ export function initPerformanceTracker(framework: string) {
   if (typeof window === "undefined") return;
 
   const sessionId = getSessionId();
-  const path = window.location.pathname;
+  const count = scaledProductCount(new URLSearchParams(window.location.search).get("count"));
+  // Keep scaled visits out of the default-path dashboard series; never record
+  // the devtools control flag or other unrelated query parameters.
+  const path = `${window.location.pathname}${count === undefined ? "" : `?count=${count}`}`;
   const buffer: PerformanceMetric[] = [];
   let flushed = false;
 

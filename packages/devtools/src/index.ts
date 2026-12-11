@@ -32,11 +32,13 @@ export interface InteractionSample {
   mutations: number;
   elements: number;
   /**
-   * Event dispatch until the DOM settles (no mutations for SETTLE_MS, or the
-   * next frame if nothing changed), in ms. Includes async work such as a
-   * Phoenix LiveView round trip or a TanStack Query mutation.
+   * Event dispatch until the last DOM mutation after a SETTLE_MS quiet window,
+   * in ms. This is not a post-mutation paint timestamp. Includes async work
+   * such as a Phoenix LiveView round trip or a TanStack Query mutation.
    */
   ms: number;
+  /** False when the quiet-window cap was reached; the timing is then censored. */
+  settled: boolean;
 }
 
 export interface DevtoolsStats {
@@ -343,6 +345,7 @@ export function initDevtools(framework: string): DevtoolsHandle | undefined {
             mutations: sample.mutations,
             elements: sample.elements.size,
             ms: Math.round((end - t0) * 10) / 10,
+            settled: now - quietSince >= SETTLE_MS,
           };
           pending = null;
         };
@@ -501,7 +504,7 @@ export function initDevtools(framework: string): DevtoolsHandle | undefined {
       row("INP (max)", s.inp === null ? "–" : `${s.inp}ms`, grade(s.inp, 200, 500)) +
       `<div class="sep"></div>` +
       (li
-        ? `<div class="last">last ${li.type}: ${li.mutations} mutations, ${li.elements} elements, settled in ${li.ms}ms</div>`
+        ? `<div class="last">last ${li.type}: ${li.mutations} mutations, ${li.elements} elements, ${li.settled ? `settled in ${li.ms}ms` : "did not settle (cap reached)"}</div>`
         : `<div class="k">click something to measure it</div>`);
   };
   const hudTimer = window.setInterval(renderHud, 250);

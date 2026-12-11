@@ -36,3 +36,4 @@ export type Cart = z.infer<typeof CartSchema>;
 
 export * from "./telemetry";
 export * from "./frameworks";
+export * from "./scaling";

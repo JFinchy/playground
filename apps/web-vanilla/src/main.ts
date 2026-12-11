@@ -6,7 +6,7 @@
  * totals), which is about as little DOM work as the page allows.
  */
 import "./index.css";
-import type { Product } from "@techstore/types";
+import { scaleProducts, type Product } from "@techstore/types";
 import { initDevtools } from "@techstore/devtools";
 import { initPerformanceTracker } from "@techstore/types";
 import * as store from "./cart";
@@ -258,7 +258,7 @@ function card(p: Product): string {
 async function home() {
   main.innerHTML = `<div class="p-4 text-center">Loading products...</div>`;
   try {
-    const list = await products();
+    const list = scaleProducts(await products(), new URLSearchParams(location.search).get("count"));
     const byId = new Map(list.map((p) => [p.id, p]));
     main.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">${list.map(card).join("")}</div>`;
     // One delegated listener for every Add button.
