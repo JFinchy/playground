@@ -186,8 +186,7 @@ constant and vary one library, so the library is the only difference. Both reuse
 (#18: ranges, overlap, rounds) and parity.
 
 **State** (label `state`):
-- [ ] **[#27](https://github.com/JFinchy/playground/issues/27) One React storefront, many cart stores:** XState (cart + checkout as a statechart), Jotai, Redux Toolkit, MobX, Valtio, signals, and a hand-rolled `useSyncExternalStore` baseline, beside the existing Context / Zustand / TanStack Query. Each lazy-loaded behind one `useCart()` interface, selected by `?strategy=`, benched as its own subject. Headline metric: React renders per Add and per timer tick, plus KB per store.
-- [ ] **Fix first (part of #27):** web-react mounts all three current stores at once and `Header.tsx` subscribes to every one of them, so every React bench number so far is "three stores together". The bench also only ever measures the default (Context).
+- [x] **[#27](https://github.com/JFinchy/playground/issues/27) One React storefront, many cart stores (2026-12-29):** Context, Zustand, TanStack Query, `useSyncExternalStore`, XState, Jotai, Redux Toolkit, MobX, Valtio and signals, each its own chunk, selected by `?strategy=`, held to one behaviour check (`pnpm strategies`, in CI) and benched with `pnpm bench:prod --strategies`. Results in the README. Only the selected store is loaded now; before, all three ran at once.
 - [ ] **[#28](https://github.com/JFinchy/playground/issues/28) The same store in every framework:** one XState / nanostores cart package, used from React, Solid, Svelte and vanilla, to separate the store's cost from the framework's cost of reacting to it.
 
 **Styling** (label `styling`):

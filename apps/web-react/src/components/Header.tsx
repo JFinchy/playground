@@ -1,10 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { usePlayground, Strategy } from "../context/PlaygroundContext";
-import { useCartContext } from "../context/CartContext";
-import { useCartStore } from "../lib/store";
-import { useCartQuery } from "../lib/cart-query";
+import { usePlayground } from "../context/PlaygroundContext";
+import { STRATEGIES, connected, strategyName, switchStrategy, useCount, type StrategyName } from "../cart";
 import type { ApiStrategy } from "../lib/api";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 interface HeaderProps {
   onOpenCart: () => void;
@@ -12,53 +10,42 @@ interface HeaderProps {
   onToggleInternals: () => void;
 }
 
-export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderProps) {
-  const { strategy, setStrategy, apiStrategy, setApiStrategy } = usePlayground();
-  const renderCountRef = useRef(0);
-  const renderCountEl = useRef<HTMLSpanElement>(null);
-  const flashRef = useRef<HTMLDivElement>(null);
+/**
+ * The only part of the header that reads the cart. It flashes the header and
+ * bumps "Renders:" on every render: once per change to the count under a
+ * selective store, every timer tick under Context.
+ */
+const CartBadge = connected(function CartBadge({
+  header,
+  counter,
+}: {
+  header: RefObject<HTMLElement | null>;
+  counter: RefObject<HTMLSpanElement | null>;
+}) {
+  const count = useCount();
+  const renders = useRef(0);
 
-  // Derived State: Cart Count
-  let cartCount = 0;
-
-  // 1. Context Strategy
-  // We consume the WHOLE context here.
-  // If ANY part of the context changes (like timer ticking), this component RE-RENDERS.
-  const contextCart = useCartContext();
-
-  // 2. Zustand Strategy
-  // We select ONLY the items length.
-  // This component will ONLY re-render if items.length changes.
-  // Timer ticks or promo code changes will NOT trigger a re-render here.
-  const zustandCount = useCartStore((state) => state.items.reduce((acc, item) => acc + item.quantity, 0));
-
-  // 3. Query Strategy
-  const { data: queryCart } = useCartQuery();
-
-
-  if (strategy === "context") {
-    cartCount = contextCart.items.reduce((acc, item) => acc + item.quantity, 0);
-  } else if (strategy === "zustand") {
-    cartCount = zustandCount;
-  } else if (strategy === "query") {
-    cartCount = queryCart?.items.reduce((acc, item) => acc + item.quantity, 0) || 0;
-  }
-
-  // Visual Render Flash Effect + render counter. Counted per commit in an effect
-  // (no deps, so it runs after every render) and written straight to the DOM, so
-  // displaying the count never causes the extra render it would be measuring.
+  // Counted per commit in an effect (no deps, so it runs after every render) and
+  // written straight to the DOM, so showing the count never causes a render.
   useEffect(() => {
-    renderCountRef.current++;
-    if (renderCountEl.current) {
-      renderCountEl.current.textContent = String(renderCountRef.current);
-    }
-    if (flashRef.current) {
-      flashRef.current.classList.add("bg-yellow-200");
-      setTimeout(() => {
-        flashRef.current?.classList.remove("bg-yellow-200");
-      }, 300);
-    }
+    renders.current++;
+    if (counter.current) counter.current.textContent = String(renders.current);
+    header.current?.classList.add("bg-yellow-200");
+    setTimeout(() => header.current?.classList.remove("bg-yellow-200"), 300);
   });
+
+  if (count === 0) return null;
+  return (
+    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
+      {count}
+    </span>
+  );
+});
+
+export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderProps) {
+  const { apiStrategy, setApiStrategy } = usePlayground();
+  const renderCountEl = useRef<HTMLSpanElement>(null);
+  const flashRef = useRef<HTMLElement>(null);
 
   return (
     <header className="bg-white border-b sticky top-0 z-10 transition-colors duration-300" ref={flashRef}>
@@ -99,14 +86,15 @@ export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderP
 
             <div className="flex items-center gap-1 bg-blue-50 text-blue-900 p-1 rounded border border-blue-100">
               <span className="font-bold px-1">STATE</span>
-              <select 
-                value={strategy} 
-                onChange={(e) => setStrategy(e.target.value as Strategy)}
+              <select
+                aria-label="Cart store"
+                value={strategyName}
+                onChange={(e) => switchStrategy(e.target.value as StrategyName)}
                 className="bg-transparent border-none focus:ring-0 text-blue-900 font-medium cursor-pointer"
               >
-                <option value="context">Context</option>
-                <option value="zustand">Zustand</option>
-                <option value="query">Query</option>
+                {Object.entries(STRATEGIES).map(([name, label]) => (
+                  <option key={name} value={name}>{label}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -131,11 +119,7 @@ export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderP
               <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
-              {cartCount > 0 && (
-                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
-                  {cartCount}
-                </span>
-              )}
+              <CartBadge header={flashRef} counter={renderCountEl} />
             </div>
           </button>
           

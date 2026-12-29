@@ -1,16 +1,13 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { scaleProducts, type Product } from "@techstore/types";
+import { scaleProducts } from "@techstore/types";
 import { getApi } from "../lib/api";
-import { useCartContext } from "../context/CartContext";
-import { useCartStore } from "../lib/store";
-import { useAddToCartMutation } from "../lib/cart-query";
+import { AddButton } from "./AddButton";
 import { usePlayground } from "../context/PlaygroundContext";
 import { Link } from "@tanstack/react-router";
 
 export function ProductList() {
-  // Get strategy from global playground context
-  const { strategy, apiStrategy } = usePlayground();
+  const { apiStrategy } = usePlayground();
 
   const count = new URLSearchParams(window.location.search).get("count");
   const { data: catalogue, isLoading, error } = useQuery({
@@ -18,29 +15,6 @@ export function ProductList() {
     queryFn: () => getApi(apiStrategy).getProducts(),
   });
   const products = useMemo(() => scaleProducts(catalogue ?? [], count), [catalogue, count]);
-
-  // Strategy 1: Context
-  const { addItem: addItemContext } = useCartContext();
-
-  // Strategy 2: Zustand
-  const addItemZustand = useCartStore((state) => state.addItem);
-
-  // Strategy 3: Query
-  const { mutate: addItemQuery } = useAddToCartMutation();
-
-  const handleAddToCart = (product: Product) => {
-    switch (strategy) {
-      case "context":
-        addItemContext(product);
-        break;
-      case "zustand":
-        addItemZustand(product);
-        break;
-      case "query":
-        addItemQuery(product);
-        break;
-    }
-  };
 
   if (isLoading) return <div className="p-4 text-center">Loading products...</div>;
   if (error) return <div className="p-4 text-center text-red-500">Error loading products. Is the API running?</div>;
@@ -59,12 +33,7 @@ export function ProductList() {
             <p className="text-gray-500 text-sm line-clamp-2 mb-4 flex-1">{product.description}</p>
             <div className="flex justify-between items-center pt-2 border-t border-gray-50">
               <span className="font-bold text-lg text-gray-900">${product.price}</span>
-              <button 
-                onClick={() => handleAddToCart(product)}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors active:scale-95"
-              >
-                Add
-              </button>
+              <AddButton product={product} />
             </div>
           </div>
         </div>

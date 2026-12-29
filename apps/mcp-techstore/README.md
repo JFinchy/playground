@@ -102,8 +102,8 @@ model calls — back through the host over `postMessage`.
 **1. State lives in handles, not sessions.** MCP has no protocol-level session, so the
 server cannot keep per-connection state. `create_basket` returns an opaque `bsk_<uuid>`
 that the *model* carries forward on every call. Compare `src/cart.ts` against
-`web-react`'s three cart implementations — localStorage, Zustand middleware, and Context
-are all unavailable. The model is the state container.
+`web-react`'s cart stores — localStorage, Zustand middleware, and Context are all
+unavailable. The model is the state container.
 
 **2. Errors are results, not exceptions.** A bad basket id returns
 `{ isError: true, content: [...] }` rather than throwing. The spec routes tool-execution

@@ -17,6 +17,7 @@
     "test:visual:update": "pnpm --filter e2e test:visual:update",
     "contact-sheet": "pnpm --filter e2e contact-sheet",
     "parity": "pnpm --filter e2e parity",
+    "strategies": "pnpm --filter e2e strategies",
     "bench": "pnpm --filter e2e bench",
     "bench:prod": "pnpm --filter e2e bench:prod",
     "typecheck": "turbo run typecheck"

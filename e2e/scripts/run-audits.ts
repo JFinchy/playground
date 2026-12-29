@@ -8,6 +8,8 @@
  *   pnpm bench:prod --scaling            # every app at 50 / 500 / 5,000 cards + log–log SVG
  *   COUNTS=50,1000 RUNS=3 pnpm bench:prod --scaling
  *   pnpm bench --aa                      # also bench the first app twice: the noise floor
+ *   pnpm bench:prod --strategies         # web-react once per cart store, plus render counts
+ *   STRATEGIES=context,xstate pnpm bench:prod --strategies
  *
  * Per app: one untimed warm-up visit (dev servers compile on first request).
  * Then RUNS rounds; each round visits every subject once. Ordinary audits rotate
@@ -50,6 +52,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { baseUrl, selectedApps, type TargetApp } from "../apps";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
+import { countRenders, type RenderCounts } from "../react-renders";
+import { selectedStrategies, type Strategy } from "../strategies";
 import { cell, overhead, summarize, tierLine, tiers, type Summary } from "../stats";
 import { scalingReport, type ScalingReport } from "../scaling";
 import { stubRemoteImages } from "../stabilize";
@@ -65,8 +69,10 @@ const SCALING = process.argv.includes("--scaling");
 const COUNTS = SCALING
   ? (process.env.COUNTS ?? "50,500,5000").split(",").map(Number).sort((a, b) => a - b)
   : [];
-const MODE = `${PROD ? "prod" : "dev"}${SCALING ? "-scaling" : ""}`;
+const MODE = `${PROD ? "prod" : "dev"}${SCALING ? "-scaling" : ""}${process.argv.includes("--strategies") ? "-strategies" : ""}`;
 const AA = process.argv.includes("--aa");
+/** web-react once per cart store (see apps/web-react/src/cart). */
+const STRATEGY_MODE = process.argv.includes("--strategies");
 /** The plain-JS storefront (apps/web-vanilla): overhead columns are measured against it. */
 const BASELINE = "vanilla";
 const LOG_DIR = path.join(OUT_DIR, "logs");
@@ -77,6 +83,7 @@ interface Subject {
   app: TargetApp;
   key: string;
   count?: number;
+  strategy?: Strategy;
 }
 
 /** A failed click still carries any load/render metrics captured before it. */
@@ -166,7 +173,7 @@ const waitForQuietMainThread = (quietMs: number, capMs: number) => `
     })();
   })`;
 
-async function measure(browser: Browser, app: TargetApp, count?: number): Promise<Sample> {
+async function measure(browser: Browser, { app, count, strategy }: Subject): Promise<Sample> {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     deviceScaleFactor: 1,
@@ -186,7 +193,7 @@ async function measure(browser: Browser, app: TargetApp, count?: number): Promis
       route.request().method() === "POST" ? route.abort() : route.continue(),
     );
 
-    const query = `devtools=1${count === undefined ? "" : `&count=${count}`}`;
+    const query = `devtools=1${count === undefined ? "" : `&count=${count}`}${strategy ? `&strategy=${strategy}` : ""}`;
     // Commit navigation before observing the grid. Waiting for Load here would
     // include SSR resources but miss CSR grid work that happens after Load.
     await page.goto(`${baseUrl(app)}/?${query}`, { waitUntil: "commit", timeout: 120_000 });
@@ -313,6 +320,10 @@ async function main() {
     console.error("--aa measures the default page only; run it without --scaling.");
     process.exit(1);
   }
+  if (STRATEGY_MODE && (SCALING || AA)) {
+    console.error("--strategies runs on its own, without --scaling or --aa.");
+    process.exit(1);
+  }
   if (
     SCALING &&
     (!COUNTS.length ||
@@ -332,7 +343,8 @@ async function main() {
   }
 
   const testSession = randomUUID();
-  const apps = selectedApps();
+  const apps = selectedApps().filter((a) => !STRATEGY_MODE || a.name === "web-react");
+  const strategies = STRATEGY_MODE ? selectedStrategies() : [];
   const live: TargetApp[] = [];
   const skipped: string[] = [];
 
@@ -365,6 +377,7 @@ async function main() {
   const failures: string[] = [];
   const warmupFailures: string[] = [];
   const servers = new Map<TargetApp, ChildProcess>();
+  const renders: Record<string, RenderCounts[]> = {};
   try {
     if (PROD) {
       for (const app of [...live]) {
@@ -382,8 +395,10 @@ async function main() {
 
     // A subject is one column of results. With --aa the first app is a second
     // subject too, measured in the same rounds.
-    const subjects: Subject[] = live.flatMap((app) =>
-      SCALING
+    const subjects: Subject[] = live.flatMap((app): Subject[] =>
+      STRATEGY_MODE
+        ? strategies.map((strategy) => ({ app, strategy, key: `${frameworkOf(app)}:${strategy}` }))
+        : SCALING
         ? COUNTS.map((count) => ({ app, count, key: `${frameworkOf(app)}@${count}` }))
         : [{ app, key: frameworkOf(app) }],
     );
@@ -396,7 +411,7 @@ async function main() {
     process.stdout.write("  warm-up ");
     for (const subject of subjects) {
       // Cold caches are discarded, but a failed card-count assertion is visible.
-      await measure(browser, subject.app, subject.count).catch((err) => {
+      await measure(browser, subject).catch((err) => {
         warmupFailures.push(`${subject.key}: ${(err as Error).message.split("\n")[0]}`);
       });
       process.stdout.write(".");
@@ -408,7 +423,7 @@ async function main() {
       const order = subjectOrder(subjects, r);
       for (const s of order) {
         try {
-          results[s.key].push(await measure(browser, s.app, s.count));
+          results[s.key].push(await measure(browser, s));
           process.stdout.write(".");
         } catch (err) {
           process.stdout.write("x");
@@ -419,6 +434,23 @@ async function main() {
         }
       }
       process.stdout.write("\n");
+    }
+
+    // Render counts and script bytes come from untimed visits of their own.
+    if (STRATEGY_MODE) {
+      for (let r = 0; r < RUNS; r++) {
+        process.stdout.write(`  renders ${r + 1}/${RUNS} `);
+        for (const s of subjectOrder(subjects, r)) {
+          try {
+            (renders[s.key] ??= []).push(await countRenders(browser, `${baseUrl(s.app)}/?strategy=${s.strategy}`));
+            process.stdout.write(".");
+          } catch (err) {
+            process.stdout.write("x");
+            failures.push(`${s.key} renders ${r + 1}: ${(err as Error).message.split("\n")[0]}`);
+          }
+        }
+        process.stdout.write("\n");
+      }
     }
   } finally {
     await browser.close();
@@ -504,6 +536,24 @@ async function main() {
     console.log(`Overhead over the plain-JS baseline (median difference; ≈ = ranges overlap):\n\n${overheadTable}\n`);
   }
 
+  let renderTable: string | undefined;
+  if (STRATEGY_MODE) {
+    const cols: [keyof RenderCounts, string][] = [
+      ["addRenders", "renders per Add"],
+      ["addCommits", "commits per Add"],
+      ["tickRenders", "renders per tick"],
+      ["tickCommits", "commits per tick"],
+      ["jsGzipKB", "page JS (KB gzip)"],
+    ];
+    const head = ["store", ...cols.map(([, label]) => label)];
+    const body = Object.entries(renders).map(([k, runs]) => [
+      k,
+      ...cols.map(([col]) => cell(summarize(runs.map((x) => x[col])))),
+    ]);
+    renderTable = md([head, head.map(() => "---"), ...body]);
+    console.log(`React work per cart store:\n\n${renderTable}\n`);
+  }
+
   let scaling: ScalingReport | undefined;
   if (SCALING) {
     scaling = scalingReport(summaries, results, COUNTS, RUNS);
@@ -517,7 +567,8 @@ async function main() {
   // ---------------------------------------------- persist and post
   // A/A duplicates are not frameworks: they stay in the file, out of the dashboard.
   const metrics: PerformanceMetric[] = Object.entries(results)
-    .filter(([key]) => !key.includes("#"))
+    // Store variants would be averaged into "react" on the dashboard: file only.
+    .filter(([key]) => !key.includes("#") && !key.includes(":"))
     .flatMap(([key, samples]) => {
       const framework = key.split("@")[0];
       const metricPath = SCALING ? `/?count=${key.slice(key.lastIndexOf("@") + 1)}` : "/";
@@ -528,7 +579,7 @@ async function main() {
       );
     });
 
-  if (metrics.length === 0) {
+  if (metrics.length === 0 && !STRATEGY_MODE) {
     console.error("Every run failed; nothing to save or post.");
     process.exit(1);
   }
@@ -553,6 +604,8 @@ async function main() {
         noise,
         table,
         overheadTable,
+        renders: STRATEGY_MODE ? renders : undefined,
+        renderTable,
         scalingExponents: scaling?.exponents,
       },
       null,
@@ -568,6 +621,7 @@ async function main() {
 
   // The REST API uses Express's default 100 KB JSON limit. A full scaling
   // session is larger than that, so post bounded batches from the same session.
+  if (!metrics.length) return;
   const TELEMETRY_BATCH_SIZE = 400;
   let postedMetrics = 0;
   try {

@@ -116,6 +116,8 @@ jobs:
       # Builds and serves each app's production build, compares the home and
       # product pages, and fails on any difference or any app that did not start.
       - run: pnpm parity --prod --check
+      # Every React cart store must behave the same, or benching them means nothing.
+      - run: pnpm strategies --prod
       - if: always()
         uses: actions/upload-artifact@v4
         with:
