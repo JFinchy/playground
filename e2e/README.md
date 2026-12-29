@@ -43,6 +43,24 @@ while UnoCSS's `preset-uno` keeps Tailwind 3's (`rgb(37,99,235)`).
 into one picture for eyeballing. For a live, interactive version, use `web-compare`
 (<http://localhost:4006>).
 
+## React cart stores
+
+web-react's cart runs on one of ten stores, chosen with `?strategy=`
+(`apps/web-react/src/cart`).
+
+```sh
+pnpm strategies --prod                 # same behaviour from every store (CI runs this)
+RUNS=7 pnpm bench:prod --strategies    # one subject per store, plus React render counts
+STRATEGIES=context,xstate pnpm bench:prod --strategies
+pnpm --filter web-react store-sizes    # each store plus its library, gzipped
+```
+
+Render and commit counts come from a stand-in for the React DevTools hook
+(`react-renders.ts`): `<Profiler>` reports nothing in production builds, but react-dom
+still calls the hook after every commit. They are taken on untimed visits, so walking the
+fiber tree never affects a timing. Store runs are saved to `bench-results/` and not posted
+to the Dashboard, which would average them all into one "react".
+
 ## Scaling benchmark
 
 From the repo root, with `api-rest` running:

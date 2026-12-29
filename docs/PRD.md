@@ -56,10 +56,10 @@ Every app above renders pixels for a human. This one renders *affordances for a 
     1.  **Context/Reducer:** The "Native" way.
     2.  **Zustand:** The "Atomic" way.
     3.  **TanStack Query:** The "Server State" way.
-- **Next (ROADMAP, "Library comparisons"):** one store per strategy behind one `useCart()` interface,
-  selectable by `?strategy=`, adding XState, Jotai, Redux Toolkit, MobX, Valtio, signals and a
-  hand-rolled `useSyncExternalStore` baseline (#27); then the same framework-agnostic store across
-  React, Solid, Svelte and vanilla (#28).
+- **As built (#27):** ten stores behind one set of narrow hooks, selected by `?strategy=`: the three
+  above plus `useSyncExternalStore`, XState, Jotai, Redux Toolkit, MobX, Valtio and signals.
+- **Next (ROADMAP, "Library comparisons"):** the same framework-agnostic store across React, Solid,
+  Svelte and vanilla (#28).
 - **Features Implemented:**
     -   Add/Remove Items.
     -   Global Cart Count.

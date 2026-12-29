@@ -1,43 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { getApi } from "../lib/api";
 import { usePlayground } from "../context/PlaygroundContext";
-import { useCartContext } from "../context/CartContext";
-import { useCartStore } from "../lib/store";
-import { useAddToCartMutation } from "../lib/cart-query";
+import { STRATEGIES, strategyName, useCartActions } from "../cart";
 import { useParams, Link } from "@tanstack/react-router";
 
 export function ProductDetail() {
   const { productId } = useParams({ from: '/product/$productId' });
-  const { strategy, apiStrategy } = usePlayground();
+  const { apiStrategy } = usePlayground();
 
   const { data: product, isLoading, error } = useQuery({
     queryKey: ["product", productId, apiStrategy],
     queryFn: () => getApi(apiStrategy).getProduct(productId),
   });
 
-  // Strategy 1: Context
-  const { addItem: addItemContext } = useCartContext();
-
-  // Strategy 2: Zustand
-  const addItemZustand = useCartStore((state) => state.addItem);
-
-  // Strategy 3: Query
-  const { mutate: addItemQuery } = useAddToCartMutation();
-
-  const handleAddToCart = () => {
-    if (!product) return;
-    switch (strategy) {
-      case "context":
-        addItemContext(product);
-        break;
-      case "zustand":
-        addItemZustand(product);
-        break;
-      case "query":
-        addItemQuery(product);
-        break;
-    }
-  };
+  const { add } = useCartActions();
 
   if (isLoading) return <div className="p-8 text-center text-gray-500">Loading product details...</div>;
   if (error || !product) return <div className="p-8 text-center text-red-500">Product not found</div>;
@@ -66,15 +42,15 @@ export function ProductDetail() {
             <div className="mt-auto">
               <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mb-4">
                 <p className="text-sm font-medium text-gray-500 mb-2">
-                  Active Strategy: <span className="text-gray-900 font-bold uppercase">{strategy}</span>
+                  Active Strategy: <span className="text-gray-900 font-bold uppercase">{STRATEGIES[strategyName]}</span>
                 </p>
                 <p className="text-xs text-gray-400">
-                  Adding to cart updates the {strategy} store; open Under the hood to watch it.
+                  Adding to cart updates the {STRATEGIES[strategyName]} store; open Under the hood to watch it.
                 </p>
               </div>
 
               <button 
-                onClick={handleAddToCart}
+                onClick={() => add(product)}
                 className="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-bold text-lg hover:bg-blue-700 transition-colors active:scale-95 shadow-md hover:shadow-lg"
               >
                 Add to Cart

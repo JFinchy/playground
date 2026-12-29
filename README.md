@@ -134,13 +134,14 @@ Then open <http://localhost:4000>.
 ## Feature tour
 
 ### The Gauntlet
-The home page of `web-react`: one shopping cart implemented three ways (React
-Context, Zustand, TanStack Query), switchable from the header, with persistence,
-async promo codes, a checkout timer and optimistic updates. The same ideas are
+The home page of `web-react`: one shopping cart on ten different stores (React
+Context, Zustand, TanStack Query, `useSyncExternalStore`, XState, Jotai, Redux
+Toolkit, MobX, Valtio and signals), switchable from the header or with
+`?strategy=`, with persistence, async promo codes and a checkout timer. The same ideas are
 reimplemented in the other frameworks, e.g. the Phoenix cart lives in the LiveView
 process instead of a client store.
 
-![The Gauntlet: three cart panels above a grid of product cards, with three items in the React Context cart](docs/images/gauntlet.png)
+![The Gauntlet: the live cart store and the store switcher above a grid of product cards, with three items in the cart](docs/images/gauntlet.png)
 
 ### The Lab
 Self-contained demos under `web-react` → *The Lab*:
@@ -224,7 +225,7 @@ page: computed styles of the shared parts (flagging whichever app differs from t
 majority), product order, and a pixel diff, written to an HTML report. All six match (0
 differences, under 0.6% of pixels), and CI enforces it: a job builds and serves every
 app's production build and runs `pnpm parity --prod --check` on each PR. Each app's demo internals (React's
-three cart stores side by side, Phoenix's server-state note) sit behind an **Under the
+live cart store and switcher, Phoenix's server-state note) sit behind an **Under the
 hood** button in the header. Details in the [e2e README](e2e/README.md).
 
 ## Metrics
@@ -240,7 +241,7 @@ to the browser, summed across all routes and gzipped at level 9.
 | `web-svelte` | 61 KB | 171 KB | SvelteKit client output |
 | `web-leptos` | 206 KB | 722 KB | 198 KB of that is the WASM binary (release build) |
 | `web-next` | 240 KB | 859 KB | Includes the Next.js/React runtime |
-| `web-react` | 309 KB | 1,053 KB | Also carries the Lab, the Recharts dashboard and three cart strategies |
+| `web-react` | 309 KB | 1,053 KB | Also carries the Lab and the Recharts dashboard; its cart store is a separate chunk |
 
 These apps are **not feature-equivalent yet** (see the roadmap), so read this as "what each
 app costs today", not as a framework verdict. `web-react` does the most; the Gauntlet
@@ -284,56 +285,58 @@ How to read the results:
 - **`web-vanilla` is the baseline:** the same storefront with no framework. The overhead
   table subtracts its median where the ranges do not overlap.
 
-**Production builds** (2026-12-10, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
+**Production builds** (2026-12-29, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
 
-| App | FCP | LCP | Click until DOM settled | TBT | DOM mutation records per click |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `web-vanilla` | 44 (44–52) | 80 (68–92) | 36 (33–43) | 0 | 12 |
-| `web-svelte` | 36 (36–44) | 84 (80–92) | 40 (29–42) | 0 | 9 |
-| `web-solid` | 56 (56–60) | 80 (80–92) | 42 (29–43) | 0 | 8 |
-| `web-leptos` | 56 (24–56) | 96 (88–100) | 41 (28–43) | 0 | 12 |
-| `web-phoenix` | 56 (56–88) | 60 (56–88) | 44 (43–50) | 0 | 28 |
-| `web-next` | 68 (64–96) | 68 (64–116) | 37 (29–45) | 0 | 9 |
-| `web-react` | 248 (248–264) | 312 (312–340) | 41 (33–51) | 146 (145–146) | 8 |
-| `web-react` again (A/A) | 248 (248–252) | 312 (308–320) | 37 (33–45) | 146 (144–146) | 8 |
+| App | FCP | LCP | Products painted | Click until DOM settled | TBT | DOM mutation records per click |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `web-vanilla` | 60 (52–60) | 80 (76–92) | 100 (95–107) | 37 (34–43) | 0 | 12 |
+| `web-svelte` | 44 (40–52) | 88 (80–100) | 115 (104–122) | 37 (30–44) | 0 | 9 |
+| `web-solid` | 64 (60–64) | 84 (80–84) | 113 (112–134) | 39 (34–51) | 0 | 8 |
+| `web-leptos` | 32 (24–32) | 84 (84–92) | 114 (111–121) | 43 (38–51) | 0 | 12 |
+| `web-phoenix` | 60 (52–92) | 84 (84–92) | 118 (115–124) | 47 (44–49) | 0 | 28 |
+| `web-next` | 68 (64–76) | 84 (80–88) | 145 (140–148) | 41 (32–43) | 0 | 9 |
+| `web-react` | 248 (248–252) | 312 (304–320) | 366 (338–374) | 42 (34–45) | 146 (145–148) | 9 |
+| `web-react` again (A/A) | 252 (252–256) | 312 (304–360) | 372 (343–385) | 42 (33–51) | 147 (146–147) | 9 |
 
 What survives overlap:
 
 | Metric | Ordering (`<` separates, `≈` cannot tell) |
 | --- | --- |
-| FCP | svelte ≈ vanilla < solid ≈ leptos ≈ phoenix ≈ next < react |
+| FCP | leptos < svelte ≈ phoenix ≈ vanilla ≈ solid ≈ next < react |
 | LCP | everything else < react |
-| Click until DOM settled | no app separates, not even from the baseline |
+| Products painted | vanilla < solid ≈ leptos ≈ svelte ≈ phoenix < next < react |
+| Click until DOM settled | no ordering separates the apps |
 | TBT | everything else < react |
 | INP | no app separates (Chrome reports it in 8 ms steps here) |
 
 Overhead over the baseline (ms, ≈ = ranges overlap):
 
-| App | FCP | LCP | Click until DOM settled | TBT |
-| --- | ---: | ---: | ---: | ---: |
-| `web-react` | +204 | +232 | ≈ | +146 |
-| `web-next` | +24 | ≈ | ≈ | ≈ |
-| `web-solid` | +12 | ≈ | ≈ | ≈ |
-| `web-phoenix` | +12 | ≈ | ≈ | ≈ |
-| `web-svelte` | ≈ | ≈ | ≈ | ≈ |
-| `web-leptos` | ≈ | ≈ | ≈ | ≈ |
+| App | FCP | LCP | Products painted | Click until DOM settled | TBT |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `web-react` | +188 | +232 | +266 | ≈ | +146 |
+| `web-next` | +8 | ≈ | +44 | ≈ | ≈ |
+| `web-phoenix` | ≈ | ≈ | +18 | +10 | ≈ |
+| `web-leptos` | −28 | ≈ | +14 | ≈ | ≈ |
+| `web-solid` | ≈ | ≈ | +12 | ≈ | ≈ |
+| `web-svelte` | ≈ | ≈ | ≈ | ≈ | ≈ |
 
 What this run supports, and what it does not:
 
-- **On this page, no framework's click cost is measurable.** All seven settle a click in
-  28–51 ms, and React benched twice moved 3.5 ms between medians. The earlier
-  click rankings (Svelte 35 ms "beating" Solid's 42 ms) were noise. A page this small
-  can't separate them; the scaling page and CPU throttling on the roadmap might.
-- **Loading is where frameworks cost something.** React adds about 200 ms to first paint
-  and a 146 ms startup task (its 1 MB entry chunk, below). Next.js, Solid and Phoenix add
-  12–24 ms to first paint. Svelte's and Leptos's costs are within the noise.
+- **On this page, click cost barely differs.** Every app settles a click in 30–51 ms, and
+  React benched twice moved 0.5 ms between medians. Only Phoenix separates from the
+  baseline, by about 10 ms: its click is a server round trip.
+- **Loading is where frameworks cost something.** React adds about 190 ms to first paint,
+  270 ms to painted products and a 146 ms startup task (its 1 MB entry chunk, below).
+  Next.js adds 44 ms to painted products; Phoenix, Leptos and Solid 12–18 ms; Svelte's cost
+  is within the noise. Leptos paints its empty shell before the baseline does.
 - **The mutation count measures records, not work.** One `MutationObserver` record can
   be a whole inserted subtree or one changed text node. The baseline patches three text
-  nodes where React swaps a block, so it shows 12 records to React's 8 while doing less.
+  nodes where React swaps a block, so it shows 12 records to React's 9 while doing less.
   The column is kept for the record, not for ranking
   ([#24](https://github.com/JFinchy/playground/issues/24)).
 
-**What production buys each app** (dev server, then production build, same day, 2026-12-09):
+**What production buys each app** (dev server, then production build, same day, 2026-12-09;
+React's row predates the single-store cart):
 
 | App | LCP | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: |
@@ -372,6 +375,40 @@ Compare apps within one session: a run on a busier machine shifts every app toge
 this is one laptop, with no CPU throttling, and every app was written by the same author,
 with web-react's markup as the parity reference.
 
+### React cart stores (`pnpm bench:prod --strategies`)
+
+The framework is held constant and only the cart store changes. All ten pass the same
+behaviour check (`pnpm strategies`), and only the selected one is downloaded.
+
+Production build, 2026-12-29, 7 rounds. Renders count every React component function
+that ran; a tick is one second of the reservation countdown.
+
+| Store | Renders per Add | Renders per tick | Store + library, gzip | Lines | Click until DOM settled, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `useSyncExternalStore` (no library) | 5 | 1 | 0.9 KB | 49 | 41 (33–48) |
+| React Context | 6 | **6** | 1.0 KB | 84 | 42 (29–45) |
+| TanStack Query | 7, in 3 commits | 1 | 1.1 KB ¹ | 67 | 43 (40–46) |
+| Zustand | 5 | 1 | 1.9 KB | 52 | 42 (33–78) |
+| Valtio | 5 | 1 | 3.0 KB | 49 | 34 (31–42) |
+| Signals (`@preact/signals-react`) | 5 | 1 | 3.4 KB | 71 | 41 (33–49) |
+| Jotai | 5 | 1 | 4.5 KB | 55 | 41 (33–50) |
+| Redux Toolkit | 5 | 1 | 10.6 KB ² | 65 | 42 (33–82) |
+| XState | 5 | 1 | 14.3 KB | 117 | 36 (33–60) |
+| MobX | 5 | 1 | 14.4 KB | 74 | 38 (32–44) |
+
+¹ Excluding TanStack Query itself, which the app already uses for data.
+² Adds almost nothing to this app: Recharts already bundles Redux Toolkit.
+
+- **No store's click time separates from any other's.** Neither does first paint or
+  blocking time. On a page this size the choice is not a speed decision.
+- **Context is the one that re-renders differently.** Every tick re-runs all five cart
+  readers and the provider; every other store re-runs only the timer. It is already split
+  into state and actions contexts, so adding does not re-render the grid.
+- **Where a hook sits matters more than which library it is.** With `useMutation` called
+  in the grid, TanStack Query did 207 renders per Add; moved into the Add button, 7.
+- **Bytes and lines are the real spread:** about 1 KB for no library against 14 KB for
+  XState or MobX. XState's extra lines buy an explicit statechart for the timer and promo.
+
 ### Scaling: 50, 500 and 5,000 cards
 
 Every DOM storefront accepts `?count=N` on its home page and repeats the real catalogue to
@@ -386,7 +423,7 @@ Reproduce the production run with `api-rest` running:
 RUNS=5 COUNTS=50,500,5000 pnpm bench:prod --scaling
 ```
 
-**Results from 2026-12-11 UTC**, on an Apple M1 Pro with no CPU throttling: one warm-up and
+**Results from 2026-12-29**, on an Apple M1 Pro with no CPU throttling: one warm-up and
 five measured visits per app/count, independently permuted in each round (seed `539234832`).
 There were no warm-up failures, measured failures or skipped subjects. Every cell below is a
 **median of five samples**, in milliseconds; each triplet is ordered **50 / 500 / 5,000 cards**.
@@ -394,13 +431,17 @@ These are medians rather than five-sample ranges, so do not rank small gaps.
 
 | App | Response (TTFB) | Products painted | Click to last DOM mutation |
 | --- | ---: | ---: | ---: |
-| `web-react` | 5.1 / 4.5 / 3.4 | 316 / 399 / 1,137 | 41.6 / 58.5 / 225 |
-| `web-solid` | 7.7 / 3.4 / 4.3 | 94.2 / 150 / 773 | 36.2 / 41.9 / 70.3 |
-| `web-svelte` | 5.0 / 6.2 / 4.3 | 104 / 143 / 606 | 37.4 / 35.8 / 58.3 |
-| `web-next` | 16.2 / 37.6 / 237 | 147 / 219 / 954 | 36.6 / 40.0 / 72.2 |
-| `web-leptos` | 4.6 / 3.1 / 3.3 | 89.5 / 166 / 863 | 37.5 / 41.9 / 71.7 |
-| `web-phoenix` | 6.6 / 10.2 / 74.2 | 112 / 234 / 869 | 49.5 / 74.1 / 373 |
-| `web-vanilla` | 3.6 / 4.2 / 4.3 | 88.6 / 128 / 637 | 36.9 / 33.8 / 69.3 |
+| `web-react` | 4.5 / 4.2 / 2.7 | 317 / 389 / 1,113 | 34.9 / 33.8 / 70 |
+| `web-solid` | 4.2 / 4.1 / 4.3 | 75.5 / 143 / 739 | 28.4 / 34.6 / 64.2 |
+| `web-svelte` | 7.5 / 4.9 / 4.5 | 96.2 / 134 / 581 | 35.9 / 34.8 / 54.4 |
+| `web-next` | 24.5 / 38.9 / 241 | 144 / 216 / 918 | 28.7 / 34.1 / 66.2 |
+| `web-leptos` | 2.7 / 2.7 / 2.6 | 95.7 / 157 / 841 | 29.3 / 34.6 / 68.9 |
+| `web-phoenix` | 6.3 / 12.1 / 70 | 107 / 227 / 841 | 43.3 / 66.1 / 363 |
+| `web-vanilla` | 3.7 / 4 / 3.1 | 87.9 / 120 / 616 | 30.1 / 35.1 / 57.9 |
+
+React's click at 5,000 cards was 225 ms on 2026-12-11 and is 70 ms now. The framework did
+not change: the old cart was one React Context that the product grid also read, so every Add
+re-rendered all 5,000 cards. Adding now goes through a context that never changes.
 
 ![Seven per-framework log–log charts of response, products-painted and click-to-last-DOM-mutation cost at 50, 500 and 5,000 cards, with the vanilla baseline dashed in each panel. All fitted slopes are below linear.](docs/images/scaling.svg)
 
@@ -414,19 +455,19 @@ The empirical slope `b` is shown below as **median (range across the five rounds
 
 | App | Response exponent | Products-painted exponent | Click exponent |
 | --- | ---: | ---: | ---: |
-| `web-react` | -0.10 (-0.25–0.05); 0.26 | 0.28 (0.26–0.28); 0.88 | 0.37 (0.35–0.39); 0.92 |
-| `web-solid` | -0.05 (-0.14–-0.03); 0.38 | 0.46 (0.43–0.49); 0.91 | 0.14 (0.13–0.19); 0.90 |
-| `web-svelte` | -0.01 (-0.18–0.11); 0.33 | 0.38 (0.38–0.44); 0.88 | 0.10 (0.05–0.11); 0.72 |
-| `web-next` | 0.58 (0.49–0.62); 0.96 | 0.41 (0.40–0.43); 0.90 | 0.13 (0.11–0.17); 0.85 |
-| `web-leptos` | -0.07 (-0.20–0.16); 0.75 | 0.50 (0.44–0.51); 0.94 | 0.14 (0.10–0.18); 0.80 |
-| `web-phoenix` | 0.52 (0.51–0.64); 0.87 | 0.45 (0.43–0.45); 0.97 | 0.44 (0.43–0.47); 0.90 |
-| `web-vanilla` | 0.03 (-0.09–0.11); 0.78 | 0.43 (0.36–0.44); 0.87 | 0.14 (0.11–0.23); 0.68 |
+| `web-react` | -0.09 (-0.14–-0.01); 0.84 | 0.27 (0.27–0.28); 0.87 | 0.15 (0.13–0.19); 0.72 |
+| `web-solid` | 0.01 (-0.11–0.09); 0.44 | 0.49 (0.45–0.51); 0.94 | 0.17 (0.12–0.22); 0.88 |
+| `web-svelte` | -0.03 (-0.13–0.14); 0.79 | 0.39 (0.35–0.43); 0.88 | 0.10 (0.05–0.15); 0.67 |
+| `web-next` | 0.50 (0.48–0.62); 0.89 | 0.41 (0.37–0.42); 0.89 | 0.17 (0.14–0.19); 0.89 |
+| `web-leptos` | -0.02 (-0.03–0.01); 0.26 | 0.47 (0.45–0.51); 0.91 | 0.17 (0.10–0.20); 0.88 |
+| `web-phoenix` | 0.52 (0.49–0.61); 0.95 | 0.45 (0.38–0.46); 0.97 | 0.46 (0.45–0.47); 0.89 |
+| `web-vanilla` | -0.02 (-0.13–0.08); 0.46 | 0.42 (0.40–0.50); 0.87 | 0.14 (0.09–0.17); 0.65 |
 
 **No framework grew faster than linear in this run:** every fitted slope, including the ends
-of the per-round ranges, is below 1. The steepest median slopes are Next.js response (0.58),
-Leptos products-painted (0.50), and Phoenix click cost (0.44). At 5,000 cards the largest
-medians are Next.js response (237 ms), React products-painted (1,137 ms), and Phoenix click
-(373 ms). A slope below 1 does not mean large pages are cheap: fixed startup costs at 50 cards
+of the per-round ranges, is below 1. The steepest median slopes are Phoenix response (0.52),
+Next.js response (0.50), Leptos products-painted (0.47), and Phoenix click cost (0.46). At
+5,000 cards the largest medians are Next.js response (241 ms), React products-painted
+(1,113 ms), and Phoenix click (363 ms). A slope below 1 does not mean large pages are cheap: fixed startup costs at 50 cards
 lower the fitted slope, while absolute costs still rise substantially.
 
 These are three-point empirical fits, not asymptotic complexity claims or predictions beyond
@@ -465,7 +506,7 @@ Full detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md); the benchmark challen
 are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 
 - [x] Monorepo, shared Prisma/Zod packages, REST, tRPC and GraphQL APIs
-- [x] React playground: Gauntlet, Lab demos, three cart strategies
+- [x] React playground: Gauntlet, Lab demos, ten cart stores compared
 - [x] Web Vitals telemetry and comparison dashboard
 - [x] Phoenix LiveView app and MCP tools/resources
 - [x] Playwright visual-regression harness

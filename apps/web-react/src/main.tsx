@@ -7,13 +7,14 @@ import {
   createRootRoute,
   Outlet
 } from '@tanstack/react-router'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
 import { ProductList } from './components/ProductList'
 import { ProductDetail } from './components/ProductDetail'
-import { CartProvider } from './context/CartContext'
+import { CartRoot, loadStrategy } from './cart'
+import { queryClient } from './lib/query-client'
 import { CartDrawer } from './components/CartDrawer'
-import { PlaygroundProvider, usePlayground } from './context/PlaygroundContext'
+import { PlaygroundProvider } from './context/PlaygroundContext'
 import { StateViewer } from './components/StateViewer'
 import { Header } from './components/Header'
 import { PerformanceDashboard } from './components/PerformanceDashboard'
@@ -23,16 +24,11 @@ import { initDevtools } from '@techstore/devtools'
 initPerformanceTracker('react')
 initDevtools('react')
 
-// Create a client
-const queryClient = new QueryClient()
-
 function Layout() {
   const [isCartOpen, setIsCartOpen] = useState(false);
-  // Demo internals (the three cart stores side by side) sit behind a header
+  // Demo internals (the live cart store) sit behind a header
   // toggle, so the storefront itself lines up with the other five apps.
   const [internalsOpen, setInternalsOpen] = useState(false);
-  const { strategy } = usePlayground();
-
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 text-gray-900">
       <Header
@@ -43,7 +39,7 @@ function Layout() {
       {internalsOpen && (
         <section id="internals" aria-label="Under the hood" className="bg-white border-b">
           <div className="container mx-auto px-4 py-4">
-            <StateViewer activeStrategy={strategy} />
+            <StateViewer />
           </div>
         </section>
       )}
@@ -52,7 +48,7 @@ function Layout() {
         <Outlet />
       </main>
 
-      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} strategy={strategy} />
+      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
       {isCartOpen && (
         <div
           className="fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"
@@ -66,11 +62,11 @@ function Layout() {
 // Root component with Providers
 function Root() {
   return (
-    <CartProvider>
+    <CartRoot>
       <PlaygroundProvider>
         <Layout />
       </PlaygroundProvider>
-    </CartProvider>
+    </CartRoot>
   );
 }
 
@@ -169,10 +165,13 @@ declare module '@tanstack/react-router' {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </React.StrictMode>,
-)
+// The cart store is its own chunk; fetch the selected one before rendering.
+loadStrategy().then(() => {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </React.StrictMode>,
+  )
+})

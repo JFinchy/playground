@@ -11,6 +11,9 @@ DOM. Automated checks confirmed the count rises (3 → 5 on React, 2 → 5 on Ne
 two adds). What's left is the visual part: the yellow flash, and whether the numbers
 still tell the Gauntlet story.
 
+Since #27 the counter counts the cart badge's renders, and the store is chosen with the
+**STATE** menu or `?strategy=` (the page reloads).
+
 ## Steps
 
 1. `pnpm dev:all` from the repo root.
