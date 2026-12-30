@@ -304,14 +304,14 @@ How to read the results:
 
 What survives overlap:
 
-| Metric | Ordering (`<` separates, `≈` cannot tell) |
+| Metric | Pairs that separate (`<` holds for every run; unlisted pairs do not) |
 | --- | --- |
-| FCP | svelte ≈ vanilla ≈ leptos < solid ≈ next < react; phoenix overlaps both of the first two groups |
+| FCP | svelte, vanilla, leptos < solid, next < react; svelte, vanilla < phoenix < react |
 | LCP | everything else < react |
-| Products painted | vanilla ≈ solid ≈ leptos ≈ svelte ≈ phoenix < next < react |
-| Click until DOM settled | no ordering separates the apps |
-| TBT | no app separates |
-| INP | no app separates (Chrome reports it in 8 ms steps here) |
+| Products painted | vanilla, solid, leptos, svelte, phoenix < next < react |
+| Click until DOM settled | react, leptos, vanilla < phoenix |
+| TBT | none |
+| INP | phoenix < leptos, by one of Chrome's 8 ms steps |
 
 Overhead over the baseline (ms, ≈ = ranges overlap):
 
@@ -456,13 +456,14 @@ At 5,000 cards:
   rules in a one-off check, then 0 ms and no rules on the second Add. It also paints later
   and blocks longer. This is `css()` called during render, which styles that depend on
   props need; static styles hoisted to module scope were not measured.
-- **At 50 cards nothing separates.** Emotion's recalc on Add is the highest (0.3 ms against
-  0.1–0.2), but one Tailwind run matched it.
+- **At 50 cards the differences are tiny.** Emotion's recalc on Add is above every engine but
+  Tailwind (0.3 ms against 0.1–0.2), and it paints about 9 ms after CSS Modules.
 - **Among the other seven, the choice is not a speed decision.** Their medians for painting
   5,000 cards are within 34 ms of each other, around 600, and the ranges overlap.
 - **Panda is not free of runtime JavaScript:** `css()` turns style objects into class names
   in the browser, so it ships about 7 KB more than the others.
-- **Every engine hot-updates in under 200 ms.** Three samples are too few to rank them,
+- **Every engine's median hot update is under 200 ms** (StyleX's slowest sample was 272).
+  Three samples are too few to rank them,
   and Tailwind and UnoCSS are edited in a TypeScript class list where the others are edited
   in a style file.
 - **UnoCSS's Tailwind mode is close, not identical:** `transition-colors` has a different
@@ -499,7 +500,8 @@ Production build, localhost, images stubbed, headless Chromium with WebGPU, 2026
 | `web-react` | 148 (148–150) | 20 (17–26) |
 | `web-gpui` | 186 (165–299) | 19 (12–22) |
 
-- **No app answers a press measurably faster than another**, canvas or DOM.
+- **Only one pair separates on a press:** Svelte's badge appears sooner than Phoenix's, whose
+  click is a server round trip. No other pair does, canvas or DOM.
 - **GPUI's cost is the start**: it compiles 8.7 MB of WASM (3.4 MB gzip, which localhost
   hides) and sets up the GPU before it can draw. Without WebGPU it takes about 1.4 s.
 - **The press is fired from inside the page.** An automated mouse click makes headless
