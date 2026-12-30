@@ -1,10 +1,11 @@
 ---
 # playground-bypc
 title: Verify the MCP servers and gateway with gate
-status: draft
+status: in-progress
 type: task
+priority: normal
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T01:59:23Z
+updated_at: 2026-12-30T03:05:45Z
 parent: playground-4qa2
 blocked_by:
     - playground-xxnx
@@ -15,3 +16,5 @@ blocked_by:
 - [ ] DECIDE (owner): publish under a scope you own, or vendor packed tarballs
 - [ ] @gate/mcp contract and fuzz tests for each server
 - [ ] @gate/pii redaction at the gateway
+
+Decision (owner did not object): vendor packed tarballs rather than publish.
