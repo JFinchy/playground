@@ -8,11 +8,13 @@
 import "./index.css";
 import { scaleProducts, type Product } from "@techstore/types";
 import { initDevtools } from "@techstore/devtools";
+import { initWebMcp } from "@techstore/webmcp/lazy";
 import { initPerformanceTracker } from "@techstore/types";
 import * as store from "./cart";
 
 initPerformanceTracker("vanilla");
 initDevtools("vanilla");
+void initWebMcp();
 
 const API = "http://localhost:3001";
 const STRATEGY = "Plain DOM";

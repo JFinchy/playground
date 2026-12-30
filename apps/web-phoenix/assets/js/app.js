@@ -28,6 +28,9 @@ import topbar from "../vendor/topbar"
 import {initDevtools} from "../../../../packages/devtools/src/index.ts"
 
 initDevtools("phoenix")
+// The storefront's actions as browser tools; does nothing without the WebMCP API.
+import {initWebMcp} from "../../../../packages/webmcp/src/lazy.ts"
+initWebMcp()
 
 // The cart is a dialog. ShopLive renders its `inert` and closes it on Escape; moving focus
 // into it and back to the button that opened it has to happen here.

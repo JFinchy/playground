@@ -1,9 +1,11 @@
-import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
+import { openShop } from './shop'
 
-const bundle = fileURLToPath(new URL('../dist/auto/auto.global.js', import.meta.url))
 const HEADPHONES = 'b2222222-0000-4000-8000-000000000001'
 const KEYBOARD = 'b2222222-0000-4000-8000-000000000002'
+
+// The browser's own implementation, behind its flag.
+test.use({ launchOptions: { args: ['--enable-blink-features=WebMCP'] } })
 
 interface Context {
   getTools(): Promise<{ name: string }[]>
@@ -25,17 +27,10 @@ const call = (page: Page, name: string, input: object = {}) =>
     [name, input] as const,
   )
 
-test('the five tools work on this app’s own markup', async ({ page }) => {
-  const toOwnersServer: string[] = []
-  await page.route('http://localhost:3001/**', (route) => {
-    toOwnersServer.push(route.request().url())
-    return route.abort()
-  })
-
-  await page.goto('/', { waitUntil: 'networkidle' })
-  await expect(page.locator('main h3').first()).toBeVisible()
-  // What an app gets from one `registerStorefrontTools()` call.
-  await page.addScriptTag({ path: bundle })
+test('the app registers the five tools, and they work on its own markup', async ({ page }, { project }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const toOwnersServer = await openShop(page, project.name)
   await expect
     .poll(() => page.evaluate(async () => (await (document as unknown as { modelContext: Context }).modelContext.getTools()).length))
     .toBe(5)
@@ -76,4 +71,5 @@ test('the five tools work on this app’s own markup', async ({ page }) => {
   expect(await call(page, 'apply_promo', { code: 'MINUS20' })).toMatchObject({ ok: false, error: expect.stringContaining('already applied') })
 
   expect(toOwnersServer).toEqual([])
+  expect(errors).toEqual([])
 })

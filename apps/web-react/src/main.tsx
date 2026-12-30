@@ -20,9 +20,11 @@ import { StateViewer } from './components/StateViewer'
 import { Header } from './components/Header'
 import { initPerformanceTracker } from '@techstore/types'
 import { initDevtools } from '@techstore/devtools'
+import { initWebMcp } from '@techstore/webmcp/lazy'
 
 initPerformanceTracker('react')
 initDevtools('react')
+void initWebMcp()
 
 function Layout() {
   const [isCartOpen, setIsCartOpen] = useState(false);

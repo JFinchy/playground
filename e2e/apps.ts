@@ -72,13 +72,14 @@ export const APPS: TargetApp[] = [
     port: 4004,
     cwd: "apps/web-leptos",
     // package.json's dev script passes --open, which would launch a browser.
-    command: "trunk serve --port 4004",
+    command: "pnpm --filter @techstore/webmcp build:auto && trunk serve --port 4004",
     routes: ["/"],
     startupMs: 900_000,
     notes: "Rust/WASM — the first build can take many minutes.",
     prod: {
-      // index.html copies the devtools bundle in, so it has to exist first.
-      build: "pnpm --filter @techstore/devtools build && trunk build --release",
+      // index.html copies the devtools and WebMCP bundles in, so they have to exist first.
+      build:
+        "pnpm --filter @techstore/devtools build && pnpm --filter @techstore/webmcp build:auto && trunk build --release",
       // Re-uses the release build above; no autoreload socket in the page.
       serve: "trunk serve --release --port 4004 --no-autoreload",
     },
