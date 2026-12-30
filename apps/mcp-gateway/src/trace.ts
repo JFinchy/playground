@@ -1,7 +1,7 @@
 /**
  * One span per HTTP exchange with an upstream, held in memory. The record mirrors an
- * OpenTelemetry span (hex ids, unix nanos, status, flat attributes), so an exporter is
- * a mapping and not a redesign. Names and sizes only: no arguments, results, URIs or
+ * OpenTelemetry span (hex ids, unix nanos, status, flat attributes), so the exporter in
+ * otel.ts is a mapping and not a redesign. Names and sizes only: no arguments, results, URIs or
  * error messages, any of which can carry what the user typed.
  */
 import { randomBytes } from "node:crypto";
@@ -154,7 +154,10 @@ export class Tracer {
   private readonly series = new Map<string, Series>();
   private readonly since = new Date().toISOString();
 
-  constructor(private readonly maxSpans = 1000) {}
+  constructor(
+    private readonly maxSpans = 1000,
+    private readonly onSpan?: (span: SpanRecord) => void,
+  ) {}
 
   start(info: SpanStart): Span {
     return new Span(this, info);
@@ -163,6 +166,7 @@ export class Tracer {
   record(span: SpanRecord, of: { upstream: string; method: string; tool?: string; outcome: Outcome }): void {
     this.spans.push(span);
     if (this.spans.length > this.maxSpans) this.spans.shift();
+    this.onSpan?.(span);
 
     let { method, tool } = of;
     let key = JSON.stringify([of.upstream, method, tool]);

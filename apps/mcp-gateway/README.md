@@ -39,6 +39,8 @@ Upstreams that are not running are reported as unavailable; the rest keep workin
 }
 ```
 
+`otlpTracesUrl` is one more key, not set by default: see [OpenTelemetry export](#opentelemetry-export).
+
 `name` is lowercase letters, digits and hyphens, starting with a letter. `allowTools`
 left out means every tool; `[]` means none. A blocked tool is not listed and a call to
 it is refused with `-32602` without reaching the upstream. The list covers **tools
@@ -133,7 +135,41 @@ Arguments, results, resource URIs and error messages are never recorded, and the
 no switch to record them. Spans are kept in memory only.
 
 The gateway forwards `traceparent` unchanged, so an upstream's own spans are siblings of
-the gateway's rather than its children. A real exporter would rewrite it.
+the gateway's rather than its children. Making them children would mean rewriting it.
+
+`web-react` draws `/traces` and `/metrics` on **Dashboard → MCP gateway**
+(<http://localhost:4000/performance-dashboard/gateway>). Its dev and preview servers proxy
+those two paths, and nothing else, under `/gateway-api/`, and refuse another page's
+`Origin` there. Started with `vite --host`, they would let the network read both.
+
+## OpenTelemetry export
+
+Off by default. A configuration with `otlpTracesUrl` sends every span above to that
+OTLP/HTTP endpoint as JSON, with the same trace, span and parent ids, under the service
+name `mcp-gateway`:
+
+Copy `gateway.config.json`, add the key, and point `GATEWAY_CONFIG` at the copy:
+
+```json
+{ "upstreams": [...], "otlpTracesUrl": "http://127.0.0.1:4318/v1/traces" }
+```
+
+```sh
+GATEWAY_CONFIG=$PWD/gateway.otel.json pnpm --filter mcp-gateway dev
+```
+
+- The URL is the full traces path. `OTEL_EXPORTER_OTLP_ENDPOINT` alone does not turn export
+  on; `OTEL_EXPORTER_OTLP_HEADERS` is read by the exporter once it is on. Credentials in the
+  URL are refused.
+- Every hop is exported, including one whose caller's `traceparent` says it is not sampled.
+- Spans are batched (every 5 seconds) and the rest are flushed on shutdown. A collector
+  that is down costs no request anything: one warning per outage, and the spans are lost.
+- Traces only. There is no OTLP metrics export; `/metrics` stays the gateway's own JSON.
+- What is sent is what `/traces` shows: names, outcomes, sizes and the upstream's host and
+  port. No arguments or results. There are no token or cost attributes: no model is called.
+
+Tested against a collector double in [`test/otel.test.ts`](test/otel.test.ts), not against
+a real OpenTelemetry Collector or a hosted service.
 
 ## Security
 

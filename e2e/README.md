@@ -55,7 +55,8 @@ pnpm --filter gen-ui-lab test          # includes the four streamed-UI renderers
 
 - **axe-core** on each page state: home, product, unknown product, the cart empty, with an
   item, with a refused and an accepted promo code, the devtools overlay, the API failing
-  (apps that fetch in the browser), and web-react's lab pages, internals panel and dashboard.
+  (apps that fetch in the browser), and web-react's lab pages, internals panel and dashboard,
+  the MCP gateway view with a gateway and without one (both stubbed, `gateway-fixture.ts`).
   Rules are WCAG 2.0 to 2.2 A and AA plus axe's best practices, **none disabled**. The one
   allowance is timing: a header that flashes yellow for 300ms after a render is scanned once
   the flash is over.
@@ -104,6 +105,15 @@ cover desktop platforms, not the web (details in `apps/web-gpui/README.md`). Its
 focus handle only to the promo box, so the buttons cannot be reached with the keyboard either.
 Fixing it means a parallel DOM or an upstream web adapter; a storefront for real shoppers
 could not ship like this.
+
+## Using an API on another port
+
+`pnpm a11y`, `pnpm behaviour` and `pnpm parity` take `API_URL`: the storefronts are written
+to call `localhost:3001`, and their browser requests are sent to `API_URL` instead.
+
+```sh
+API_URL=http://localhost:3150 pnpm parity --prod --check
+```
 
 ## React cart stores
 
