@@ -1,10 +1,11 @@
 ---
 # playground-5v72
 title: stream-ui format gaps found by the AG-UI adapter
-status: todo
+status: in-progress
 type: task
+priority: normal
 created_at: 2026-12-30T03:10:20Z
-updated_at: 2026-12-30T03:10:20Z
+updated_at: 2026-12-30T03:22:55Z
 parent: playground-n6at
 ---
 

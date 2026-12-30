@@ -5,6 +5,8 @@
 
 ## Important
 
+- [ ] Generative UI lab: React and vanilla renderers - see `gen-ui-renderers.md`
+
 - [ ] AG-UI transport for the streamed UI - see `stream-ui-agui.md`
 
 - [ ] MCP gateway with a real MCP host - see `mcp-gateway.md`
