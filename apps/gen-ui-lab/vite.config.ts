@@ -11,6 +11,10 @@ export default defineConfig({
     { name: 'react-jsx', config: () => ({ esbuild: { jsx: 'automatic', jsxImportSource: 'react' } }) },
     svelte({ configFile: false }),
   ],
+  // The dependency scan reads the Solid files with React's JSX settings, and so asks them for
+  // `react`. Resolved from here it is always found; otherwise the scan fails whenever it reaches
+  // a Solid file first, and the dev server reloads pages mid-test to catch up.
+  resolve: { dedupe: ['react', 'react-dom'] },
   // Where the Leptos and Phoenix harnesses listen. The tests move them off the dev ports.
   define: {
     __HARNESS_PORTS__: JSON.stringify({
