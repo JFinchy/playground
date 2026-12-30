@@ -8,19 +8,21 @@ phase 3 closes the loop and renders pixels again — but summoned by the model, 
 conversation.
 
 It is a **consumer**, not a backend. It holds no database connection and speaks to
-`api-rest`, `api-trpc`, and `api-graphql` over the wire, which is what makes
+`api-rest`, `api-trpc`, `api-graphql` and `api-grpc` over the wire, which is what makes
 `compare_backends` possible.
 
 ```
                     ┌─ api-rest    :3001 ─┐
 mcp-techstore :3005 ├─ api-trpc    :3002 ─┼─ packages/db (SQLite)
-                    └─ api-graphql :3003 ─┘
+                    ├─ api-graphql :3003 ─┤
+                    └─ api-grpc    :3004 ─┘
 ```
 
 ## Run
 
 ```sh
-pnpm dev:mcp          # from the repo root — starts the three APIs + this server
+pnpm dev:mcp               # from the repo root: REST, tRPC, GraphQL and this server
+pnpm --filter api-grpc dev # in another terminal: the fourth backend
 ```
 
 | Endpoint | What |
@@ -35,10 +37,10 @@ pnpm dev:mcp          # from the repo root — starts the three APIs + this serv
 | `PORT` | `3005` | |
 | `HOST` | `127.0.0.1` | Address to listen on |
 | `ALLOWED_ORIGINS` | none | Comma-separated origins to accept besides loopback ones |
-| `REST_URL`, `TRPC_URL`, `GRAPHQL_URL` | ports 3001-3003 | The backends |
+| `REST_URL`, `TRPC_URL`, `GRAPHQL_URL`, `GRPC_URL` | ports 3001-3004 | The backends |
 
 ```sh
-npm test           # hostile requests, against its own processes on ports 3420-3429
+npm test           # hostile requests and the four backends, on ports 3420-3429 (TECHSTORE_TEST_PORT)
 npm run smoke      # end-to-end test against a running stack, as a 2025 client and as a 2026-07-28 one
 npm run build:ui   # rebuild the cart panel only
 ```
@@ -63,17 +65,18 @@ read `/trace`, which holds basket handles.
 | `list_backends` | Endpoints + live reachability |
 | `search_products` | Substring match; takes `backend` |
 | `get_product` | By id; takes `backend` |
-| `compare_backends` | Fetches over all three, compares latency/bytes/agreement |
+| `compare_backends` | Fetches over all four, compares latency/bytes/agreement |
 | `create_basket` | Returns the handle every cart call needs |
 | `view_cart` / `add_to_cart` / `remove_from_cart` | Cart ops |
 | `apply_promo` / `reset_promo` / `clear_cart` | `SAVE10` (10%), `MINUS20` (flat $20) |
 | `show_cart` | **MCP App** — renders the interactive cart panel in the conversation |
 
-## Resources — the four contracts, side by side
+## Resources — the contracts, side by side
 
 | URI | What |
 | --- | --- |
 | `techstore://schema/prisma` | The Prisma schema. Source of truth for all four APIs. |
+| `techstore://schema/proto` | api-grpc's `.proto`, written first; server and clients are generated from it. |
 | `techstore://schema/graphql` | SDL, obtained by **live introspection** of the running server. |
 | `techstore://schema/trpc` | The router source — because tRPC has no runtime schema to ask for. |
 | `techstore://schema/openapi` | OpenAPI 3.1 document for the REST routes. |
@@ -143,15 +146,23 @@ panel renders empty with no error. See the comment in `ui/cart.ts`.
 ## What `compare_backends` shows
 
 ```
-rest     26.14ms   15214B  50 products
-trpc     27.29ms   15214B  50 products
-graphql  25.99ms   11336B  50 products
+rest      7.22ms   15216B  50 products
+trpc      7.43ms   15216B  50 products
+graphql   7.52ms   11338B  50 products
+grpc       6.4ms   10278B  50 products
 ```
 
 Same 50 rows from one SQLite file — the agreement check is a tripwire, not a finding.
-The byte delta is the real signal: GraphQL is ~25% smaller because Pothos serializes only
-the six requested fields, while REST and tRPC return the whole Prisma row with
-`createdAt`/`updatedAt` attached. Latency is a wash at this scale.
+The byte delta is the real signal. GraphQL is ~25% smaller than REST because Pothos
+serializes only the six requested fields, while REST and tRPC return the whole Prisma row
+with `createdAt`/`updatedAt` attached. gRPC is ~32% smaller still carrying the whole row,
+because protobuf sends field numbers instead of names. Sizes are uncompressed response
+bodies, without headers (tRPC's is its result re-serialized). Latency is one local run at a
+scale where it is noise; do not rank the four by it.
+
+gRPC is read over real gRPC (HTTP/2), though api-grpc's port also speaks Connect and
+gRPC-Web. Its adapter follows `next_page_token` to the end of the list and gives each call
+10 seconds.
 
 ## Notes
 

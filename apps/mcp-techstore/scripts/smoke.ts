@@ -1,8 +1,8 @@
 /**
  * End-to-end smoke test: drives the MCP server with a real MCP client over
  * Streamable HTTP, once as a 2025 client (initialize handshake) and once pinned
- * to protocol 2026-07-28, so neither era can break unnoticed. Requires the server and the three backends to be running
- * (`pnpm dev:mcp` from the repo root).
+ * to protocol 2026-07-28, so neither era can break unnoticed. Requires the server and the four backends to be running:
+ * `pnpm dev:mcp` from the repo root, and `pnpm --filter api-grpc dev`.
  *
  *   npx tsx scripts/smoke.ts
  */
@@ -60,32 +60,44 @@ async function suite({ era, mode }: (typeof ERAS)[number]): Promise<void> {
   console.log("\n# backends");
   const backends = await client.callTool({ name: "list_backends", arguments: {} });
   console.log(textOf(backends).split("\n").map((l) => `       ${l}`).join("\n"));
-  check("all three backends reachable", !textOf(backends).includes("down"));
+  const listed = (backends.structuredContent as { backends?: { backend: string; healthy: boolean }[] }).backends ?? [];
+  check(
+    "all four backends listed and reachable",
+    listed.map((b) => b.backend).join() === "rest,trpc,graphql,grpc" && listed.every((b) => b.healthy),
+    textOf(backends),
+  );
 
   const compare = await client.callTool({ name: "compare_backends", arguments: {} });
   console.log(textOf(compare).split("\n").map((l) => `       ${l}`).join("\n"));
-  const cmp = compare.structuredContent as { agree?: boolean } | undefined;
+  const cmp = compare.structuredContent as { agree?: boolean; results?: { backend: string; ok: boolean; bytes?: number }[] } | undefined;
   check("compare_backends returned structuredContent", Boolean(cmp));
   check("backends agree on product ids", cmp?.agree === true);
+  check(
+    "compare_backends measured all four, gRPC included",
+    cmp?.results?.length === 4 && cmp.results.every((r) => r.ok && (r.bytes ?? 0) > 0),
+    textOf(compare),
+  );
 
-  console.log("\n# search across all three protocols");
+  console.log("\n# search across all four protocols");
   let firstId = "";
-  for (const backend of ["rest", "trpc", "graphql"] as const) {
+  for (const backend of ["rest", "trpc", "graphql", "grpc"] as const) {
     const r = await client.callTool({ name: "search_products", arguments: { query: "tech", backend, limit: 3 } });
     const sc = r.structuredContent as { products?: { id: string }[]; matchCount?: number } | undefined;
     check(`${backend} search returned matches`, (sc?.matchCount ?? 0) > 0, textOf(r).slice(0, 80));
     if (backend === "rest" && sc?.products?.length) firstId = sc.products[0].id;
   }
 
-  const single = await client.callTool({ name: "get_product", arguments: { product_id: firstId, backend: "graphql" } });
-  check("get_product over graphql resolved", !single.isError, textOf(single).slice(0, 80));
+  for (const backend of ["graphql", "grpc"] as const) {
+    const single = await client.callTool({ name: "get_product", arguments: { product_id: firstId, backend } });
+    check(`get_product over ${backend} resolved`, !single.isError, textOf(single).slice(0, 80));
+  }
 
   console.log("\n# cart lifecycle (handle-based state)");
   const created = await client.callTool({ name: "create_basket", arguments: {} });
   const basketId = (created.structuredContent as { id?: string } | undefined)?.id ?? "";
   check("create_basket returned an opaque handle", basketId.startsWith("bsk_"), basketId);
 
-  const added = await client.callTool({ name: "add_to_cart", arguments: { basket_id: basketId, product_id: firstId, quantity: 2 } });
+  const added = await client.callTool({ name: "add_to_cart", arguments: { basket_id: basketId, product_id: firstId, quantity: 2, backend: "grpc" } });
   check("add_to_cart succeeded", !added.isError, textOf(added).slice(0, 120));
 
   const promo = await client.callTool({ name: "apply_promo", arguments: { basket_id: basketId, code: "save10" } });
@@ -121,6 +133,7 @@ async function suite({ era, mode }: (typeof ERAS)[number]): Promise<void> {
     "techstore://schema/graphql",
     "techstore://schema/trpc",
     "techstore://schema/openapi",
+    "techstore://schema/proto",
   ]) {
     check(`${want} is listed`, uris.includes(want), uris.join(", "));
   }
@@ -128,6 +141,9 @@ async function suite({ era, mode }: (typeof ERAS)[number]): Promise<void> {
   const sdl = await client.readResource({ uri: "techstore://schema/graphql" });
   const sdlText = bodyOf(sdl.contents[0]);
   check("GraphQL SDL came from live introspection", /type\s+Product/.test(sdlText), sdlText.slice(0, 120));
+
+  const proto = await client.readResource({ uri: "techstore://schema/proto" });
+  check("gRPC .proto readable", /service TechStoreService/.test(bodyOf(proto.contents[0])), bodyOf(proto.contents[0]).slice(0, 120));
 
   const openapi = await client.readResource({ uri: "techstore://schema/openapi" });
   const spec = JSON.parse(bodyOf(openapi.contents[0]) || "{}") as {

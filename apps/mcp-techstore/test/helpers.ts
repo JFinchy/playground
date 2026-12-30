@@ -1,5 +1,6 @@
 /**
- * The server runs as it does for real, in its own process. Test ports: 3420-3429.
+ * The server runs as it does for real, in its own process. Test ports: ten from
+ * TECHSTORE_TEST_PORT (default 3420-3429).
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { request } from "node:http";
@@ -14,8 +15,10 @@ export interface Server {
   stop(): Promise<void>;
 }
 
+export const PORT_BASE = Number(process.env.TECHSTORE_TEST_PORT ?? 3420);
+
 /** Nothing listens here: a test that names no backend must not reach the default ports. */
-const NO_BACKEND = "http://127.0.0.1:3429";
+const NO_BACKEND = `http://127.0.0.1:${PORT_BASE + 9}`;
 
 export function spawnServer(env: Record<string, string>): Server {
   const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
@@ -27,6 +30,7 @@ export function spawnServer(env: Record<string, string>): Server {
       REST_URL: NO_BACKEND,
       TRPC_URL: NO_BACKEND,
       GRAPHQL_URL: `${NO_BACKEND}/graphql`,
+      GRPC_URL: NO_BACKEND,
       ...env,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -92,10 +96,10 @@ export function send(
   });
 }
 
-export async function connect(url: string): Promise<Client> {
+export async function connect(url: string, era: "legacy" | "modern" = "modern"): Promise<Client> {
   const client = new Client(
     { name: "techstore-test", version: "0.1.0" },
-    { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+    { versionNegotiation: { mode: era === "legacy" ? "legacy" : { pin: "2026-07-28" } } },
   );
   await client.connect(new StreamableHTTPClientTransport(new URL(url)));
   return client;

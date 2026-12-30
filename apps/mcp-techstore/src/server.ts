@@ -42,7 +42,7 @@ function fail(message: string): ToolResult {
 }
 
 const backendArg = z
-  .enum(["rest", "trpc", "graphql"])
+  .enum(BACKENDS)
   .optional()
   .describe("Which backend protocol to fetch over. Defaults to rest.");
 
@@ -114,7 +114,7 @@ export function createServer(): McpServer {
     {
       instructions:
         "TechStore is a demo storefront exposed over MCP. The same product catalogue is " +
-        "served by three interchangeable backends (REST, tRPC, GraphQL) — most tools take " +
+        "served by four interchangeable backends (REST, tRPC, GraphQL, gRPC) — most tools take " +
         "an optional `backend` argument so you can compare them. Carts are stateful: call " +
         "create_basket first and pass the returned basket_id to every subsequent cart call.",
     },
@@ -125,7 +125,8 @@ export function createServer(): McpServer {
     {
       title: "List backends",
       description:
-        "List the three interchangeable backend protocols serving the TechStore catalogue, " +
+        "List the four interchangeable backend protocols serving the TechStore catalogue " +
+        "(REST, tRPC, GraphQL, gRPC), " +
         "with their endpoints and current reachability.",
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -214,9 +215,10 @@ export function createServer(): McpServer {
     {
       title: "Compare backends",
       description:
-        "Fetch the full product catalogue over all three backends and compare latency, " +
-        "payload size, and whether they agree on the data. This is the playground's core " +
-        "demo: identical domain logic, three protocols.",
+        "Fetch the full product catalogue over all four backends (REST, tRPC, GraphQL, gRPC) " +
+        "and compare latency, payload size, and whether they agree on the data. Sizes are of " +
+        "uncompressed response bodies (protobuf for gRPC; tRPC's is its result re-serialized). " +
+        "This is the playground's core demo: identical domain logic, four protocols.",
       outputSchema: z.object({
         results: z.array(
           z.object({
@@ -390,7 +392,7 @@ export function createServer(): McpServer {
     async ({ basket_id }) => withBasket(() => clearBasket(basket_id)),
   );
 
-  // Phase 2 — the four API contracts as readable resources.
+  // Phase 2 — the data model and the API contracts as readable resources.
   registerResources(server);
 
   // Phase 3 — MCP App. The tool result is pushed into a sandboxed iframe, which

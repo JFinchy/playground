@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { connect as tcpConnect, createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { after, before, test } from "node:test";
-import { connect, send, spawnServer, startServer, type Server } from "./helpers.js";
+import { connect, PORT_BASE, send, spawnServer, startServer, type Server } from "./helpers.js";
 
-const PORT = 3420;
+const PORT = PORT_BASE;
 const BASE = `http://127.0.0.1:${PORT}`;
 const URL_ = `${BASE}/mcp`;
 const LIST = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
@@ -37,9 +37,9 @@ test("listens on loopback only", { skip: !external && "no network interface" }, 
 });
 
 test("HOST chooses the address to listen on", async () => {
-  const other = await startServer({ PORT: "3422", HOST: "::1" });
+  const other = await startServer({ PORT: String(PORT_BASE + 2), HOST: "::1" });
   try {
-    assert.equal((await send("http://[::1]:3422/mcp", { body: LIST })).status, 200);
+    assert.equal((await send(`http://[::1]:${PORT_BASE + 2}/mcp`, { body: LIST })).status, 200);
   } finally {
     await other.stop();
   }
@@ -166,12 +166,12 @@ test("does not send a long argument back", async () => {
 for (const [who, address] of [["on 127.0.0.1", "127.0.0.1"], ["on ::1", "::1"], ["on every address", undefined]]) {
   test(`exits non-zero when its port is taken ${who}`, async () => {
     const holder = createServer();
-    await new Promise<void>((resolve) => holder.listen(3423, address, resolve));
-    const second = spawnServer({ PORT: "3423" });
+    await new Promise<void>((resolve) => holder.listen(PORT_BASE + 3, address, resolve));
+    const second = spawnServer({ PORT: String(PORT_BASE + 3) });
     try {
       const code = await second.exit(15_000);
       assert.equal(code, 1, second.output());
-      assert.match(second.output(), /EADDRINUSE.*3423/);
+      assert.match(second.output(), new RegExp(`EADDRINUSE.*${PORT_BASE + 3}`));
       assert.doesNotMatch(second.output(), /MCP TechStore/);
     } finally {
       await second.stop();

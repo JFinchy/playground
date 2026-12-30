@@ -1,9 +1,18 @@
+import { toBinary, toJson, type DescMessage, type MessageShape } from "@bufbuild/protobuf";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { createGrpcTransport } from "@connectrpc/connect-node";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import {
+  ListProductsResponseSchema,
+  ProductSchema,
+  TechStoreService,
+  type Product as ProductMessage,
+} from "api-grpc/client";
 import { z } from "zod";
 
-export type Backend = "rest" | "trpc" | "graphql";
+export const BACKENDS = ["rest", "trpc", "graphql", "grpc"] as const;
 
-export const BACKENDS: readonly Backend[] = ["rest", "trpc", "graphql"];
+export type Backend = (typeof BACKENDS)[number];
 
 /**
  * A product id is looked up as a URL path segment, so anything but a uuid must be refused:
@@ -37,11 +46,13 @@ export interface ProductAdapter {
 const REST_URL = process.env.REST_URL ?? "http://localhost:3001";
 const TRPC_URL = process.env.TRPC_URL ?? "http://localhost:3002";
 const GRAPHQL_URL = process.env.GRAPHQL_URL ?? "http://localhost:3003/graphql";
+const GRPC_URL = process.env.GRPC_URL ?? "http://localhost:3004";
 
 const LABELS: Record<Backend, string> = {
   rest: "REST",
   trpc: "tRPC",
   graphql: "GraphQL",
+  grpc: "gRPC",
 };
 
 function byteLength(text: string): number {
@@ -299,13 +310,88 @@ function createGraphqlAdapter(): ProductAdapter {
   };
 }
 
+/** The most api-grpc returns in one page, and far more pages than the catalogue needs. */
+const GRPC_PAGE_SIZE = 500;
+const GRPC_MAX_PAGES = 100;
+/** A gRPC call has no deadline of its own, so a silent server would hold the tool forever. */
+const GRPC_TIMEOUT_MS = 10_000;
+
+/** The response body a message takes uncompressed: gRPC's 5-byte frame, then the protobuf. */
+function frameLength<Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>): number {
+  return 5 + toBinary(schema, message).byteLength;
+}
+
+/** The same shape the JSON backends give: zero values kept, timestamps as ISO strings. */
+function fromMessage(message: ProductMessage): Product {
+  return toJson(ProductSchema, message, { alwaysEmitImplicit: true }) as unknown as Product;
+}
+
+function createGrpcAdapter(): ProductAdapter {
+  const backend: Backend = "grpc";
+
+  // No compression, as the other backends send none: sizes and times stay comparable.
+  const client = createClient(
+    TechStoreService,
+    createGrpcTransport({ baseUrl: GRPC_URL, acceptCompression: [], defaultTimeoutMs: GRPC_TIMEOUT_MS }),
+  );
+
+  return {
+    backend,
+    endpoint: GRPC_URL,
+
+    async getProducts() {
+      const start = performance.now();
+      const products: Product[] = [];
+      let bytes = 0;
+      let pageToken = "";
+      try {
+        for (let page = 0; page < GRPC_MAX_PAGES; page++) {
+          const response = await client.listProducts({ pageSize: GRPC_PAGE_SIZE, pageToken });
+          bytes += frameLength(ListProductsResponseSchema, response);
+          products.push(...response.products.map(fromMessage));
+          pageToken = response.nextPageToken;
+          if (!pageToken) return { products, stats: { backend, ms: elapsed(start), bytes } };
+        }
+        throw new Error(`still had a next page after ${GRPC_MAX_PAGES} pages`);
+      } catch (error) {
+        rethrow(backend, GRPC_URL, error);
+      }
+    },
+
+    async getProduct(id: string) {
+      const start = performance.now();
+      try {
+        const message = await client.getProduct({ id });
+        const stats = { backend, ms: elapsed(start), bytes: frameLength(ProductSchema, message) };
+        return { product: fromMessage(message), stats };
+      } catch (error) {
+        if (error instanceof ConnectError && error.code === Code.NotFound) {
+          return { product: null, stats: { backend, ms: elapsed(start), bytes: 0 } };
+        }
+        rethrow(backend, GRPC_URL, error);
+      }
+    },
+
+    // api-grpc has no health RPC; the smallest read also shows that its database answers.
+    async health() {
+      try {
+        await client.listProducts({ pageSize: 1 });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 const factories: Record<Backend, () => ProductAdapter> = {
   rest: createRestAdapter,
   trpc: createTrpcAdapter,
   graphql: createGraphqlAdapter,
+  grpc: createGrpcAdapter,
 };
 
-// Cached so the tRPC client (and its batching link) is built once per backend.
+// Cached so each client (tRPC's batching link, gRPC's HTTP/2 connection) is built once.
 const cache = new Map<Backend, ProductAdapter>();
 
 export function getAdapter(backend: Backend): ProductAdapter {

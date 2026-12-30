@@ -396,6 +396,15 @@ importers:
 
   apps/mcp-techstore:
     dependencies:
+      '@bufbuild/protobuf':
+        specifier: ^2.17.0
+        version: 2.17.0
+      '@connectrpc/connect':
+        specifier: ^2.4.2
+        version: 2.4.2(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-node':
+        specifier: ^2.4.2
+        version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
       '@modelcontextprotocol/client':
         specifier: ^2.6.0
         version: 2.6.0
@@ -417,6 +426,9 @@ importers:
       '@trpc/client':
         specifier: ^11.18.0
         version: 11.18.0(@trpc/server@11.10.0(typescript@5.9.3))(typescript@5.9.3)
+      api-grpc:
+        specifier: workspace:*
+        version: link:../api-grpc
       cors:
         specifier: ^2.8.6
         version: 2.8.6

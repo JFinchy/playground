@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@connectrpc/connect": "^2.4.2",
+    "@connectrpc/connect-node": "^2.4.2",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/core": "^2.6.0",
     "@modelcontextprotocol/ext-apps": "^2.2.0",
@@ -19,6 +22,7 @@
     "@modelcontextprotocol/server": "^2.6.0",
     "@techstore/types": "workspace:*",
     "@trpc/client": "^11.18.0",
+    "api-grpc": "workspace:*",
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "graphql": "^17.0.2",

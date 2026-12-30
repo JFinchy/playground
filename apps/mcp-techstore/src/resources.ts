@@ -20,6 +20,7 @@ const GRAPHQL_URL = process.env.GRAPHQL_URL ?? "http://localhost:3003/graphql";
 
 const PRISMA_SCHEMA_PATH = "packages/db/prisma/schema.prisma";
 const TRPC_ROUTER_PATH = "apps/api-trpc/src/router.ts";
+const PROTO_PATH = "apps/api-grpc/proto/techstore/v1/techstore.proto";
 
 function body(uri: URL, mimeType: string, text: string): ReadResourceResult {
   return { contents: [{ uri: uri.href, mimeType, text }] };
@@ -146,7 +147,7 @@ async function attemptIntrospection(query: string): Promise<IntrospectionAttempt
 
 // Fetched live rather than read from apps/api-graphql source: a GraphQL server's contract
 // is introspectable at runtime, and that property is precisely what this resource exists
-// to demonstrate against the other three paradigms.
+// to demonstrate against the other paradigms.
 async function introspectGraphqlSdl(): Promise<string> {
   let lastError = `# GraphQL introspection failed against ${GRAPHQL_URL}.`;
   for (const query of INTROSPECTION_QUERIES) {
@@ -282,7 +283,7 @@ export function registerResources(server: McpServer): void {
       title: "Prisma schema",
       description:
         "The Prisma data model at packages/db/prisma/schema.prisma — the single source of " +
-        "truth that the REST, tRPC, and GraphQL APIs all serve.",
+        "truth that the REST, tRPC, GraphQL and gRPC APIs all serve.",
       mimeType: "text/plain",
     },
     async (uri) => body(uri, "text/plain", await readRepoFile(PRISMA_SCHEMA_PATH)),
@@ -295,7 +296,7 @@ export function registerResources(server: McpServer): void {
       title: "GraphQL SDL (live introspection)",
       description:
         `The GraphQL contract, printed from a live introspection query against ${GRAPHQL_URL}. ` +
-        "Unlike the other three, this schema is discovered at runtime rather than read from source.",
+        "Unlike the others, this schema is discovered at runtime rather than read from a file.",
       mimeType: "text/plain",
     },
     async (uri) => body(uri, "text/plain", await introspectGraphqlSdl()),
@@ -312,6 +313,19 @@ export function registerResources(server: McpServer): void {
       mimeType: "text/plain",
     },
     async (uri) => body(uri, "text/plain", TRPC_HEADER + (await readRepoFile(TRPC_ROUTER_PATH))),
+  );
+
+  server.registerResource(
+    "grpc-schema",
+    "techstore://schema/proto",
+    {
+      title: "gRPC service definition (.proto)",
+      description:
+        "apps/api-grpc's techstore.proto. The contract is written first, and both the server " +
+        "and its clients are generated from it.",
+      mimeType: "text/plain",
+    },
+    async (uri) => body(uri, "text/plain", await readRepoFile(PROTO_PATH)),
   );
 
   server.registerResource(

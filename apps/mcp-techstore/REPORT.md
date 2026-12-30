@@ -1,3 +1,75 @@
+# Report: gRPC as the fourth backend (2026-12-30)
+
+Task `task_30deb663f08e`, branch `JFinchy/swarm-compare`. Nothing pushed, no paid API called,
+no `.env` read.
+
+## Built
+
+- `grpc` backend in `src/adapters.ts`: real gRPC over HTTP/2 to `GRPC_URL` (default
+  `http://localhost:3004`), in `list_backends`, `/healthz`, `compare_backends` and every
+  `backend` argument.
+- `techstore://schema/proto` resource, so the gRPC contract sits beside the others.
+- `apps/api-grpc/package.json` exports the generated service as `api-grpc/client`. No other
+  change there.
+- Tool descriptions, smoke test, README, `test/backends.test.ts`, one `e2e/backend.test.ts`
+  case against the real `api-grpc`.
+- The existing tests take `TECHSTORE_TEST_PORT` (default 3420, as before).
+
+## Commands and results
+
+| Command | Result |
+| --- | --- |
+| `pnpm turbo run build lint typecheck --filter='!web-leptos' --filter='!web-gpui'` | exit 0, 73/73 |
+| `TECHSTORE_TEST_PORT=3270 pnpm --filter mcp-techstore test` | exit 0, 28/28 |
+| `pnpm --filter e2e test` | exit 0, 31/31 |
+| `GRPC_URL=http://127.0.0.1:3269 GATE_CHECKS_PORT=3260 pnpm --filter gate-checks test` | exit 0, 40/40, no change to its files |
+| `MCP_URL=http://localhost:3254/mcp pnpm smoke` (in `apps/mcp-techstore`) | 90 passed, 0 failed |
+
+The smoke run used the built server and the four real APIs on 3250-3253, on a database
+seeded for the run. `api-trpc` and `api-graphql` hardcode their ports, so a preload script
+outside the repo moved them.
+
+Test first: 11 of the first 12 new cases failed before the change. The trace case passed
+already, because the tap records any request. The compression case was checked by removing
+`acceptCompression: []`, which made it fail.
+
+## Decisions
+
+- **The gRPC protocol**, not Connect or gRPC-Web, though the port serves all three.
+- **No compression**, as the other backends send none. Bytes are the response body: protobuf
+  plus gRPC's 5-byte frame.
+- **Products converted to REST's shape**, zero values and ISO timestamps included, so carts
+  and the panel need no special case.
+- **10 s deadline** per call, and at most 100 pages of 500.
+- **Health is a one-product `ListProducts`**: there is no health RPC.
+- **Depend on `api-grpc` for the generated client** rather than generate a second copy.
+
+## Not done, and not verified
+
+- The app view (`ui/`) is unchanged: the cart panel lists no backends. It was rebuilt and
+  `dist-ui/index.html` came out identical.
+- No real MCP host: `manual-testing-inbox/mcp-techstore-grpc.md`.
+- `a2a-playground` tests: their ports (3860-3899) are outside this task's range.
+- `mcp-techstore test` on its default ports, Linux and CI.
+
+## Changes for the coordinator
+
+- **`apps/gate-checks/src/stack.ts` needs `GRPC_URL`** (outside this task's paths). Without
+  it, the techstore under check calls `localhost:3004`, which the file promises not to do. If
+  `api-grpc` is running there (as under `pnpm dev`), its real catalogue disagrees with the
+  stub's and the `agree: true` contract check fails: reproduced with `GRPC_URL` pointed at a
+  real `api-grpc` on 3253, 1 failed, 28 passed in `contract.test.ts`. Adding `GRPC_URL: backendUrl("/grpc")` to the
+  `env` of the `techstore` process would point it at the stub.
+- `apps/a2a-playground/src/stack.ts`: the same, set `GRPC_URL` to its fixture server.
+- Root `package.json`: add `--filter api-grpc` to `dev:mcp` and `dev:gateway`.
+- Root `README.md`: the MCP section and diagrams still say three backends.
+- `docs/ROADMAP.md`: "Compare gRPC with the other APIs" is done.
+- `.beans/playground-ab3v`: the second item is done.
+- `manual-testing-inbox/PRIORITIES.md`, under Important:
+  `- [ ] gRPC in the mcp-techstore comparison - see mcp-techstore-grpc.md`
+
+---
+
 # Report: mcp-techstore hardening (2026-12-29)
 
 Task `task_7f50bc7530ce`, branch `JFinchy/swarm-harden`, with `JFinchy/swarm` merged up to

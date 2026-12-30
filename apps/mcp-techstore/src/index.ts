@@ -114,7 +114,7 @@ app.get("/", (req, res) => {
 </style></head><body>
 <h1>mcp-techstore</h1>
 <p class="lede">An MCP server for the TechStore playground. It is a <em>consumer</em> of
-<code>api-rest</code>, <code>api-trpc</code>, and <code>api-graphql</code> — not a backend.</p>
+<code>api-rest</code>, <code>api-trpc</code>, <code>api-graphql</code> and <code>api-grpc</code> — not a backend.</p>
 
 <table><tr><th>Method</th><th>Path</th><th></th></tr>${rows}</table>
 
