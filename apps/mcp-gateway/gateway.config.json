@@ -1,0 +1,11 @@
+{
+  "upstreams": [
+    { "name": "core", "url": "http://127.0.0.1:3300/mcp" },
+    { "name": "interactive", "url": "http://127.0.0.1:3301/mcp" },
+    { "name": "tasks", "url": "http://127.0.0.1:3302/mcp" },
+    { "name": "apps", "url": "http://127.0.0.1:3303/mcp" },
+    { "name": "legacy", "url": "http://127.0.0.1:3304/mcp" },
+    { "name": "techstore", "url": "http://127.0.0.1:3005/mcp" },
+    { "name": "rag", "url": "http://127.0.0.1:3010/mcp" }
+  ]
+}
