@@ -89,7 +89,11 @@ test("shows one conversation as a timeline, as text and as a page", async () => 
   assert.ok(index.includes(`/conversations/${chat.traceId}`));
   const page = await fetch(`${stack.urls.ui}/conversations/${chat.traceId}`);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /shopper → catalogue/);
+  const html = await page.text();
+  assert.match(html, /shopper → catalogue/);
+  // In a narrow window the table scrolls by itself; the page does not.
+  assert.match(html, /<meta name="viewport" content="width=device-width/);
+  assert.match(html, /<div class="scroll"><table>/);
   assert.equal((await fetch(`${stack.urls.ui}/conversations/nope`)).status, 404);
 });
 

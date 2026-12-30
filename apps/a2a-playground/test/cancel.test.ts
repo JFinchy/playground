@@ -6,6 +6,7 @@ import { startStack } from "../src/stack.js";
 import { collectSpans } from "../src/timeline.js";
 import { Tracer } from "../src/trace.js";
 import { fakeServer, gatedBrain } from "./helpers.js";
+import { hopOf } from "../src/trace.js";
 
 const tasksOf = async (url: string) => {
   const response = await fetch(`${url}/a2a`, {
@@ -92,6 +93,7 @@ test("an A2A cancel reaches the MCP call in flight", async () => {
       ["cancelled", "cancelled"],
       "both the agent's hop and the gateway's",
     );
+    for (const span of search) assert.ok(hopOf(span).requestBytes > 0, `${span.name} records what it sent`);
   } finally {
     await stack.stop();
     await rest.stop();
