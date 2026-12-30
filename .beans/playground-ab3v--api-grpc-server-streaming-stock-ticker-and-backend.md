@@ -1,12 +1,13 @@
 ---
 # playground-ab3v
 title: 'api-grpc: server-streaming stock ticker and backend comparison'
-status: todo
+status: in-progress
 type: feature
+priority: normal
 tags:
     - pi-kimi
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T01:59:23Z
+updated_at: 2026-12-30T02:33:30Z
 parent: playground-a4q6
 blocked_by:
     - playground-2gyb
@@ -17,3 +18,5 @@ blocked_by:
 
 ## Done when
 The CI green gate and the api-grpc smoke script exit 0, with the stream covered by the smoke script.
+
+Streaming RPC is being built with playground-2gyb; the mcp-techstore comparison waits for the audit PRs.

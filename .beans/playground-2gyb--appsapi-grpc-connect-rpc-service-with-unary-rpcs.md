@@ -1,12 +1,13 @@
 ---
 # playground-2gyb
 title: 'apps/api-grpc: Connect-RPC service with unary RPCs'
-status: todo
+status: in-progress
 type: feature
+priority: normal
 tags:
     - pi-kimi
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T01:59:23Z
+updated_at: 2026-12-30T02:33:30Z
 parent: playground-a4q6
 ---
 
