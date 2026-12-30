@@ -14,7 +14,10 @@ pnpm --filter mcp-dummies test                 # self-contained, starts its own 
 ## Servers
 
 All listen on loopback only, at `POST /mcp`. `DUMMY_BASE_PORT` (default 3300)
-shifts the whole block.
+shifts the whole block. A request whose `Origin` is not loopback gets a 403, a body over
+4 MiB a 413. `echo` takes 8,000 characters and `update_note` 8,000 of text (200 of id), so
+that neither can send back an outsized result. Declining or cancelling a question ends
+the call instead of asking again.
 
 | Server | Port | What it exercises |
 | --- | --- | --- |

@@ -5,6 +5,7 @@ import { Aggregator } from "./aggregate.js";
 import { parseConfig, type GatewayConfig } from "./config.js";
 import { rpcError, sendJson } from "./http.js";
 import { passthrough } from "./passthrough.js";
+import { loadRedactor } from "./redact.js";
 import { Tracer } from "./trace.js";
 import { UpstreamPool } from "./upstreams.js";
 
@@ -16,18 +17,34 @@ export interface Gateway {
 }
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
+/** No MCP message nests this far, and re-serializing a very deep one overflows the stack. */
+const MAX_DEPTH = 128;
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 async function readBody(req: IncomingMessage): Promise<string | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
+  // An oversized body is still read to its end, and dropped: leaving the loop early
+  // destroys the socket, and the client's next request on it is reset.
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) return undefined;
-    chunks.push(chunk);
+    if (size <= MAX_BODY_BYTES) chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return size > MAX_BODY_BYTES ? undefined : Buffer.concat(chunks).toString("utf8");
+}
+
+/** Walks with its own stack, so the check cannot overflow the one it protects. */
+function tooDeep(message: object): boolean {
+  const pending: [object, number][] = [[message, 1]];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const [value, depth] = next;
+    if (depth > MAX_DEPTH) return true;
+    for (const child of Object.values(value)) {
+      if (typeof child === "object" && child !== null) pending.push([child, depth + 1]);
+    }
+  }
+  return false;
 }
 
 export async function startGateway(
@@ -39,7 +56,8 @@ export async function startGateway(
   const tracer = new Tracer(config.maxTraces);
   const timeoutMs = config.listTimeoutMs ?? 5_000;
   const pool = new UpstreamPool(tracer, timeoutMs);
-  const aggregator = new Aggregator(config, pool, tracer, timeoutMs);
+  const redact = config.redactPii ? await loadRedactor() : undefined;
+  const aggregator = new Aggregator(config, pool, tracer, timeoutMs, redact);
   const loopbackOnly = host === "127.0.0.1" || host === "::1" || host === "localhost";
 
   /**
@@ -107,8 +125,9 @@ export async function startGateway(
       if (typeof message !== "object" || message === null || Array.isArray(message)) {
         return sendJson(res, 400, rpcError(null, -32600, "Expected a single JSON-RPC message"));
       }
+      if (tooDeep(message)) return sendJson(res, 400, rpcError(null, -32600, "Request nested too deeply"));
     }
-    if (upstream) await passthrough(tracer, upstream, req, res, message);
+    if (upstream) await passthrough(tracer, upstream, req, res, message, redact);
     else await aggregator.handle(req, res, message);
   }
 

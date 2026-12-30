@@ -11,6 +11,9 @@ import { paginate } from "../paginate.js";
 import { clientOf, reply } from "./reply.js";
 
 const PAGE_SIZE = 3;
+/** Bounds on arguments that come back in a reply. */
+const MAX_TEXT = 8_000;
+const MAX_ID = 200;
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpXnAAAAABJRU5ErkJggg==";
 const WAV = "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
@@ -48,7 +51,7 @@ export function coreEndpoint() {
 
     server.registerTool(
       "echo",
-      { description: "Echoes text.", inputSchema: z.object({ text: z.string() }), annotations: { readOnlyHint: true } },
+      { description: "Echoes text.", inputSchema: z.object({ text: z.string().max(MAX_TEXT) }), annotations: { readOnlyHint: true } },
       ({ text }) => reply(text),
     );
     server.registerTool(
@@ -90,7 +93,10 @@ export function coreEndpoint() {
     );
     server.registerTool(
       "update_note",
-      { description: "Rewrites a note and notifies its subscribers.", inputSchema: z.object({ id: z.string(), text: z.string() }) },
+      {
+        description: "Rewrites a note and notifies its subscribers.",
+        inputSchema: z.object({ id: z.string().max(MAX_ID), text: z.string().max(MAX_TEXT) }),
+      },
       ({ id, text }) => {
         if (!notes.has(id)) return { ...reply(`no note ${id}`), isError: true };
         notes.set(id, text);

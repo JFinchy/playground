@@ -17,6 +17,8 @@ export interface GatewayConfig {
   listTimeoutMs?: number;
   /** How many spans /traces keeps. */
   maxTraces?: number;
+  /** Take PII out of tool results. Off unless true. */
+  redactPii?: boolean;
 }
 
 /**
@@ -45,14 +47,16 @@ export function parseConfig(value: unknown): GatewayConfig {
       fail(`upstream "${name}": allowTools must be an array of tool names`);
     }
   }
-  const { allowedOrigins: origins, listTimeoutMs, maxTraces } = config;
+  const { allowedOrigins: origins, listTimeoutMs, maxTraces, redactPii } = config;
+  // Anything but a boolean would quietly leave redaction off.
+  if (redactPii !== undefined && typeof redactPii !== "boolean") fail("redactPii must be true or false");
   if (origins !== undefined && !(Array.isArray(origins) && origins.every((origin) => typeof origin === "string"))) {
     fail("allowedOrigins must be an array of origins");
   }
   for (const [key, number] of Object.entries({ listTimeoutMs, maxTraces })) {
     if (number !== undefined && !(Number.isInteger(number) && number > 0)) fail(`${key} must be a positive integer`);
   }
-  const known = ["upstreams", "allowedOrigins", "listTimeoutMs", "maxTraces"];
+  const known = ["upstreams", "allowedOrigins", "listTimeoutMs", "maxTraces", "redactPii"];
   for (const key of Object.keys(config)) if (!known.includes(key)) fail(`unknown key "${key}"`);
   for (const upstream of config.upstreams) {
     for (const key of Object.keys(upstream)) {

@@ -34,7 +34,8 @@ Upstreams that are not running are reported as unavailable; the rest keep workin
   "upstreams": [{ "name": "core", "url": "http://127.0.0.1:3300/mcp", "allowTools": ["echo", "add"] }],
   "allowedOrigins": [],
   "listTimeoutMs": 5000,
-  "maxTraces": 1000
+  "maxTraces": 1000,
+  "redactPii": false
 }
 ```
 
@@ -43,6 +44,34 @@ left out means every tool; `[]` means none. A blocked tool is not listed and a c
 it is refused with `-32602` without reaching the upstream. The list covers **tools
 only**: an upstream's resources and prompts stay readable. A wrong or unknown key stops
 the gateway at startup, so a typo cannot silently allow everything.
+
+## PII redaction
+
+Off by default. `"redactPii": true` replaces personal data in **tool results** with
+tokens such as `[EMAIL_1]` and `[SSN_1]`, on both routes. One value gets one token within
+a response. Redaction is one way: the gateway keeps no map back.
+
+The detector is the regex scanner from [`@gate/mcp`](../../vendor/gate/README.md): email
+addresses, US social security numbers, card numbers that pass the Luhn check, North
+American phone numbers and a few API key formats, in any string or object key.
+
+It covers the results and errors of `tools/call` and `tasks/get`, and tool-shaped results
+replayed on a 2025 stream. It fails closed: a result nested more than 32 levels deep, or
+a reply the gateway cannot parse, is replaced by a `-32603` error.
+
+It does **not** cover:
+
+- Names, postal addresses, dates of birth or anything else without one of those shapes.
+- **Numbers.** A card number sent as a JSON number passes through.
+- Binary content (image and audio `data`, resource `blob`), even if it is a picture of a
+  document.
+- Resources, prompts, notifications, logs, progress messages, and anything a server
+  asks of the client (elicitation or sampling) outside a tool result.
+- `requestState` and `taskId`, which have to reach the server again unchanged.
+
+UUIDs are left alone, because an all-digit one looks like a card number. A redacted value
+can break a client that validates `structuredContent` against the tool's `outputSchema`
+(a field declared as an email address, say).
 
 ## Two routes, two amounts of work
 
@@ -113,7 +142,10 @@ the gateway's rather than its children. A real exporter would rewrite it.
 - Refuses a non-loopback `Origin` (unless listed in `allowedOrigins`) and, on a loopback
   bind, a non-loopback `Host`, against DNS rebinding.
 - Only MCP headers are forwarded: `Authorization`, cookies and the rest stop here.
-- Accepts one JSON message per POST (no batches), and sends on its own serialization.
+- Accepts one JSON message per POST (no batches), nested 128 levels at most, and sends on
+  its own serialization.
+- Does not relay an upstream's error page: a failed reply that is not JSON-RPC becomes a
+  JSON-RPC error naming the upstream and status.
 
 ## Limits
 

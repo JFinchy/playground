@@ -5,6 +5,8 @@ import {
   createRequestStateCodec,
   inputRequired,
   McpServer,
+  ProtocolError,
+  ProtocolErrorCode,
   type ElicitResult,
   type ServerContext,
 } from "@modelcontextprotocol/server";
@@ -19,6 +21,17 @@ const Topic = z.object({ topic: z.string() });
 const Confirm = z.object({ confirm: z.boolean() });
 
 const response = (ctx: ServerContext, key: string) => ctx.mcpReq.inputResponses?.[key] as ElicitResult | undefined;
+
+/** "decline" or "cancel". Asking again after either would loop until the client gives up. */
+const refusal = (ctx: ServerContext, key: string) => {
+  const action = response(ctx, key)?.action;
+  return action === "accept" ? undefined : action;
+};
+
+function stopIfRefused(ctx: ServerContext, key: string): void {
+  const action = refusal(ctx, key);
+  if (action) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Not provided: ${key} (${action})`);
+}
 
 async function progress(ctx: ServerContext, value: number, total: number): Promise<void> {
   const progressToken = ctx.mcpReq._meta?.progressToken;
@@ -82,6 +95,8 @@ export function interactiveEndpoint() {
           inputRequests: { size: inputRequired.elicit({ message: "Which size?", requestedSchema: Size }) },
           requestState: await codec.mint({ colour }, ctx),
         });
+      const refused = refusal(ctx, "colour") ?? refusal(ctx, "size");
+      if (refused) return reply(`nothing ordered: ${refused}`);
       const state = ctx.mcpReq.requestState<{ colour: string }>();
       if (state) {
         const size = acceptedContent(ctx.mcpReq.inputResponses, "size", Size);
@@ -95,6 +110,7 @@ export function interactiveEndpoint() {
     });
 
     server.registerPrompt("ask_topic", { description: "Elicits its topic." }, (ctx) => {
+      stopIfRefused(ctx, "topic");
       const answer = acceptedContent(ctx.mcpReq.inputResponses, "topic", Topic);
       if (!answer) {
         return inputRequired({
@@ -105,6 +121,7 @@ export function interactiveEndpoint() {
     });
 
     server.registerResource("vault", "secret://vault", { description: "Read only after confirming." }, (uri, ctx) => {
+      stopIfRefused(ctx, "confirm");
       if (acceptedContent(ctx.mcpReq.inputResponses, "confirm", Confirm)?.confirm !== true) {
         return inputRequired({
           inputRequests: { confirm: inputRequired.elicit({ message: "Open the vault?", requestedSchema: Confirm }) },
