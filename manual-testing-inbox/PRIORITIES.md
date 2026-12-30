@@ -5,6 +5,8 @@
 
 ## Important
 
+- [ ] api-grpc Connect-RPC service - see `api-grpc.md`
+
 - [ ] RAG MCP server in a real MCP host - see `mcp-rag.md`
 
 - [ ] MCP server on spec 2026-07-28: cart panel in a real host - see `mcp-2026-07-28.md`

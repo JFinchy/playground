@@ -1,13 +1,13 @@
 ---
 # playground-2gyb
 title: 'apps/api-grpc: Connect-RPC service with unary RPCs'
-status: in-progress
+status: completed
 type: feature
 priority: normal
 tags:
     - pi-kimi
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T02:33:30Z
+updated_at: 2026-12-30T02:53:40Z
 parent: playground-a4q6
 ---
 
@@ -25,3 +25,6 @@ Turborepo monorepo (pnpm, Node from mise.toml). APIs live in apps/api-rest (:300
 
 ## Done when
 `pnpm turbo run build lint typecheck --filter='!web-leptos' --filter='!web-gpui'` and `pnpm --filter api-grpc smoke` both exit 0.
+
+## Summary of Changes
+apps/api-grpc: Connect, gRPC, gRPC-Web on one port; 4 unary RPCs + seedable price stream; 57 tests, 35 smoke checks. Tests need db:push + seed first.
