@@ -40,8 +40,8 @@ A deployed site needs an origin trial token.
 | What | How |
 | --- | --- |
 | Registering, discovery, execution, unregistering on `document.modelContext` | **Real implementation**: Chromium 151 (Playwright's) and Google Chrome 159, both started with `--enable-blink-features=WebMCP`, driven through `getTools()` / `executeTool()` |
-| All seven storefronts registering their own tools, and the five tools on their markup | **Real implementation** and the real apps: Playwright's Chromium with the flag, a stand-in catalogue (`pnpm test:storefronts`). web-leptos and web-phoenix as production builds; they are opt-in |
-| The same apps without the API: no error, "Add" still works, tools never fetched | Same run. web-phoenix downloads them (see below) |
+| All seven storefronts registering their own tools, and the five tools on their markup | **Real implementation** and the real apps: Playwright's Chromium with the flag, a stand-in catalogue (`pnpm test:storefronts`). web-leptos and web-phoenix as production builds; they are opt-in here and run in CI's parity job |
+| The same apps without the API: no error, "Add" still works, tools never fetched | Same run |
 | `window.toolManager` (the draft's shape) | **Test double only**. Written from the spec text; nothing implements it here |
 | The launch switch a user would set (`chrome://flags`), and an origin trial token | **Not tested** |
 | An actual agent (Gemini in Chrome, an extension) choosing and calling the tools | **Not tested** |
@@ -87,13 +87,11 @@ useEffect(() => {
 | web-solid | `src/index.tsx` |
 | web-svelte | `src/routes/+layout.svelte`, inside `onMount` |
 | web-next | `src/components/PerformanceTracker.tsx`, aborted on unmount |
-| web-phoenix | `assets/js/app.js`, imported by path as devtools is |
+| web-phoenix | `assets/js/app.js` adds the `webmcp.js` bundle (a second esbuild entry) only where the API is |
 | web-leptos | `index.html`: a script that loads `webmcp.global.js` only where the API is |
 
 web-leptos needs `pnpm --filter @techstore/webmcp build:auto` before trunk builds; its `dev` script
-and `e2e/apps.ts` do that. web-phoenix's esbuild makes one file without code splitting, so there
-every shopper downloads the tools, which then do nothing without the API. web-gpui draws on a
-canvas, so the DOM adapter cannot work there.
+and `e2e/apps.ts` do that. web-gpui draws on a canvas, so the DOM adapter cannot work there.
 
 ### Adapters
 

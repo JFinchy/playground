@@ -219,6 +219,11 @@ jobs:
       # axe-core (WCAG 2.2 A/AA and best practices, no rule disabled) on each page state, and a
       # keyboard walk of the cart. e2e/README.md says what this cannot establish.
       - run: pnpm a11y --prod
+      # The WebMCP tools of the two storefronts that need Rust or Elixir, against the browser's own
+      # implementation behind its flag. The test-browser job covers the other five.
+      - run: pnpm --filter @techstore/webmcp test:storefronts
+        env:
+          WEBMCP_APPS: web-leptos,web-phoenix
       - if: always()
         uses: actions/upload-artifact@v4
         with:

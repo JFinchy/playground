@@ -11,7 +11,7 @@
  * Needs api-rest on :3001, or wherever API_URL says: the storefronts' calls are sent there.
  * Telemetry is stubbed, so a run writes nothing to the database.
  */
-import { chromium, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, type Browser, type Page } from "@playwright/test";
 import type { ChildProcess } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -66,7 +66,9 @@ async function home(page: Page, app: TargetApp) {
 
 async function openCart(page: Page) {
   await page.getByRole("button", { name: "Open cart" }).click();
-  await page.getByRole("button", { name: "Close", exact: true }).waitFor();
+  // In the viewport, not only "visible", which a closed drawer off screen already is. web-phoenix
+  // opens it with a server round trip, and until then it is inert and loses what is typed into it.
+  await expect(page.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
 }
 
 async function cartWithItem(page: Page, app: TargetApp) {

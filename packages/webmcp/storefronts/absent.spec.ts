@@ -19,9 +19,6 @@ test('without WebMCP the app shops as before and never fetches the tools', async
   await page.getByRole('button', { name: 'Add', exact: true }).first().click()
   await expect(page.locator('button[aria-label="Open cart"] span')).toHaveText('1')
 
-  // web-phoenix bundles to one file with no code splitting, so there the code is downloaded.
-  if (project.name !== 'web-phoenix') {
-    expect((await Promise.all(scripts)).filter((source) => source.includes('search_products'))).toEqual([])
-  }
+  expect((await Promise.all(scripts)).filter((source) => source.includes('search_products'))).toEqual([])
   expect(errors).toEqual([])
 })

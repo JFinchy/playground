@@ -113,6 +113,17 @@ test("every Elixir project's tests are run by the native group", async () => {
   assert.deepEqual(unrun, []);
 });
 
+// The apps `test:storefronts` leaves out by default need Rust and Elixir, so only a job asks for them.
+test("CI runs the WebMCP tests of the storefronts that are opt-in", async () => {
+  const jobs = (await ciJobs()).filter((job) => job.includes("WEBMCP_APPS"));
+  assert.equal(jobs.length, 1);
+  assert.match(jobs[0]!, /WEBMCP_APPS: web-leptos,web-phoenix\n/);
+  assert.match(jobs[0]!, /pnpm --filter @techstore\/webmcp test:storefronts/);
+  for (const toolchain of ["dtolnay/rust-toolchain", "trunk@", "erlef/setup-beam", "playwright install"]) {
+    assert.ok(jobs[0]!.includes(toolchain), `the job has no ${toolchain}`);
+  }
+});
+
 /** ci.yml's jobs, each as its own text. */
 async function ciJobs() {
   const yaml = await readFile(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
