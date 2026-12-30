@@ -9,10 +9,12 @@ import '@techstore/stream-ui/styles.css'
 
 const ui = createStreamUi() // then ui.push(text) as the stream arrives, ui.end() when it closes
 
-<StreamUiView ui={ui} onAction={({ id, action }) => { /* match `action` against names you know */ }} />
+ui.onInteraction((interaction) => { /* send it on; match `interaction.action` against names you know */ })
+
+<StreamUiView ui={ui} />
 ```
 
-Outside a React app, `mountStreamUi(element, ui, { onAction })` returns an unmount function.
+Outside a React app, `mountStreamUi(element, ui)` returns an unmount function.
 
 The store is read with `useSyncExternalStore`; nodes are immutable and each is memoised and
 keyed by id, so untouched subtrees are skipped. Sliders and selects are controlled by the

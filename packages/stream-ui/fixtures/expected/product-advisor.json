@@ -1,5 +1,6 @@
 {
   "status": "done",
+  "screenId": "product-advisor",
   "diagnostics": [],
   "root": {
     "id": "root",

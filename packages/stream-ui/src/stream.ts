@@ -1,4 +1,5 @@
-import { COMPONENTS, LIMITS, exceeds, type ComponentType, type Note, type Prop, type PropsOf } from './schema'
+import { createLineSplitter, type Line } from './lines'
+import { COMPONENTS, FORMAT_VERSION, LIMITS, type ComponentType, type Note, type Prop, type PropsOf } from './schema'
 
 interface BaseNode<T extends string, P> {
   readonly id: string
@@ -33,6 +34,8 @@ export type DiagnosticCode =
   | 'invalid-prop'
   | 'limit'
   | 'closed'
+  | 'unsupported-version'
+  | 'screen-mismatch'
 
 export interface Diagnostic {
   /** 1-based line of the stream. */
@@ -41,9 +44,30 @@ export interface Diagnostic {
   readonly message: string
 }
 
+/** How a stream stopped. Only `done` means that the screen is complete. */
+export type EndStatus = 'done' | 'failed' | 'cancelled' | 'truncated'
+export type Status = 'streaming' | EndStatus
+
+export type ControlValue = number | string
+
+/** What the user did on a screen, for the host to send on. */
+export type Interaction =
+  /** A slider or select was changed. `value` is what the control now shows. */
+  | { readonly type: 'change'; readonly screenId: string; readonly nodeId: string; readonly value: ControlValue }
+  /** A button or a product's button was pressed. `values` holds every control on the screen. */
+  | {
+      readonly type: 'action'
+      readonly screenId: string
+      readonly nodeId: string
+      readonly action: string
+      readonly values: Readonly<Record<string, ControlValue>>
+    }
+
 export interface Snapshot {
   readonly revision: number
-  readonly status: 'streaming' | 'done'
+  readonly status: Status
+  /** What the stream's `screen` line called it, or ''. */
+  readonly screenId: string
   readonly root: RootNode
   readonly diagnostics: readonly Diagnostic[]
 }
@@ -51,6 +75,8 @@ export interface Snapshot {
 /** The ids that changed in one commit. Apply `removed` first, then `added`, then `updated`. */
 export interface Update {
   readonly revision: number
+  /** `user` for a change made through `setValue`, `stream` for everything else. */
+  readonly cause: 'stream' | 'user'
   /** New nodes, parents before their children. */
   readonly added: readonly string[]
   /** Nodes whose props, value or list of children changed. */
@@ -62,10 +88,16 @@ export interface Update {
 export interface StreamUi {
   /** Feed the next piece of the stream, split anywhere. */
   push(chunk: string): Update
-  /** The transport closed: apply any unterminated last line. */
-  end(): Update
+  /** The stream stopped. Only `done`, the default, applies an unterminated last line. */
+  end(status?: EndStatus): Update
+  /** Read more into an ended screen, as when a reply revises it. */
+  reopen(): Update
   /** Record what the user chose in a slider or select. */
-  setValue(id: string, value: number | string): Update
+  setValue(id: string, value: ControlValue): Update
+  /** The user pressed a button or a product's button. Undefined if there is none to press. */
+  press(id: string): Interaction | undefined
+  /** Hear what the user does. Returns the unsubscribe function. */
+  onInteraction(listener: (interaction: Interaction) => void): () => void
   /** The same object until something changes. */
   getSnapshot(): Snapshot
   getNode(id: string): UiNode | undefined
@@ -101,6 +133,17 @@ const isObject = (value: unknown): value is Props => typeof value === 'object' &
 
 const shorten = (text: string) => text.slice(0, 64)
 
+/** Tell every listener; one that throws does not stop the rest. */
+function tell<T>(listeners: ReadonlySet<(message: T) => void>, message: T): void {
+  for (const listener of [...listeners]) {
+    try {
+      listener(message)
+    } catch (error) {
+      console.error('stream-ui: a subscriber threw', error)
+    }
+  }
+}
+
 /** A wire value quoted in a message. `String()` throws on an object like `{"toString":1}`. */
 const quote = (value: unknown) => (typeof value === 'string' ? `"${shorten(value)}"` : `(${typeof value})`)
 
@@ -125,6 +168,7 @@ export function createStreamUi(): StreamUi {
   const root: Entry = { id: 'root', type: 'root', parent: null, depth: 0, children: [], props: {} }
   const entries = new Map<string, Entry>([[root.id, root]])
   const listeners = new Set<(update: Update) => void>()
+  const hosts = new Set<(interaction: Interaction) => void>()
 
   const diagnostics: Diagnostic[] = []
   const added = new Set<string>()
@@ -136,11 +180,13 @@ export function createStreamUi(): StreamUi {
   const pending: Update[] = []
   let notifying = false
 
-  let buffer = ''
-  let discarding = false
+  let lines = createLineSplitter()
   let line = 0
-  let status: Snapshot['status'] = 'streaming'
-  let snapshot: Snapshot = { revision: 0, status, root: build(root) as RootNode, diagnostics: [] }
+  let status: Status = 'streaming'
+  let screenId = ''
+  /** A `screen` line was refused, so what follows it is ignored without further complaint. */
+  let refused = false
+  let snapshot: Snapshot = { revision: 0, status, screenId, root: build(root) as RootNode, diagnostics: [] }
 
   function build(entry: Entry): UiNode {
     if (entry.node) return entry.node
@@ -166,9 +212,10 @@ export function createStreamUi(): StreamUi {
     dirty = true
   }
 
-  function commit(): Update {
+  function commit(cause: Update['cause'] = 'stream'): Update {
     const update: Update = {
       revision: snapshot.revision,
+      cause,
       added: [...added],
       updated: [...updated],
       removed: [...removed],
@@ -180,7 +227,7 @@ export function createStreamUi(): StreamUi {
     dirty = false
 
     const committed = { ...update, revision: snapshot.revision + 1 }
-    snapshot = { revision: committed.revision, status, root: build(root) as RootNode, diagnostics: diagnostics.slice() }
+    snapshot = { revision: committed.revision, status, screenId, root: build(root) as RootNode, diagnostics: diagnostics.slice() }
     pending.push(committed)
     if (!notifying) notify()
     return committed
@@ -188,15 +235,7 @@ export function createStreamUi(): StreamUi {
 
   function notify(): void {
     notifying = true
-    for (let next = pending.shift(); next; next = pending.shift()) {
-      for (const listener of [...listeners]) {
-        try {
-          listener(next)
-        } catch (error) {
-          console.error('stream-ui: a subscriber threw', error)
-        }
-      }
-    }
+    for (let next = pending.shift(); next; next = pending.shift()) tell(listeners, next)
     notifying = false
   }
 
@@ -308,7 +347,26 @@ export function createStreamUi(): StreamUi {
     }
   }
 
+  /** A stream we must not draw from: keep what there is and stop reading. */
+  function refuse(code: DiagnosticCode, message: string): void {
+    report(code, message)
+    status = 'failed'
+    refused = true
+    dirty = true
+  }
+
+  function screen({ v, id }: Props): void {
+    if (v !== FORMAT_VERSION) return refuse('unsupported-version', `this reader knows format version ${FORMAT_VERSION} only`)
+    if (id === undefined) return
+    if (typeof id !== 'string' || !ID.test(id)) return report('invalid-id', '"screen" has a bad "id"')
+    if (id === screenId) return
+    if (screenId) return refuse('screen-mismatch', `this is screen "${screenId}", not "${id}"`)
+    screenId = id
+    dirty = true
+  }
+
   const operations = new Map<unknown, (op: Props) => void>([
+    ['screen', screen],
     ['add', add],
     ['set', (op) => {
       const entry = find(op)
@@ -318,9 +376,10 @@ export function createStreamUi(): StreamUi {
     ['remove', remove],
   ])
 
-  function apply(text: string): void {
-    if (exceeds(text, LIMITS.line)) return report('limit', 'line is too long')
-    if (line === 1 && text.startsWith('\uFEFF')) text = text.slice(1)
+  /** One complete line of the stream. */
+  function take(text: Line): void {
+    line++
+    if (text === null) return report('limit', 'line is too long')
     if (BLANK.test(text)) return
     let op: unknown
     try {
@@ -334,45 +393,45 @@ export function createStreamUi(): StreamUi {
     else report('unknown-op', `unknown op ${quote(op.op)}`)
   }
 
-  /** A newline arrived: `tail` completes the current line. */
-  function finishLine(tail: string): void {
-    line++
-    const text = buffer + tail
-    buffer = ''
-    if (discarding) {
-      discarding = false
-      return report('limit', 'line is too long')
+  function read(complete: Line[]): void {
+    for (const text of complete) {
+      // A refused `screen` line ends the reading part-way through a chunk.
+      if (status !== 'streaming') return
+      take(text)
     }
-    apply(text)
+  }
+
+  /** Every slider and select, in document order. */
+  function values(node: UiNode, into: [string, ControlValue][] = []): [string, ControlValue][] {
+    if (node.type === 'slider' || node.type === 'select') into.push([node.id, node.value])
+    for (const child of node.children) values(child, into)
+    return into
   }
 
   return {
     push(chunk) {
       if (typeof chunk !== 'string' || chunk === '') return commit()
-      if (status === 'done') {
-        report('closed', 'input after end() is ignored')
-        return commit()
-      }
-      let start = 0
-      for (let newline = chunk.indexOf('\n'); newline !== -1; newline = chunk.indexOf('\n', start)) {
-        finishLine(chunk.slice(start, newline))
-        start = newline + 1
-      }
-      if (!discarding) {
-        buffer += chunk.slice(start)
-        // Certainly too long, whatever follows: stop holding it.
-        if (buffer.length > LIMITS.line * 2) {
-          discarding = true
-          buffer = ''
-        }
+      if (status === 'streaming') read(lines.push(chunk))
+      else if (!refused) report('closed', 'input after end() is ignored')
+      return commit()
+    },
+
+    end(how = 'done') {
+      if (status === 'streaming') {
+        // Half a line from a stream that did not finish is no mistake of the producer's.
+        if (how === 'done') read(lines.end())
+        // The last line may itself have failed the screen.
+        if (!refused) status = how
+        dirty = true
       }
       return commit()
     },
 
-    end() {
-      if (status === 'streaming') {
-        if (buffer || discarding) finishLine('')
-        status = 'done'
+    reopen() {
+      if (status !== 'streaming') {
+        status = 'streaming'
+        refused = false
+        lines = createLineSplitter()
         dirty = true
       }
       return commit()
@@ -390,8 +449,35 @@ export function createStreamUi(): StreamUi {
       ) {
         entry.chosen = value
       }
-      if (entry && valueOf(entry) !== before) touch(entry)
-      return commit()
+      const shown = entry && valueOf(entry)
+      if (!entry || shown === before) return commit('user')
+      touch(entry)
+      const update = commit('user')
+      tell(hosts, { type: 'change', screenId, nodeId: id, value: shown! })
+      return update
+    },
+
+    press(id) {
+      const entry = entries.get(id)
+      const pressable =
+        (entry?.type === 'button' && !(entry.props as PropsOf<'button'>).disabled) ||
+        (entry?.type === 'product' && (entry.props as PropsOf<'product'>).buttonLabel !== '')
+      if (!pressable) return undefined
+      const { action } = entry.props as PropsOf<'button'>
+      const interaction: Interaction = {
+        type: 'action',
+        screenId,
+        nodeId: id,
+        action,
+        values: Object.fromEntries(values(snapshot.root)),
+      }
+      tell(hosts, interaction)
+      return interaction
+    },
+
+    onInteraction(listener) {
+      hosts.add(listener)
+      return () => void hosts.delete(listener)
     },
 
     getSnapshot: () => snapshot,

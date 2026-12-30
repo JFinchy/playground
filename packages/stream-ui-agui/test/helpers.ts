@@ -22,8 +22,8 @@ export function direct(...chunks: string[]): StreamUi {
 
 /** Everything a renderer or a test can see of a stream. The revision counts commits, so it may differ. */
 export function view(ui: StreamUi) {
-  const { status, root, diagnostics } = ui.getSnapshot()
-  return { status, root, diagnostics }
+  const { status, screenId, root, diagnostics } = ui.getSnapshot()
+  return { status, screenId, root, diagnostics }
 }
 
 export function find(node: UiNode, matches: (node: UiNode) => boolean): UiNode | undefined {
@@ -35,14 +35,14 @@ export function find(node: UiNode, matches: (node: UiNode) => boolean): UiNode |
   return undefined
 }
 
-/** Tests use ports 3800-3899. Take the first free one from a random start. */
+/** Tests use ports 3800-3849. Take the first free one from a random start. */
 export async function onFreePort<T>(listen: (port: number) => Promise<T>): Promise<T> {
-  const start = Math.floor(Math.random() * 100)
+  const start = Math.floor(Math.random() * 50)
   for (let i = 0; ; i++) {
     try {
-      return await listen(3800 + ((start + i) % 100))
+      return await listen(3800 + ((start + i) % 50))
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || i === 99) throw error
+      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || i === 49) throw error
     }
   }
 }

@@ -3,12 +3,7 @@
  * then patched from each `Update`, so focus and control state stay with it. Style it with
  * `@techstore/stream-ui/styles.css`.
  */
-import { formatCell, formatPrice, type Cell, type StreamUi, type UiNode, type Update } from '@techstore/stream-ui'
-
-export interface MountOptions {
-  /** A button or product button was pressed. `action` is wire data: match it, never run it. */
-  onAction?: (event: { id: string; action: string }) => void
-}
+import { formatCell, formatPrice, formatStatus, type Cell, type StreamUi, type UiNode, type Update } from '@techstore/stream-ui'
 
 interface View {
   el: HTMLElement
@@ -30,16 +25,13 @@ type NodeOf<K extends UiNode['type']> = Extract<UiNode, { type: K }>
 
 let mounts = 0
 
-export function mountStreamUi(container: Element, ui: StreamUi, { onAction }: MountOptions = {}): () => void {
+export function mountStreamUi(container: Element, ui: StreamUi): () => void {
   const prefix = `sui${++mounts}`
   const views = new Map<string, View>()
   const context: Context = {
     domId: (node, part) => `${prefix}-${node}-${part}`,
     setValue: (id, value) => void ui.setValue(id, value),
-    press(id) {
-      const node = ui.getNode(id)
-      if (node?.type === 'button' || node?.type === 'product') onAction?.({ id, action: node.props.action })
-    },
+    press: (id) => void ui.press(id),
   }
 
   function create(node: UiNode): View {
@@ -64,7 +56,19 @@ export function mountStreamUi(container: Element, ui: StreamUi, { onAction }: Mo
     node.children.forEach(drawTree)
   }
 
+  /** First in the root, so that nodes can still be appended after it. */
+  const note = h('p', 'sui-status', { role: 'status' })
+  function writeStatus(root: HTMLElement): void {
+    const { status } = ui.getSnapshot()
+    setAttr(root, 'data-status', status)
+    const text = formatStatus(status)
+    if (text === '') return note.remove()
+    setText(note, text)
+    if (note.parentNode !== root) root.prepend(note)
+  }
+
   function apply({ added, updated, removed }: Update): void {
+    writeStatus(rootView.el)
     for (const id of removed) {
       views.get(id)?.el.remove()
       views.delete(id)
@@ -83,6 +87,7 @@ export function mountStreamUi(container: Element, ui: StreamUi, { onAction }: Mo
   const { root } = ui.getSnapshot()
   const rootView = create(root)
   drawTree(root)
+  writeStatus(rootView.el)
   container.append(rootView.el)
   const unsubscribe = ui.subscribe(apply)
 

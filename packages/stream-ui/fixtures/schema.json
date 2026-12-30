@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "limits": {
     "line": 1000000,
     "nodes": 20000,

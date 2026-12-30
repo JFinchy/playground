@@ -1,5 +1,6 @@
 {
   "status": "done",
+  "screenId": "sales-dashboard",
   "diagnostics": [],
   "root": {
     "id": "root",

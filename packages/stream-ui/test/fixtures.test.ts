@@ -8,7 +8,7 @@ import { walk } from './helpers'
 const dir = new URL('../fixtures/', import.meta.url)
 const read = (path: string) => readFileSync(new URL(path, dir), 'utf8')
 const recordings = (existsSync(dir) ? readdirSync(dir) : [])
-  .filter((file) => file.endsWith('.json') && file !== 'schema.json')
+  .filter((file) => file.endsWith('.json') && file !== 'schema.json' && file !== 'scenarios.json')
   .sort()
   .map((file) => JSON.parse(read(file)) as Recording)
 
@@ -75,8 +75,9 @@ for (const recording of recordings) {
 
   if (name !== 'stress-catalog') {
     test(`${name}: final tree matches fixtures/expected`, () => {
-      const { status, root, diagnostics } = parse(text).getSnapshot()
-      const actual = { status, diagnostics: diagnostics.map((d) => [d.line, d.code]), root }
+      const { status, screenId, root, diagnostics } = parse(text).getSnapshot()
+      assert.equal(screenId, name)
+      const actual = { status, screenId, diagnostics: diagnostics.map((d) => [d.line, d.code]), root }
       assert.deepEqual(JSON.parse(JSON.stringify(actual)), JSON.parse(read(`expected/${name}.json`)))
     })
   }

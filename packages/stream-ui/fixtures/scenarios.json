@@ -1,0 +1,126 @@
+{
+  "scenarios": [
+    {
+      "name": "a reply revises a finished screen",
+      "steps": [
+        {
+          "push": "{\"op\":\"screen\",\"v\":1,\"id\":\"quote\"}\n{\"op\":\"add\",\"id\":\"budget\",\"type\":\"slider\",\"props\":{\"label\":\"Budget\",\"max\":2000,\"value\":800}}\n{\"op\":\"add\",\"id\":\"total\",\"type\":\"metric\",\"props\":{\"label\":\"Total\"}}\n{\"op\":\"add\",\"id\":\"buy\",\"type\":\"button\",\"props\":{\"label\":\"Buy\",\"action\":\"buy\"}}\n"
+        },
+        {
+          "end": "done"
+        },
+        {
+          "setValue": [
+            "budget",
+            9000
+          ]
+        },
+        {
+          "press": "buy"
+        },
+        {
+          "push": "{\"op\":\"add\",\"id\":\"stray\",\"type\":\"text\",\"props\":{}}\n"
+        },
+        {
+          "reopen": true
+        },
+        {
+          "push": "{\"op\":\"screen\",\"v\":1,\"id\":\"quote\"}\n{\"op\":\"set\",\"id\":\"total\",\"props\":{\"value\":1150}}\n{\"op\":\"set\",\"id\":\"budget\",\"props\":{\"value\":500}}\n"
+        },
+        {
+          "end": "done"
+        }
+      ]
+    },
+    {
+      "name": "a truncated stream drops its half line",
+      "steps": [
+        {
+          "push": "{\"op\":\"add\",\"id\":\"a\",\"type\":\"text\",\"props\":{\"text\":\"kept\"}}\n{\"op\":\"add\",\"id\":\"b\",\"ty"
+        },
+        {
+          "end": "truncated"
+        }
+      ]
+    },
+    {
+      "name": "a cancelled stream",
+      "steps": [
+        {
+          "push": "{\"op\":\"add\",\"id\":\"a\",\"type\":\"text\",\"props\":{}}\n"
+        },
+        {
+          "end": "cancelled"
+        },
+        {
+          "end": "done"
+        }
+      ]
+    },
+    {
+      "name": "a failed stream",
+      "steps": [
+        {
+          "push": "{\"op\":\"add\",\"id\":\"a\",\"type\":\"text\",\"props\":{}}\n"
+        },
+        {
+          "end": "failed"
+        }
+      ]
+    },
+    {
+      "name": "a later format version is refused",
+      "steps": [
+        {
+          "push": "{\"op\":\"add\",\"id\":\"a\",\"type\":\"text\",\"props\":{}}\n{\"op\":\"screen\",\"v\":2,\"id\":\"future\"}\n{\"op\":\"add\",\"id\":\"b\",\"type\":\"text\",\"props\":{}}\n"
+        },
+        {
+          "push": "{\"op\":\"add\",\"id\":\"c\",\"type\":\"text\",\"props\":{}}\n"
+        },
+        {
+          "end": "done"
+        }
+      ]
+    },
+    {
+      "name": "a reply for another screen is refused",
+      "steps": [
+        {
+          "push": "{\"op\":\"screen\",\"v\":1,\"id\":\"mine\"}\n{\"op\":\"add\",\"id\":\"a\",\"type\":\"text\",\"props\":{}}\n"
+        },
+        {
+          "end": "done"
+        },
+        {
+          "reopen": true
+        },
+        {
+          "push": "{\"op\":\"screen\",\"v\":1,\"id\":\"yours\"}\n{\"op\":\"add\",\"id\":\"b\",\"type\":\"text\",\"props\":{}}\n"
+        },
+        {
+          "end": "done"
+        }
+      ]
+    },
+    {
+      "name": "framing: a byte order mark, CRLF, and a last line with no newline",
+      "steps": [
+        {
+          "push": "﻿{\"op\":\"screen\",\"v\":1.0,\"id\":\"framing\"}\r\n{\"op\":\"add\","
+        },
+        {
+          "push": "\"id\":\"pick\",\"type\":\"select\",\"props\":{\"options\":[\"a\",\"b\"]}}\r\n\r\n{\"op\":\"add\",\"id\":\"t\",\"type\":\"text\"}"
+        },
+        {
+          "end": "done"
+        },
+        {
+          "setValue": [
+            "pick",
+            "b"
+          ]
+        }
+      ]
+    }
+  ]
+}

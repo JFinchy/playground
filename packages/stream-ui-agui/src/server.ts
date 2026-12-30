@@ -6,9 +6,9 @@ import type { AddressInfo } from 'node:net'
 import { EventType, PROTOCOL_VERSION, type AGUIEvent, type RunAgentInput } from '@ag-ui/core'
 import { RunAgentInputSchema } from '@ag-ui/core/schemas'
 import { EventEncoder } from '@ag-ui/encoder'
-import { replay, type Clock, type Playback, type Recording } from '@techstore/stream-ui'
+import { FORMAT_VERSION, replay, type Clock, type Playback, type Recording } from '@techstore/stream-ui'
 import { createEncoder } from './encode'
-import { readInteraction, type Interaction } from './protocol'
+import { readInteraction, type AgUiInteraction } from './protocol'
 
 export const FIXTURES = ['product-advisor', 'sales-dashboard', 'messy', 'stress-catalog']
 const MAX_BODY = 1_000_000
@@ -21,7 +21,7 @@ export interface AgUiServerOptions {
   /** Replay speed when the request does not say: 2 is twice as fast, `Infinity` leaves no gaps. */
   speed?: number
   clock?: Clock
-  onInteraction?: (interaction: Interaction, input: RunAgentInput) => void
+  onInteraction?: (interaction: AgUiInteraction, input: RunAgentInput) => void
   onRunEnd?: (runId: string, how: RunEnd) => void
 }
 
@@ -59,11 +59,16 @@ async function bodyOf(request: IncomingMessage): Promise<string | undefined> {
   return size <= MAX_BODY ? Buffer.concat(parts).toString('utf8') : undefined
 }
 
-/** The screen that answers an interaction, so that the round trip can be seen. */
-function replyTo(interaction: Interaction): string {
+/** What answers an interaction: a line on the same screen, so that the round trip can be seen. */
+function replyTo(interaction: AgUiInteraction): string {
   const what =
     interaction.type === 'change' ? `${interaction.nodeId} = ${interaction.value}` : `${interaction.action} from ${interaction.nodeId}`
-  return JSON.stringify({ op: 'add', id: 'reply', type: 'text', props: { variant: 'caption', text: `Received: ${what}` } }) + '\n'
+  const { screenId } = interaction
+  const ops = [
+    ...(screenId ? [{ op: 'screen', v: FORMAT_VERSION, id: screenId }] : []),
+    { op: 'add', id: 'reply', type: 'text', props: { variant: 'caption', text: `Received: ${what}` } },
+  ]
+  return ops.map((op) => JSON.stringify(op) + '\n').join('')
 }
 
 export async function createAgUiServer({
@@ -76,11 +81,12 @@ export async function createAgUiServer({
 }: AgUiServerOptions = {}): Promise<AgUiServer> {
   const active = new Set<ActiveRun>()
 
-  function stream(response: ServerResponse, input: RunAgentInput, play: Recording | Interaction, speed: number): void {
+  function stream(response: ServerResponse, input: RunAgentInput, play: Recording | AgUiInteraction, speed: number): void {
     const { threadId, runId } = input
     const sse = new EventEncoder()
     const send = (event: AGUIEvent) => void response.write(sse.encodeSSE(event))
-    const screen = createEncoder(`ui-${runId}`)
+    // A reply writes into the screen the user was looking at.
+    const screen = createEncoder('chunks' in play ? `ui-${runId}` : play.surfaceId)
     let playback: Playback | undefined
 
     /** Close the run once: with a terminal event, unless there is no one left to read it. */
@@ -104,7 +110,8 @@ export async function createAgUiServer({
     response.on('close', () => finish('disconnected'))
     active.add(run)
     send({ type: EventType.RUN_STARTED, threadId, runId, protocolVersion: PROTOCOL_VERSION })
-    send(screen.open())
+    // `replace: false` leaves a screen the client already has as it is.
+    send({ ...screen.open(), ...(!('chunks' in play) && { replace: false }) })
 
     const sink = {
       push: (chunk: string) => screen.push(chunk).forEach(send),
@@ -134,7 +141,7 @@ export async function createAgUiServer({
     const body = await bodyOf(request)
     if (body === undefined) return refuse(response, 413, 'run input is too large')
     let input: RunAgentInput
-    let interaction: Interaction | undefined
+    let interaction: AgUiInteraction | undefined
     try {
       input = RunAgentInputSchema.parse(JSON.parse(body)) as RunAgentInput
       interaction = readInteraction(input.forwardedProps)

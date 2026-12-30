@@ -1,76 +1,77 @@
 {
   "status": "done",
+  "screenId": "messy",
   "diagnostics": [
-    [
-      1,
-      "invalid-json"
-    ],
     [
       2,
       "invalid-json"
     ],
     [
-      4,
+      3,
       "invalid-json"
     ],
     [
       5,
+      "invalid-json"
+    ],
+    [
+      6,
       "unknown-type"
     ],
     [
-      7,
+      8,
       "invalid-prop"
-    ],
-    [
-      7,
-      "unknown-prop"
     ],
     [
       8,
-      "unknown-parent"
+      "unknown-prop"
     ],
     [
       9,
-      "duplicate-id"
+      "unknown-parent"
     ],
     [
       10,
-      "unknown-op"
+      "duplicate-id"
     ],
     [
       11,
-      "invalid-prop"
+      "unknown-op"
     ],
     [
       12,
+      "invalid-prop"
+    ],
+    [
+      13,
       "unknown-id"
     ],
     [
-      13,
+      14,
       "invalid-prop"
     ],
     [
-      13,
-      "invalid-prop"
-    ],
-    [
-      15,
-      "invalid-prop"
-    ],
-    [
-      15,
+      14,
       "invalid-prop"
     ],
     [
       16,
-      "not-an-object"
+      "invalid-prop"
+    ],
+    [
+      16,
+      "invalid-prop"
     ],
     [
       17,
-      "invalid-json"
+      "not-an-object"
     ],
     [
       18,
+      "invalid-json"
+    ],
+    [
+      19,
       "invalid-json"
     ]
   ],

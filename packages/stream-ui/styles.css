@@ -49,6 +49,13 @@
   gap: 16px;
 }
 
+.sui-status {
+  padding: 8px 12px;
+  border: 1px solid var(--sui-negative);
+  border-radius: var(--sui-radius);
+  color: var(--sui-negative);
+}
+
 .sui-layout {
   display: flex;
   flex-direction: column;

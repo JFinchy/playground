@@ -1,15 +1,22 @@
 /** Consume a run with the reference AG-UI client, and send interactions back. */
 import { HttpAgent, type HttpAgentFetchFn } from '@ag-ui/client'
 import { EventType } from '@ag-ui/core'
-import type { StreamUi, UiNode } from '@techstore/stream-ui'
+import type { EndStatus, Interaction } from '@techstore/stream-ui'
 import { createReceiver, type Receiver, type ReceiverOptions } from './decode'
-import { ACTIVITY_TYPE, FORWARDED_KEY, type ControlValue, type Interaction } from './protocol'
+import { ACTIVITY_TYPE, FORWARDED_KEY, type AgUiInteraction } from './protocol'
 
-/**
- * How a run ended. `aborted` is our own doing, `truncated` is a stream that stopped with
- * no terminal event; after either, and after `cancelled`, the screen is still `streaming`.
- */
+/** How a run ended. `aborted` is our own doing, `truncated` is a stream that stopped with no terminal event. */
 export type Outcome = 'success' | 'cancelled' | 'interrupt' | 'aborted' | 'truncated' | 'error'
+
+/** The status a run leaves on the screens it was writing. */
+const STATUS: Record<Outcome, EndStatus> = {
+  success: 'done',
+  interrupt: 'done',
+  cancelled: 'cancelled',
+  aborted: 'cancelled',
+  truncated: 'truncated',
+  error: 'failed',
+}
 
 export interface RunResult {
   readonly outcome: Outcome
@@ -30,47 +37,16 @@ export interface Client {
   readonly receiver: Receiver
   run(): RunHandle
   /**
-   * The user changed a slider or select (give `value`), or pressed a button. The change is
-   * applied to the store and sent as a new run. Throws if the screen does not allow it.
+   * Send what a screen's store reported through `onInteraction`, as a new run. The reply updates
+   * that screen. Throws if the client has no such screen.
    */
-  interact(surfaceId: string, nodeId: string, value?: ControlValue): RunHandle
+  send(surfaceId: string, interaction: Interaction): RunHandle
 }
 
 export interface ClientOptions extends ReceiverOptions {
   url: string
   threadId?: string
   fetch?: HttpAgentFetchFn
-}
-
-function controls(node: UiNode, into: [string, ControlValue][] = []): [string, ControlValue][] {
-  if (node.type === 'slider' || node.type === 'select') into.push([node.id, node.value])
-  for (const child of node.children) controls(child, into)
-  return into
-}
-
-/** Check the interaction against the screen, apply it, and say what to send. */
-function interactionOn(ui: StreamUi, surfaceId: string, nodeId: string, value: ControlValue | undefined): Interaction {
-  const node = ui.getNode(nodeId)
-  if (!node) throw new Error(`no node "${nodeId}" on "${surfaceId}"`)
-  switch (node.type) {
-    case 'slider':
-      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`slider "${nodeId}" needs a number`)
-      break
-    case 'select':
-      if (typeof value !== 'string' || (value !== '' && !node.props.options.some((option) => option.value === value))) {
-        throw new Error(`"${String(value)}" is not an option of select "${nodeId}"`)
-      }
-      break
-    case 'button':
-    case 'product':
-      if (node.type === 'button' && node.props.disabled) throw new Error(`button "${nodeId}" is disabled`)
-      return { type: 'action', surfaceId, nodeId, action: node.props.action, values: Object.fromEntries(controls(ui.getSnapshot().root)) }
-    default:
-      throw new Error(`a ${node.type} cannot be interacted with`)
-  }
-  ui.setValue(nodeId, value)
-  // What the control shows now: a slider value is clamped into its range.
-  return { type: 'change', surfaceId, nodeId, value: (ui.getNode(nodeId) as typeof node).value }
 }
 
 export function createClient({ url, threadId = crypto.randomUUID(), fetch, onSurface }: ClientOptions): Client {
@@ -110,9 +86,12 @@ export function createClient({ url, threadId = crypto.randomUUID(), fetch, onSur
         // A connection that breaks throws a TypeError. Anything else is a refused request or a stream
         // that breaks the protocol, which fails the run even after it reported success.
         const rejected = failure && !aborted && (!(failure instanceof TypeError) || !started)
-        if (rejected) return { outcome: 'error', message: failure!.message, surfaceIds }
-        if (terminal) return { ...terminal, surfaceIds }
-        return { outcome: aborted ? 'aborted' : 'truncated', surfaceIds }
+        const result: RunResult = rejected
+          ? { outcome: 'error', message: failure!.message, surfaceIds }
+          : { ...(terminal ?? { outcome: aborted ? 'aborted' : 'truncated' }), surfaceIds }
+        // Does nothing if a terminal event already closed the run.
+        run.close(STATUS[result.outcome])
+        return result
       })
 
     return { runId, done, abort: () => abortController.abort() }
@@ -121,10 +100,10 @@ export function createClient({ url, threadId = crypto.randomUUID(), fetch, onSur
   return {
     receiver,
     run: () => start({}),
-    interact(surfaceId, nodeId, value) {
-      const ui = receiver.surfaces.get(surfaceId)
-      if (!ui) throw new Error(`no surface "${surfaceId}"`)
-      return start({ [FORWARDED_KEY]: { interaction: interactionOn(ui, surfaceId, nodeId, value) } })
+    send(surfaceId, interaction) {
+      if (!receiver.surfaces.has(surfaceId)) throw new Error(`no surface "${surfaceId}"`)
+      const sent: AgUiInteraction = { ...interaction, surfaceId }
+      return start({ [FORWARDED_KEY]: { interaction: sent } })
     },
   }
 }
