@@ -2,6 +2,13 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// Model types for api-graphql's Pothos schema.
+generator pothos {
+  provider     = "prisma-pothos-types"
+  clientOutput = "@techstore/db"
+  output       = "../../../apps/api-graphql/src/generated/pothos-types.ts"
+}
+
 datasource db {
   provider = "sqlite"
   url      = "file:./dev.db"

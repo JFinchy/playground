@@ -27,14 +27,15 @@ export function summarize(values: (number | undefined)[]): Summary | undefined {
 export const beats = (a: Summary, b: Summary) => a.max < b.min;
 
 /**
- * Orders subjects by median and groups them: a new group starts only when an
- * app's fastest run is slower than the slowest run of everything in the group
- * before it. Within a group no claim is made.
+ * Groups subjects whose ranges overlap, directly or through others, fastest
+ * group first: `<` between two groups holds for every run of every pair. Within
+ * a group (listed by median) no claim is made.
  */
 export function tiers(summaries: Record<string, Summary | undefined>): string[][] {
   const known = Object.entries(summaries)
     .filter((e): e is [string, Summary] => !!e[1])
-    .sort((a, b) => a[1].median - b[1].median);
+    // By fastest run, so overlapping ranges are always met while their group is still last.
+    .sort((a, b) => a[1].min - b[1].min);
   const out: { names: string[]; max: number }[] = [];
   for (const [name, s] of known) {
     const last = out[out.length - 1];
@@ -45,7 +46,7 @@ export function tiers(summaries: Record<string, Summary | undefined>): string[][
       out.push({ names: [name], max: s.max });
     }
   }
-  return out.map((t) => t.names);
+  return out.map((t) => t.names.sort((a, b) => summaries[a]!.median - summaries[b]!.median));
 }
 
 /** "next ≈ solid < react": `≈` within a group, `<` between groups. */

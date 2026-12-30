@@ -5,15 +5,16 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsup src/index.ts --format esm --clean",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "graphql": "^17.0.2",
-    "graphql-yoga": "^5.18.0",
     "@pothos/core": "^4.12.0",
-    "@pothos/plugin-prisma": "^4.14.0",
+    "@pothos/plugin-prisma": "~4.12.0",
     "@techstore/db": "workspace:*",
-    "@techstore/types": "workspace:*"
+    "@techstore/types": "workspace:*",
+    "graphql": "^17.0.2",
+    "graphql-yoga": "^5.18.0"
   },
   "devDependencies": {
     "@types/node": "^24",

@@ -27,6 +27,8 @@ jobs:
       - run: pnpm --filter @techstore/db generate
       # web-leptos and web-gpui need Rust + trunk; they are checked in the jobs below.
       - run: pnpm turbo run build lint typecheck --filter='!web-leptos' --filter='!web-gpui'
+      # Unit tests for the measurement harness and for how the repo is wired.
+      - run: pnpm --filter e2e test
 
   rust:
     name: Check web-leptos (Rust/WASM)
