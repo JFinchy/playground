@@ -19,5 +19,7 @@ export default defineConfig({
     command: `pnpm exec vite --port ${port}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
+    // Ports nothing listens on: `tests/embedded.spec.ts` answers for the harnesses itself.
+    env: { LEPTOS_HARNESS_PORT: '3698', PHOENIX_HARNESS_PORT: '3798' },
   },
 })

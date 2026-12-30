@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
+import { refusal } from '../src/harnesses'
 import { cls, order, percentile, range, verdict, type Shift } from './stats'
 
 const { values: args } = parseArgs({
@@ -32,6 +33,11 @@ const throttle = Number(args.throttle)
 const fixtures = args.fixtures.split(',')
 const port = Number(args.port)
 const renderers = args.renderers.split(',')
+const refused = refusal(renderers)
+if (refused) {
+  console.error(refused)
+  process.exit(1)
+}
 
 type Renderer = string
 

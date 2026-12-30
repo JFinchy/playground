@@ -8,8 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests scripts --max-warnings 0",
+    "lint": "eslint src tests native scripts --max-warnings 0",
     "test": "tsx --test \"scripts/**/*.test.ts\" && playwright test",
+    "test:native": "playwright test --config playwright.native.config.ts",
     "bench": "tsx scripts/bench.ts"
   },
   "dependencies": {

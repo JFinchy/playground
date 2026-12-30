@@ -2,6 +2,10 @@
 //! drive the store through `window.lab`.
 //!
 //!   ?fixture=<name>  ?speed=0.25|…|max  ?autoplay=0  ?mount=0
+//!
+//! `?embed=<origin>` is for a page of that origin which shows this one in a frame, as
+//! `apps/gen-ui-lab` does (its `src/embed.ts` has the protocol): the header is hidden, the status
+//! and actions are posted to it, and it drives Speed and Replay.
 
 use gloo_timers::callback::Timeout;
 use js_sys::{Function, Object, Reflect};
@@ -59,6 +63,23 @@ struct Page {
     started: Cell<bool>,
 }
 
+/// The origin of the page embedding this one, if `?embed=` named one.
+fn host() -> Option<String> {
+    let query = window().location().search().unwrap_or_default();
+    web_sys::UrlSearchParams::new_with_str(&query).ok()?.get("embed")
+}
+
+/// Tell the embedding page, and only a page of the origin it gave.
+fn post(mut message: Value) {
+    let (Some(host), Ok(Some(parent))) = (host(), window().parent()) else {
+        return;
+    };
+    message["from"] = "stream-ui-harness".into();
+    let message = js_sys::JSON::parse(&message.to_string()).expect("JSON");
+    // Fails only for an origin that is not one, and then nobody is listening.
+    let _ = parent.post_message(&message, &host);
+}
+
 fn show_status(page: &Page) {
     let (snapshot, next) = {
         let run = page.run.borrow();
@@ -72,6 +93,13 @@ fn show_status(page: &Page) {
         snapshot.diagnostics.len()
     );
     element::<web_sys::HtmlElement>("status").set_text_content(Some(&text));
+    post(json!({
+        "type": "state",
+        "status": snapshot.status.as_str(),
+        "fed": next,
+        "total": page.chunks.len(),
+        "diagnostics": snapshot.diagnostics.len(),
+    }));
 }
 
 fn new_run(mount: bool) -> Run {
@@ -81,6 +109,7 @@ fn new_run(mount: bool) -> Run {
     let listening = vec![ui.on_interaction(move |interaction| {
         sink.borrow_mut().push(interaction.to_json());
         if let Interaction::Action { node_id, action, .. } = interaction {
+            post(json!({ "type": "action", "nodeId": node_id, "action": action }));
             let known = if KNOWN_ACTIONS.contains(&action.as_str()) {
                 ""
             } else {
@@ -152,6 +181,41 @@ fn replay(page: &Rc<Page>) {
     }
     show_status(page);
     schedule(page.clone());
+}
+
+/// Take `{type: "speed"}` and `{type: "replay"}` from the embedding page.
+fn listen(page: &Rc<Page>, host: String) {
+    let page = page.clone();
+    let heard = Closure::<dyn Fn(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
+        let parent = window().parent().ok().flatten().map(JsValue::from);
+        if event.origin() != host || event.source().map(JsValue::from) != parent {
+            return;
+        }
+        let field = |name: &str| Reflect::get(&event.data(), &name.into()).ok().and_then(|v| v.as_string());
+        match field("type").as_deref() {
+            Some("replay") => replay(&page),
+            Some("speed") => {
+                let Some(speed) = field("speed") else { return };
+                let select: web_sys::HtmlSelectElement = element("speed");
+                select.set_value(&speed);
+                if select.value().is_empty() {
+                    select.set_value("1");
+                }
+                // The chunk being waited for is timed again, at the new speed.
+                let playing = {
+                    let run = page.run.borrow();
+                    run.timer.is_some() && run.ui.snapshot().status.as_str() == "streaming"
+                };
+                if playing {
+                    schedule(page.clone());
+                }
+            }
+            _ => {}
+        }
+    });
+    window()
+        .add_event_listener_with_callback("message", heard.into_js_value().unchecked_ref())
+        .expect("window");
 }
 
 /// `window.lab`: the store by hand, with JSON as text.
@@ -288,6 +352,14 @@ fn main() {
     let click = Closure::<dyn Fn()>::new(move || replay(&again));
     element::<web_sys::HtmlElement>("replay").set_onclick(Some(click.into_js_value().unchecked_ref()));
 
+    if let Some(host) = host() {
+        let body = document().body().expect("a body");
+        body.set_class_name("embedded");
+        // The page around the frame has a `main` too, and two landmarks of a kind need names.
+        let stage: web_sys::Element = element("stage");
+        stage.set_attribute("aria-label", "Leptos screen").expect("an attribute");
+        listen(&page, host);
+    }
     show_status(&page);
     expose(&page);
     if params.get("autoplay").as_deref() != Some("0") {

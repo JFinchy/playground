@@ -6,6 +6,9 @@
  *   browser  depends on Playwright: needs Chromium
  *   node     everything else
  *
+ * A package in another group whose `test` needs no toolchain, but which has tests that do, names
+ * them `test:native`: they run with the native group.
+ *
  *   pnpm test:node | test:browser | test:native     (`pnpm test` is node + browser)
  *
  * One package at a time: several suites listen on fixed, overlapping ports.
@@ -43,28 +46,40 @@ export async function groupOf(dir: string): Promise<Group | undefined> {
   return deps["@playwright/test"] || deps.playwright ? "browser" : "node";
 }
 
+/** The turbo tasks to run for some groups, and the packages to run each one in. */
+export async function turboRuns(wanted: readonly string[]) {
+  const runs = { test: [] as string[], "test:native": [] as string[] };
+  for (const dir of await packageDirs()) {
+    const group = await groupOf(dir);
+    const { name, scripts } = await manifestOf(dir);
+    if (group && wanted.includes(group)) runs.test.push(name);
+    if (scripts?.["test:native"] && wanted.includes("native")) runs["test:native"].push(name);
+  }
+  return Object.entries(runs).flatMap(([task, names]) => (names.length ? [{ task, names }] : []));
+}
+
 async function main(wanted: string[]) {
   const unknown = wanted.filter((group) => !(GROUPS as readonly string[]).includes(group));
   if (!wanted.length || unknown.length) {
     console.error(`usage: test-groups.ts <${GROUPS.join("|")}>...`);
     process.exit(2);
   }
-  const names = [];
-  for (const dir of await packageDirs()) {
-    const group = await groupOf(dir);
-    if (group && wanted.includes(group)) names.push((await manifestOf(dir)).name as string);
-  }
-  if (!names.length) {
+  const runs = await turboRuns(wanted);
+  if (!runs.length) {
     console.log(`No package in ${wanted.join(", ")} has tests.`);
     return;
   }
-  // Loose env mode: turbo's strict mode would strip REQUIRE_RUST, CARGO_HOME and the like.
-  const { status } = spawnSync(
-    "pnpm",
-    ["exec", "turbo", "run", "test", "--concurrency=1", "--continue", "--env-mode=loose", ...names.map((n) => `--filter=${n}`)],
-    { cwd: ROOT, stdio: "inherit" },
-  );
-  process.exit(status ?? 1);
+  let failed = 0;
+  for (const { task, names } of runs) {
+    // Loose env mode: turbo's strict mode would strip REQUIRE_RUST, CARGO_HOME and the like.
+    const { status } = spawnSync(
+      "pnpm",
+      ["exec", "turbo", "run", task, "--concurrency=1", "--continue", "--env-mode=loose", ...names.map((n) => `--filter=${n}`)],
+      { cwd: ROOT, stdio: "inherit" },
+    );
+    failed ||= status ?? 1;
+  }
+  process.exit(failed);
 }
 
 if (process.argv[1] === import.meta.filename) await main(process.argv.slice(2));

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Frame, type Page } from '@playwright/test'
 
 export const RENDERERS = ['react', 'vanilla', 'solid', 'svelte'] as const
 export type Renderer = (typeof RENDERERS)[number]
@@ -46,10 +46,11 @@ export async function feedUntil(page: Page, selector: string): Promise<void> {
 /**
  * What a user or assistive technology can perceive or operate, as data: tags, classes, ARIA,
  * control state and text. Hidden elements are left out and generated ids are replaced by what
- * they point at, which is all that two renderers may differ in.
+ * they point at, which is all that two renderers may differ in. `ignore` names further attributes
+ * to leave out, such as a harness's event bindings.
  */
-export function semantics(page: Page): Promise<unknown> {
-  return page.evaluate(() => {
+export function semantics(page: Page | Frame, ignore?: RegExp): Promise<unknown> {
+  return page.evaluate((ignored) => {
     const textOf = (ids: string) =>
       ids
         .split(' ')
@@ -60,6 +61,7 @@ export function semantics(page: Page): Promise<unknown> {
       const out: Record<string, unknown> = { tag: element.tagName.toLowerCase() }
       for (const { name, value } of element.attributes) {
         if (name === 'id' || name === 'value' || name === 'selected' || name === 'hidden') continue
+        if (ignored && new RegExp(ignored).test(name)) continue
         if (name === 'aria-labelledby' || name === 'aria-describedby') out[name] = textOf(value)
         else if (name === 'for') out.for = document.getElementById(value)?.tagName ?? '(missing)'
         else if (name === 'class') out.class = value.split(' ').sort().join(' ')
@@ -90,6 +92,6 @@ export function semantics(page: Page): Promise<unknown> {
       return out
     }
 
-    return read(document.querySelector('#stage > .sui')!)
-  })
+    return read(document.querySelector('#stage .sui')!)
+  }, ignore?.source)
 }
