@@ -55,24 +55,25 @@ element tree each frame it draws and paints it.
 
 ## Measurements
 
-Release build, measured 2026-12-10 on an Apple Silicon laptop, headless Chromium from
+Release build, measured 2026-12-29 on an Apple Silicon laptop, headless Chromium from
 Playwright 1.62. Script: `e2e/scripts/gpui-probe.ts`.
 
 ### Download size
 
 | File | raw | gzip -9 |
 | --- | ---: | ---: |
-| `web-gpui_bg.wasm` | 10,234 KB | 4,129 KB |
-| &nbsp;&nbsp;of which the five embedded Inter TTFs | 2,082 KB | 999 KB |
+| `web-gpui_bg.wasm` | 8,716 KB | 3,355 KB |
+| &nbsp;&nbsp;of which the five embedded Inter TTFs | 520 KB | 229 KB |
 | `web-gpui.js` (wasm-bindgen glue) | 165 KB | 24 KB |
 | `index.html` | 1 KB | 1 KB |
-| **Total** | **10,400 KB** | **4,154 KB** |
+| **Total** | **8,882 KB** | **3,380 KB** |
 
-About 20x web-leptos (206 KB gzip). Without the fonts the code alone is about 8.2 MB raw
+About 16x web-leptos (206 KB gzip). Without the fonts the code alone is about 8.2 MB raw
 and 3.1 MB gzip: GPUI, wgpu (WebGPU and a WebGL2 backend), cosmic-text and its shaper,
 the `image` decoders, resvg for SVG, and Taffy. The fonts are a cost no DOM app pays:
-the canvas cannot use the system font, so every glyph ships with the app. Subsetting
-Inter to Latin would save most of the font megabyte (not done here: see below).
+the canvas cannot use the system font, so every glyph ships with the app. They are cut to
+Latin (`assets/fonts/subset.sh`), which took them from 999 KB to 229 KB gzip; a character
+outside that set, such as one typed into the promo field, will not draw.
 
 ### Time to first frame
 
@@ -82,14 +83,14 @@ Marks are set from inside the app on the animation frame after GPUI's render
 
 | | WebGPU | WebGL2 fallback |
 | --- | ---: | ---: |
-| `.wasm` downloaded | 40 (29–104) | 37 (27–67) |
-| First frame (header, "Loading products...") | 116 (107–235) | 208 (197–271) |
-| First frame with the 50 products laid out | 213 (184–364) | 1,479 (1,448–1,797) |
-| Add click (by coordinates) to the next frame | 16 (14–27) | 88 (15–97) |
+| `.wasm` downloaded | 28 (24–71) | 27 (22–82) |
+| First frame (header, "Loading products...") | 101 (99–203) | 193 (189–246) |
+| First frame with the 50 products laid out | 172 (167–333) | 1,421 (1,404–1,473) |
+| Add click (by coordinates) to the next frame | 14 (13–26) | 86 (13–150) |
 
 For scale, web-vanilla's production FCP is 44 ms and its LCP 80 ms in the README bench.
 On localhost the download is nearly free, so most of the WebGPU number is compiling and
-instantiating 10 MB of WASM plus GPU setup. Over a real network the 4 MB gzip download
+instantiating 8.7 MB of WASM plus GPU setup. Over a real network the 3.4 MB gzip download
 comes first. The WebGL2 path takes over a second longer to the products frame; the
 probe does not say where (shader compilation through ANGLE is the likely suspect). The
 click column includes Playwright's own round trips, so read it as an upper bound.
@@ -161,31 +162,40 @@ and colours, drawer width, rows, footer and backdrop all line up. The difference
   placeholders for images the browser had not decoded yet.
 - Glyph rasterisation is GPUI's (cosmic-text + swash), not the browser's, so anti-aliasing
   differs everywhere. A pixel diff against the other apps will never reach the parity
-  job's 2% threshold on text-heavy regions; #25's "pixel-only parity" step needs its own
-  tolerance or masks.
+  job's 2% threshold on text-heavy regions; which is why `pnpm parity:canvas`
+  compares averaged blocks instead.
+
+## Parity and benchmarks
+
+`pnpm parity:canvas --check` compares this app with web-vanilla on the home page, open
+cart and product page, averaging 8x8 blocks first so that font differences wash out. On
+2026-12-29: 0.8%, 0.5% and 0.9% of blocks differ (limit 1.5%). Its first run found the
+product page's description 13px off and its image 3px high: web-vanilla writes
+`prose prose-sm` there with no typography plugin, so it is plain 16px text.
+
+`pnpm bench:frames` times every app from screencast frames. Same day, 7 rounds: products
+on screen in 182 ms (web-vanilla 59 ms), press to cart badge in 19 ms (web-vanilla 16 ms,
+ranges overlap). Table in the [root README](../../README.md#on-screen-every-app-canvas-included-pnpm-benchframes).
 
 ## What was hard, and what didn't work
 
 - **Published 0.3.0 is not `main`.** GPUI's repo already draws variable fonts at their
   named weights, but the released `gpui_renderer_wgpu` 0.3.0 draws a variable face at its
   default weight only. The first build used `InterVariable.ttf` (859 KB) and every bold
-  label came out regular. The app now embeds five static weights (2 MB).
+  label came out regular. The app now embeds five static weights (520 KB, cut to Latin).
 - **Rust 1.100.** `gpui-macros` 0.3.0 uses `str::trim_prefix`, unstable on Rust 1.97 (the
   local default). Hence the per-app `rust-toolchain.toml` and the pinned CI toolchain.
 - **No text input widget.** GPUI ships none; its `input.rs` example is about 900 lines
   built on `EntityInputHandler`. The promo field here is a focusable div with an `on_key_down`
   handler: typing, Backspace and Enter work; no cursor movement, selection, paste or IME
   composition.
-- **No font subsetting.** Running `pyftsubset` (fonttools, via `uvx`) to cut Inter to
-  Latin was blocked in this session's sandbox, so the fonts ship whole. That is the
-  cheapest size win left (roughly 1 MB raw, 0.8 MB gzip).
 - **API churn.** `cx.open_window` returns a `Task` in 0.3 (most snippets online show the
   older synchronous `Result`). Docs.rs for 0.3.0 is the only reliable reference.
 - **Animations are manual.** There is no CSS transition; the drawer slide is a
   `with_animation` keyed on an open/close counter so it restarts on each toggle.
 - **Not measured:** memory, frame time while scrolling, a desktop build, the
   multithreaded web build.
-- **Harness:** the app is deliberately not in `e2e/apps.ts`, because the parity job would
-  probe its DOM and fail. The compare page's `postMessage` bridge and the devtools
-  overlay (both DOM `MutationObserver` based) are not wired in either; they would see
-  nothing.
+- **Harness:** the app is not in `APPS` in `e2e/apps.ts`, because the DOM parity job and
+  the DOM benchmarks would find nothing. It is in `CANVAS_APPS`, for the two tools below.
+  The compare page's `postMessage` bridge and the devtools overlay (both DOM
+  `MutationObserver` based) are not wired in; they would see nothing.

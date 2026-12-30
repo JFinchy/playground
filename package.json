@@ -16,6 +16,8 @@
     "test:visual": "pnpm --filter e2e test:visual",
     "test:visual:update": "pnpm --filter e2e test:visual:update",
     "contact-sheet": "pnpm --filter e2e contact-sheet",
+    "parity:canvas": "pnpm --filter e2e parity:canvas",
+    "bench:frames": "pnpm --filter e2e bench:frames",
     "parity": "pnpm --filter e2e parity",
     "strategies": "pnpm --filter e2e strategies",
     "style-lab": "pnpm --filter e2e style-lab",

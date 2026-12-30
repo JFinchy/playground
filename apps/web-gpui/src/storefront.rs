@@ -505,7 +505,9 @@ impl Storefront {
                     .child(
                         div()
                             .id("back")
-                            .mb_6()
+                            // 24px, plus the 3px a browser leaves under an
+                            // inline-block link for the line's descenders.
+                            .mb(px(27.))
                             .tw_sm()
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(rgb(BLUE_600))
@@ -554,11 +556,12 @@ impl Storefront {
                                     )
                                     .child(
                                         div()
+                                            // The DOM apps say `prose prose-sm` here with no
+                                            // typography plugin, so it is plain body text.
                                             .mb_8()
                                             .flex()
                                             .flex_col()
-                                            .gap_4()
-                                            .tw_text(14., 24.)
+                                            .tw_base()
                                             .text_color(rgb(GRAY_600))
                                             .child(p.description.clone())
                                             .child(format!("Stock: {}", p.stock)),

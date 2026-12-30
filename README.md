@@ -85,7 +85,7 @@ flowchart LR
 | `web-leptos` | [4004](http://localhost:4004) | Rust/WASM (Leptos 0.6), served by `trunk`, Tailwind compiled at build time |
 | `web-phoenix` | [4005](http://localhost:4005) | Phoenix 1.8 + LiveView, Ecto on the Prisma SQLite file |
 | `web-vanilla` | [4007](http://localhost:4007) | No framework: plain TypeScript and hand-written DOM updates, the benchmark baseline |
-| `web-gpui` | [4008](http://localhost:4008) | GPUI (Zed's Rust UI framework) as WASM: no DOM, painted into one canvas via WebGPU/WebGL2. Experimental, not in parity or bench yet ([README](apps/web-gpui/README.md)) |
+| `web-gpui` | [4008](http://localhost:4008) | GPUI (Zed's Rust UI framework) as WASM: no DOM, painted into one canvas via WebGPU/WebGL2. Experimental: only the screen-based tools can see it (`pnpm parity:canvas`, `pnpm bench:frames`) ([README](apps/web-gpui/README.md)) |
 | `web-compare` | [4006](http://localhost:4006) | All six storefronts side by side, driven together (plain TypeScript) |
 | `style-lab` | [4009](http://localhost:4009) | One storefront, eight styling engines: `ENGINE=panda pnpm --filter style-lab dev` ([comparison](#styling-engines-pnpm-style-lab)) |
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
@@ -473,6 +473,35 @@ How they differ to work with (from each tool's design; not measured):
 | StyleX | Yes | `defineVars`, `createTheme` | function styles, compiled to CSS variables |
 | CSS Modules, plain CSS | No | CSS custom properties | CSS variable or `style` |
 | Emotion | Yes (object styles) | JavaScript or CSS variables | pass it in |
+
+### On screen: every app, canvas included (`pnpm bench:frames`)
+
+The other benchmarks read the DOM, which GPUI does not have. This one reads only Chrome's
+screencast frames, so all eight apps are measured the same way: how long until the first
+product's Add button is on screen, and how long from a press on it until the cart badge is.
+
+Production build, localhost, images stubbed, headless Chromium with WebGPU, 2026-12-29,
+7 rounds, median (fastest–slowest). Frames are about 8 ms apart.
+
+| App | Products on screen, ms | Press to badge on screen, ms |
+| --- | ---: | ---: |
+| `web-vanilla` | 59 (55–62) | 16 (9–23) |
+| `web-phoenix` | 60 (59–92) | 24 (23–27) |
+| `web-leptos` | 69 (66–83) | 19 (18–22) |
+| `web-solid` | 69 (68–71) | 15 (10–23) |
+| `web-svelte` | 75 (73–82) | 17 (14–20) |
+| `web-next` | 82 (76–88) | 21 (11–25) |
+| `web-gpui` | 182 (180–192) | 19 (12–30) |
+| `web-react` | 300 (298–311) | 23 (11–30) |
+
+- **No app answers a press measurably faster than another**, canvas or DOM.
+- **GPUI's cost is the start**: it compiles 8.7 MB of WASM (3.4 MB gzip, which localhost
+  hides) and sets up the GPU before it can draw. Without WebGPU it takes about 1.4 s.
+- **The press is fired from inside the page.** An automated mouse click makes headless
+  Chromium hold a DOM page's next frame for about 40 ms. GPUI cancels `pointerdown` and
+  does not pay it: with real clicks web-vanilla read about 50 ms against GPUI's 15–20.
+- Server-rendered apps paint their buttons before they respond; the first column is paint,
+  not interactivity.
 
 ### Scaling: 50, 500 and 5,000 cards
 

@@ -8,6 +8,8 @@
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
     "contact-sheet": "tsx scripts/contact-sheet.ts",
+    "parity:canvas": "tsx scripts/canvas-parity.ts",
+    "bench:frames": "tsx scripts/frames.ts",
     "parity": "tsx scripts/parity.ts",
     "strategies": "tsx scripts/strategies.ts",
     "style-lab": "tsx scripts/style-lab.ts",
