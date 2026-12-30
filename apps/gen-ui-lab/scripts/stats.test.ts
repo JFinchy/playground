@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cls, percentile, range, verdict } from './stats'
+import { cls, order, percentile, range, verdict } from './stats'
 
 test('CLS is the worst session window, not the sum of all shifts', () => {
   const shifts = [
@@ -28,10 +28,20 @@ test('a percentile is taken by nearest rank', () => {
   assert.equal(percentile([10, 20, 30, 40], 0.95), 40)
 })
 
-test('a difference is called only when the ranges do not overlap', () => {
-  assert.equal(verdict({ react: [10, 12], vanilla: [13, 15] }), 'react lower')
-  assert.equal(verdict({ react: [13, 15], vanilla: [10, 12] }), 'vanilla lower')
+test('a renderer is called lower than another only when their ranges do not overlap', () => {
+  assert.equal(verdict({ react: [10, 12], vanilla: [13, 15] }), 'react < vanilla')
+  assert.equal(verdict({ react: [20, 22], vanilla: [13, 15], solid: [10, 12], svelte: [14, 21] }), 'vanilla < react; solid < react, vanilla, svelte')
   assert.equal(verdict({ react: [10, 13], vanilla: [13, 15] }), 'no difference shown (ranges overlap)')
   assert.equal(verdict({ react: [0, 0], vanilla: [0, 0] }), 'no difference shown (ranges overlap)')
   assert.equal(verdict({ react: [], vanilla: [1] }), 'not measured')
+})
+
+test('over as many rounds as renderers, each runs once in each place and once after each other one', () => {
+  const names = ['a', 'b', 'c', 'd']
+  const rounds = names.map((_, round) => order(names, round))
+  for (const [place] of names.entries()) assert.deepEqual(rounds.map((round) => round[place]).sort(), names)
+  const followed = rounds.flatMap((round) => round.slice(1).map((name, i) => `${round[i]}${name}`))
+  assert.equal(new Set(followed).size, 12)
+  // Two renderers simply take turns.
+  assert.deepEqual([0, 1, 2].map((round) => order(['a', 'b'], round)), [['a', 'b'], ['b', 'a'], ['a', 'b']])
 })

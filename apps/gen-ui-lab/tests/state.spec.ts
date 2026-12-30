@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { RENDERERS, feed, feedUntil, finish, open, watch } from './helpers'
+import { RENDERERS, expectRenderer, feed, feedUntil, finish, open, watch } from './helpers'
 
 /** Mark the focused element, to ask later whether focus is on that same element and not a twin. */
 const mark = (locator: Locator) => locator.evaluate((element) => Object.assign(element, { marked: true }))
@@ -71,6 +71,7 @@ for (const renderer of RENDERERS) {
 
     test('a slider held during a timed replay keeps its value', async ({ page }) => {
       await page.goto(`/?renderer=${renderer}&fixture=product-advisor&speed=1`)
+      await expectRenderer(page, renderer)
       const slider = page.getByRole('slider', { name: 'Budget (USD)' })
       await slider.focus()
       await page.keyboard.press('End')
@@ -82,6 +83,7 @@ for (const renderer of RENDERERS) {
 
     test('changing speed mid-replay delivers every chunk once, and Replay starts over', async ({ page }) => {
       await page.goto(`/?renderer=${renderer}&fixture=sales-dashboard&speed=0.5`)
+      await expectRenderer(page, renderer)
       await expect(page.locator('#stage .sui-metric')).toHaveCount(4)
       await page.getByRole('combobox', { name: 'Speed' }).selectOption('max')
       await expect(page.locator('#status')).toContainText('done · 129/129 chunks · 0 diagnostics')

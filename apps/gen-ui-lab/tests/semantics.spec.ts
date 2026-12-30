@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { RENDERERS, feed, finish, open, remaining, semantics, watch } from './helpers'
+import { OTHERS, RENDERERS, feed, finish, open, remaining, semantics, watch, type Renderer } from './helpers'
 
 const expected = (fixture: string) =>
   JSON.parse(readFileSync(new URL(`../../../packages/stream-ui/fixtures/expected/${fixture}.json`, import.meta.url), 'utf8')) as {
@@ -16,10 +16,10 @@ const countTypes = (node: ExpectedNode, counts: Record<string, number> = {}) => 
   return counts
 }
 
-async function openBoth(page: Page, fixture: string): Promise<[Page, Page]> {
+async function openBoth(page: Page, renderer: Renderer, fixture: string): Promise<[Page, Page]> {
   const other = await page.context().newPage()
   await open(page, 'react', fixture)
-  await open(other, 'vanilla', fixture)
+  await open(other, renderer, fixture)
   return [page, other]
 }
 
@@ -29,30 +29,32 @@ for (const [fixture, step] of [
   ['messy', 3],
   ['stress-catalog', 197],
 ] as const) {
-  test(`${fixture}: both renderers show the same thing at every checkpoint of the stream`, async ({ page }) => {
-    const problems = watch(page)
-    const [react, vanilla] = await openBoth(page, fixture)
-    const vanillaProblems = watch(vanilla)
+  for (const renderer of OTHERS) {
+    test(`${fixture}: React and ${renderer} show the same thing at every checkpoint of the stream`, async ({ page }) => {
+      const problems = watch(page)
+      const [react, other] = await openBoth(page, renderer, fixture)
+      const otherProblems = watch(other)
 
-    while ((await remaining(react)) > 0) {
-      await feed(react, step)
-      await feed(vanilla, step)
-      expect(await semantics(vanilla)).toEqual(await semantics(react))
-    }
-    await finish(react)
-    await finish(vanilla)
-    expect(await semantics(vanilla)).toEqual(await semantics(react))
+      while ((await remaining(react)) > 0) {
+        await feed(react, step)
+        await feed(other, step)
+        expect(await semantics(other)).toEqual(await semantics(react))
+      }
+      await finish(react)
+      await finish(other)
+      expect(await semantics(other)).toEqual(await semantics(react))
 
-    // Pixels too: one stylesheet and one DOM shape should leave nothing to tell them apart.
-    // Without the lab's header, which names the renderer.
-    const shot = async (of: Page) => {
-      await of.addStyleTag({ content: '.lab-bar { display: none }' })
-      return of.screenshot({ animations: 'disabled' })
-    }
-    expect((await shot(vanilla)).equals(await shot(react)), 'the two renderers look different').toBe(true)
+      // Pixels too: one stylesheet and one DOM shape should leave nothing to tell them apart.
+      // Without the lab's header, which names the renderer.
+      const shot = async (of: Page) => {
+        await of.addStyleTag({ content: '.lab-bar { display: none }' })
+        return of.screenshot({ animations: 'disabled' })
+      }
+      expect((await shot(other)).equals(await shot(react)), 'the two renderers look different').toBe(true)
 
-    expect([...problems, ...vanillaProblems]).toEqual([])
-  })
+      expect([...problems, ...otherProblems]).toEqual([])
+    })
+  }
 }
 
 for (const renderer of RENDERERS) {

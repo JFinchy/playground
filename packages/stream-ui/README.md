@@ -16,8 +16,9 @@ replay(recording satisfies Recording, ui) // or, over HTTP: for await (const tex
 
 `pnpm --filter @techstore/stream-ui test` runs the tests, `pnpm record` rewrites `fixtures/`.
 
-Renderers: `packages/stream-ui-react` and `packages/stream-ui-vanilla`, both shown by
-`apps/gen-ui-lab`.
+Renderers: `packages/stream-ui-react`, `stream-ui-vanilla`, `stream-ui-solid` and
+`stream-ui-svelte`, all shown by `apps/gen-ui-lab`. Those that need a compiler run the cases in
+`test/renderer-contract.ts`.
 
 ## Why line-delimited JSON, not markup
 
@@ -215,8 +216,17 @@ same object** as before; a changed node and all its ancestors are new objects. S
 `React.memo` on a component that receives `node` skips untouched subtrees.
 
 **Key by `node.id`, never by object or position**: React `key={node.id}`, Svelte
-`{#each node.children as child (child.id)}`, Solid `reconcile(root, { key: 'id' })` in a
-store (a plain `<For>` over the nodes would remount every changed one).
+`{#each node.children as child (child.id)}` over a `$state.raw` or `createSubscriber`
+snapshot, Solid `<Key each={node.children} by="id">` from `@solid-primitives/keyed` (a plain
+`<For>` over the nodes would remount every changed one).
+
+**Never reconcile a new tree into the old one.** In particular, do not use a Solid store with
+`reconcile`: it writes into the objects it wraps, which are this store's own nodes, so that
+earlier snapshots change under whoever holds them.
+
+A renderer keyed by id keeps the element of a node that is removed and added again under the
+same id in one chunk, where a retained-DOM renderer makes a new one. Either is right, as
+nothing lives in the element, but a node that comes back with another `type` must be drawn anew.
 
 ### Updating a retained DOM
 
@@ -251,8 +261,9 @@ the user calls `setValue`; after that **the user's choice wins** over later `set
 - `node.value` is what to draw. Do not draw `node.props.value`.
 - A slider value is clamped into `[min, max]` (`max` below `min` counts as `min`). A wider
   range later brings the user's original number back. It is not snapped to `step`.
-- A select shows `""` (the placeholder) while the chosen option is not offered, and returns
-  to the choice if it reappears.
+- While the chosen option is not offered, a select shows the stream's `value` if that one is,
+  and `""` (the placeholder) if not. It returns to the choice if it reappears. Choosing the
+  placeholder is a choice too, and stays `""`.
 - Removing a node discards its state.
 
 Keep no copy of this state in components: read `node.value`, write with `setValue`.
@@ -275,6 +286,10 @@ Defaults should look finished with no props set. Gap sizes: none 0, sm 8px, md 1
 | `image` | Reserve the `aspect` box (video 16/9, square 1, wide 21/9, portrait 3/4) to avoid layout shift. Empty `src` is an empty box. Always set `alt`; use `referrerpolicy="no-referrer"`. |
 | `product` | A card: image in a 4/3 box, `badge`, `name`, `★ rating`, `description`, price and a button labelled `buttonLabel` that calls `press(id)`. Hide what is empty or null. |
 | `unknown` | Just its children. |
+
+A control's `value` has to be written again after its `min`, `max`, `step` or `options`
+change, even when `node.value` is the same as before: the browser will have moved the thumb, or
+dropped the selection, on its own. A binding that only watches `value` misses this.
 
 Formatting, so frameworks match: a number with no fraction has no decimal point (`3`, not
 `3.0`); booleans are "Yes"/"No"; a null cell is empty. A price is `$12.50` for USD and

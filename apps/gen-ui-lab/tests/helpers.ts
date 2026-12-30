@@ -1,7 +1,12 @@
 import { expect, type Page } from '@playwright/test'
 
-export const RENDERERS = ['react', 'vanilla'] as const
+export const RENDERERS = ['react', 'vanilla', 'solid', 'svelte'] as const
 export type Renderer = (typeof RENDERERS)[number]
+/** React is the reference that each of the others is held against. */
+export const OTHERS = RENDERERS.filter((renderer) => renderer !== 'react')
+
+/** The lab falls back to React for a name it does not know, which would make a test pass for the wrong renderer. */
+export const expectRenderer = (page: Page, renderer: Renderer) => expect(page.locator('#status')).toContainText(`${renderer} ·`)
 
 /** Every console error, uncaught exception and dialog of a page. Empty at the end of a good test. */
 export function watch(page: Page): string[] {
@@ -21,6 +26,7 @@ export function watch(page: Page): string[] {
 export async function open(page: Page, renderer: Renderer, fixture: string): Promise<void> {
   await page.goto(`/?renderer=${renderer}&fixture=${fixture}&autoplay=0`)
   await page.waitForFunction(() => window.lab !== undefined)
+  await expectRenderer(page, renderer)
   await expect(page.locator('#stage .sui-root')).toHaveCount(1)
 }
 

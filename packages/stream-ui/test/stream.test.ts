@@ -164,6 +164,17 @@ test('a selection survives options arriving, leaving and returning', () => {
   assert.equal(nodeOf(ui, 'c', 'select').value, 'blue')
 })
 
+test('while the chosen option is not offered, a select shows the stream’s value if that one is', () => {
+  const ui = createStreamUi()
+  ui.push(wire(add('c', 'select', { options: ['a', 'b'], value: 'b' })))
+  ui.setValue('c', 'a')
+  ui.push(wire({ op: 'set', id: 'c', props: { options: ['b'] } }))
+  assert.equal(nodeOf(ui, 'c', 'select').value, 'b')
+  ui.setValue('c', '')
+  ui.push(wire({ op: 'set', id: 'c', props: { options: ['a', 'b'] } }))
+  assert.equal(nodeOf(ui, 'c', 'select').value, '')
+})
+
 test('setValue ignores values the control cannot hold and nodes without state', () => {
   const ui = createStreamUi()
   ui.push(wire(add('s', 'slider', { value: 4 }), add('c', 'select', { options: ['a'] }), add('t', 'text')))
