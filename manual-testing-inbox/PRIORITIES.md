@@ -7,6 +7,7 @@
 
 ## Important
 
+- [ ] Accessibility checks and cart dialog - see `accessibility-checks.md`
 - [ ] gRPC in the mcp-techstore comparison - see `mcp-techstore-grpc.md`
 - [ ] Generative UI lab: Solid and Svelte renderers - see `stream-ui-solid-svelte.md`
 - [ ] Streamed UI renderer in Phoenix LiveView - see `stream-ui-phoenix.md`

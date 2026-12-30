@@ -235,3 +235,8 @@ Not scheduled. Pick up when the phases above leave room.
 - [ ] **Leptos 0.6 → 0.8** (`web-leptos` and `stream-ui-leptos`) and lift the `getrandom =0.2.15` pin.
 - [ ] **Seed 100+ products** (Phase 2 item; the seed currently creates 50).
 - [ ] **PRD app never built:** `web-vue`. Build it or drop it from the PRD.
+
+### Accessibility
+- [x] `pnpm a11y` in CI for the five Node storefronts and the streamed-UI renderers in the lab (2026-12-30).
+- [ ] Cart dialog and product heading in `web-leptos` and `web-phoenix`, then make their CI step gating.
+- [ ] Try a screen reader: none has been used.

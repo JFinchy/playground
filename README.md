@@ -167,6 +167,7 @@ Then open <http://localhost:4000>.
 | `pnpm test:visual` | Playwright visual-regression run |
 | `pnpm test:visual:update` | Re-record baseline screenshots |
 | `pnpm parity` | Cross-app visual parity: styles, products and pixels vs the majority (`e2e/parity-report/`) |
+| `pnpm a11y` | axe scan of each storefront page state plus a keyboard walk of the cart; what it cannot show is in [`e2e/README.md`](e2e/README.md) |
 | `pnpm contact-sheet` | Tile every app's home page into one image |
 | `pnpm bench` | Benchmark every running app and post the results to the Dashboard (`RUNS=10`, `APPS=web-react,web-solid`) |
 | `pnpm bench:prod` | Build, start and benchmark every app in production mode (needs ports 4000-4007 free and `api-rest` running); add `--aa` for a noise-floor run or `--scaling` for 50/500/5,000 cards |

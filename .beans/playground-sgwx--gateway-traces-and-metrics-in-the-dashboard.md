@@ -1,11 +1,11 @@
 ---
 # playground-sgwx
 title: Gateway traces and metrics in the dashboard
-status: draft
+status: in-progress
 type: feature
 priority: normal
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T03:05:45Z
+updated_at: 2026-12-30T08:57:51Z
 parent: playground-4qa2
 blocked_by:
     - playground-xxnx
