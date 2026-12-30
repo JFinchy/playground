@@ -1,10 +1,11 @@
 ---
 # playground-phd5
 title: web-phoenix tests do not run from a fresh checkout
-status: todo
+status: in-progress
 type: bug
+priority: normal
 created_at: 2026-12-30T09:29:45Z
-updated_at: 2026-12-30T09:29:45Z
+updated_at: 2026-12-30T09:30:18Z
 parent: playground-0qec
 ---
 

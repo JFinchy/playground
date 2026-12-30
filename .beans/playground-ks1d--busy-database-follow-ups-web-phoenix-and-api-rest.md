@@ -1,10 +1,11 @@
 ---
 # playground-ks1d
 title: 'Busy-database follow-ups: web-phoenix and api-rest telemetry'
-status: todo
+status: in-progress
 type: task
+priority: normal
 created_at: 2026-12-30T08:27:22Z
-updated_at: 2026-12-30T08:27:22Z
+updated_at: 2026-12-30T09:30:18Z
 parent: playground-4qa2
 ---
 
