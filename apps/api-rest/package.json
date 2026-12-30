@@ -9,14 +9,15 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "express": "^5.2.1",
-    "cors": "^2.8.5",
     "@techstore/db": "workspace:*",
-    "@techstore/types": "workspace:*"
+    "@techstore/types": "workspace:*",
+    "cors": "^2.8.5",
+    "express": "^5.2.1",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@types/express": "^5.0.6",
     "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/node": "^24",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3"

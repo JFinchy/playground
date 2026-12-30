@@ -155,17 +155,21 @@ test("does not send a long argument back", async () => {
   await client.close();
 });
 
-test("exits non-zero when its port is taken", async () => {
-  const holder = createServer();
-  await new Promise<void>((resolve) => holder.listen(3423, "127.0.0.1", resolve));
-  const second = spawnServer({ PORT: "3423" });
-  try {
-    const code = await second.exit(15_000);
-    assert.ok(code !== null && code !== 0, `exit code ${code}:\n${second.output()}`);
-    assert.match(second.output(), /3423/);
-    assert.doesNotMatch(second.output(), /MCP TechStore/);
-  } finally {
-    await second.stop();
-    holder.close();
-  }
-});
+// On macOS a 127.0.0.1 bind succeeds beside a wildcard or ::1 holder, and `localhost`
+// then reaches whichever server the client's resolver picks.
+for (const [who, address] of [["on 127.0.0.1", "127.0.0.1"], ["on ::1", "::1"], ["on every address", undefined]]) {
+  test(`exits non-zero when its port is taken ${who}`, async () => {
+    const holder = createServer();
+    await new Promise<void>((resolve) => holder.listen(3423, address, resolve));
+    const second = spawnServer({ PORT: "3423" });
+    try {
+      const code = await second.exit(15_000);
+      assert.equal(code, 1, second.output());
+      assert.match(second.output(), /EADDRINUSE.*3423/);
+      assert.doesNotMatch(second.output(), /MCP TechStore/);
+    } finally {
+      await second.stop();
+      holder.close();
+    }
+  });
+}

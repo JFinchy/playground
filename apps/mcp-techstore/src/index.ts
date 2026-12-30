@@ -3,7 +3,7 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { BACKENDS, getAdapter } from "./adapters.js";
 import { basketCount } from "./cart.js";
-import { access, errorReply, jsonBody } from "./guard.js";
+import { access, errorReply, jsonBody, portTaken } from "./guard.js";
 import { clearFrames, frameCount, getFrames, recordAll, tapResponse } from "./trace.js";
 import { createServer } from "./server.js";
 
@@ -131,6 +131,11 @@ MCP host's conversation, not as a page on this server.</p>
 });
 
 app.use(errorReply);
+
+if (await portTaken(host, port)) {
+  console.error(`Cannot listen on ${host}:${port}: EADDRINUSE, something already answers localhost:${port}`);
+  process.exit(1);
+}
 
 app.listen(port, host, (error?: Error) => {
   // Express passes a failed bind here; ignored, it reads as a successful start.

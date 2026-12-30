@@ -30,10 +30,31 @@ pnpm dev:mcp          # from the repo root — starts the three APIs + this serv
 | `GET /trace?format=text` | Raw JSON-RPC frames, both directions |
 | `GET /healthz` | Service + backend reachability |
 
+| Variable | Default | |
+| --- | --- | --- |
+| `PORT` | `3005` | |
+| `HOST` | `127.0.0.1` | Address to listen on |
+| `ALLOWED_ORIGINS` | none | Comma-separated origins to accept besides loopback ones |
+| `REST_URL`, `TRPC_URL`, `GRAPHQL_URL` | ports 3001-3003 | The backends |
+
 ```sh
+npm test           # hostile requests, against its own processes on ports 3420-3429
 npm run smoke      # end-to-end test against a running stack, as a 2025 client and as a 2026-07-28 one
 npm run build:ui   # rebuild the cart panel only
 ```
+
+## Security
+
+**There is no authentication**: anyone who can reach the port can call every tool and
+read `/trace`, which holds basket handles.
+
+- Listens on `127.0.0.1`. It refuses to start if anything already answers that port on
+  `127.0.0.1` or `::1`, so `localhost` cannot mean two servers.
+- On every route, refuses an `Origin` that is not loopback or listed in `ALLOWED_ORIGINS`,
+  and sends CORS headers only to one that is. MCP hosts that are not web pages send none.
+- On a loopback bind, refuses a `Host` that is not loopback, against DNS rebinding.
+- Reads JSON only, 1 MB and 128 levels at most, and answers a bad body in JSON-RPC.
+- Bounds the arguments its errors quote back.
 
 ## Tools
 
@@ -147,8 +168,10 @@ the six requested fields, while REST and tRPC return the whole Prisma row with
   resolves to 7.x, which rejects the root tsconfig's `baseUrl`.
 - **Not verified in a real host.** The panel is verified by contract — correct mime type,
   inlined assets, `_meta.ui` wiring, and a live `callServerTool` round trip. Rendering it
-  in Claude needs a tunnel (`npx cloudflared tunnel --url http://localhost:3005`) plus a
-  custom connector on a paid plan.
+  in Claude needs a tunnel plus a custom connector on a paid plan. The tunnel has to send a
+  loopback `Host`, or every request is refused:
+  `npx cloudflared tunnel --url http://localhost:3005 --http-host-header localhost:3005`.
+  That publishes an unauthenticated server for as long as the tunnel runs.
 
 ## Next
 

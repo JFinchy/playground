@@ -1,4 +1,5 @@
 /** Who may call this server, and what it will read. There is no authentication. */
+import { connect } from "node:net";
 import cors from "cors";
 import express, { type ErrorRequestHandler, type RequestHandler, type Response } from "express";
 import { isJsonContentType } from "@modelcontextprotocol/server";
@@ -7,6 +8,7 @@ import { isJsonContentType } from "@modelcontextprotocol/server";
 const MAX_BODY = "1mb";
 /** No MCP message nests this far, and re-serializing a very deep one overflows the stack. */
 const MAX_DEPTH = 128;
+const LOOPBACK_BINDS = new Set(["127.0.0.1", "::1", "localhost"]);
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
@@ -21,7 +23,7 @@ function refuse(res: Response, status: number, message: string, code = -32600): 
  * header is checked too: that is what protects /trace.
  */
 export function access(bind: string, allowedOrigins: string[]): RequestHandler[] {
-  const loopbackBind = ["127.0.0.1", "::1", "localhost"].includes(bind);
+  const loopbackBind = LOOPBACK_BINDS.has(bind);
   const check: RequestHandler = (req, res, next) => {
     const { origin, host = "" } = req.headers;
     if (origin !== undefined && !LOOPBACK_ORIGIN.test(origin) && !allowedOrigins.includes(origin)) {
@@ -34,6 +36,23 @@ export function access(bind: string, allowedOrigins: string[]): RequestHandler[]
   };
   // Reflects the origin, which by now is one that passed.
   return [check, cors({ origin: true })];
+}
+
+const answers = (host: string, port: number) =>
+  new Promise<boolean>((resolve) => {
+    const socket = connect({ host, port, timeout: 1_000 });
+    const done = (taken: boolean) => (socket.destroy(), resolve(taken));
+    socket.once("connect", () => done(true)).once("error", () => done(false)).once("timeout", () => done(false));
+  });
+
+/**
+ * Whether `localhost:port` is already someone's. Binding one loopback address does not
+ * say: macOS allows it beside a server on every address, or on the other loopback, and
+ * clients of `localhost` then reach either one.
+ */
+export async function portTaken(bind: string, port: number): Promise<boolean> {
+  if (!LOOPBACK_BINDS.has(bind)) return false;
+  return (await Promise.all(["127.0.0.1", "::1"].map((host) => answers(host, port)))).includes(true);
 }
 
 /** Walks with its own stack, so the check cannot overflow the one it protects. */
