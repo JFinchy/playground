@@ -15,8 +15,7 @@ web-leptos and web-phoenix were edited without being built.
    `nope` then `SAVE10` and press Apply, press Escape.
 3. Repeat step 2 quickly on web-solid (4001), web-svelte (4002), web-next (4003), web-vanilla (4007).
 4. Open and close the cart with the mouse; click the dimmed page to close it.
-5. Build the two unbuilt apps: `APPS=web-leptos,web-phoenix pnpm a11y --prod` and
-   `pnpm parity --prod --check`.
+5. `pnpm a11y --prod` and `pnpm parity --prod --check` (all seven storefronts).
 6. Look at the darker greys, reds and greens on the home page and in the cart.
 
 ## Pass criteria
@@ -24,5 +23,4 @@ web-leptos and web-phoenix were edited without being built.
 - VoiceOver names the cart "Shopping Cart" dialog, says the item count on the cart button,
   and speaks "Invalid code" and "Code SAVE10 applied!".
 - Focus is inside the cart while open and back on the cart button after Escape.
-- Step 5: both apps build, parity passes, and the only failures are the ones listed in
-  `e2e/README.md` (dialog, focus handling, product heading).
+- Step 5: both commands pass with no failures.

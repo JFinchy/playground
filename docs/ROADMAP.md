@@ -238,5 +238,10 @@ Not scheduled. Pick up when the phases above leave room.
 
 ### Accessibility
 - [x] `pnpm a11y` in CI for the five Node storefronts and the streamed-UI renderers in the lab (2026-12-30).
-- [ ] Cart dialog and product heading in `web-leptos` and `web-phoenix`, then make their CI step gating.
+- [x] Cart dialog and product heading in `web-leptos` and `web-phoenix`; the CI step gates all seven.
+- [ ] `web-phoenix` `mix test` does not run from a fresh checkout and one test is stale; CI does not run it.
 - [ ] Try a screen reader: none has been used.
+
+### Gateway observability
+- [x] Gateway traces and metrics on the dashboard, and OTLP export (off by default).
+- [ ] Try the export against a real collector. No tokens or cost: no model is called.

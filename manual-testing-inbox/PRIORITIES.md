@@ -7,6 +7,8 @@
 
 ## Important
 
+- [ ] Gateway traces and metrics in the dashboard - see `gateway-dashboard.md`
+- [ ] Cart dialog in Leptos and Phoenix - see `accessibility-leptos-phoenix.md`
 - [ ] Accessibility checks and cart dialog - see `accessibility-checks.md`
 - [ ] gRPC in the mcp-techstore comparison - see `mcp-techstore-grpc.md`
 - [ ] Generative UI lab: Solid and Svelte renderers - see `stream-ui-solid-svelte.md`

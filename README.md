@@ -271,7 +271,8 @@ needs a key; each README says what was and was not tested.
 - **MCP servers and a gateway.** [`mcp-dummies`](apps/mcp-dummies/README.md) exercises the
   2026-07-28 protocol with a conformance suite; [`mcp-gateway`](apps/mcp-gateway/README.md),
   written by hand, puts them, `mcp-techstore` and `mcp-rag` behind one address with tool
-  allow lists, traces and optional PII redaction of tool results;
+  allow lists, traces (shown on the dashboard, with optional OTLP export) and optional PII
+  redaction of tool results;
   [`gate-checks`](apps/gate-checks/README.md) runs contract, fuzz and protocol checks on them.
 - **Retrieval.** [`mcp-rag`](apps/mcp-rag/README.md) searches this repository's docs and
   catalogue with a local embedding model, scored against a keyword baseline.
