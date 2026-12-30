@@ -1,0 +1,38 @@
+{
+  "name": "@techstore/webmcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "./src/auto.ts"
+  ],
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "dev": "vite --config demo/vite.config.ts",
+    "build": "tsc --noEmit -p . && tsup src/index.ts src/testing.ts --format esm --out-dir dist/lib --clean && pnpm build:auto && vite build --config demo/vite.config.ts",
+    "build:auto": "tsup src/auto.ts --format iife --out-dir dist/auto --clean",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint src test browser demo storefronts playwright.config.ts playwright.storefronts.config.ts --max-warnings 0",
+    "test": "pnpm test:unit && pnpm test:browser",
+    "test:unit": "tsx --test \"test/**/*.test.ts\"",
+    "test:browser": "playwright test",
+    "test:chrome": "WEBMCP_CHROME=1 playwright test --project=real-chrome",
+    "test:storefronts": "pnpm build:auto && playwright test -c playwright.storefronts.config.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^24",
+    "eslint": "^9.39.2",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.1",
+    "vite": "^7.3.1"
+  }
+}

@@ -1,0 +1,14 @@
+/* Just enough to read. The class names the DOM adapter relies on are the real storefronts'. */
+body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #111; background: #f9fafb; }
+[hidden] { display: none !important; }
+header { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 1rem; background: #fff; border-bottom: 1px solid #ddd; }
+main { padding: 1rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; }
+.card { padding: 1rem; background: #fff; border: 1px solid #ddd; border-radius: 12px; }
+#drawer { position: fixed; inset: 0 0 0 auto; width: 20rem; padding: 1rem; background: #fff; box-shadow: -4px 0 16px rgb(0 0 0 / .15); transition: transform .2s; overflow: auto; }
+.translate-x-full { transform: translateX(100%); visibility: hidden; }
+.translate-x-0 { transform: none; }
+#harness { margin: 1rem; padding: 1rem; border: 1px dashed #888; border-radius: 12px; display: grid; gap: .5rem; max-width: 36rem; }
+#harness h2, #harness p { margin: 0; }
+#harness textarea { box-sizing: border-box; width: 100%; font-family: ui-monospace, monospace; }
+#output { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
