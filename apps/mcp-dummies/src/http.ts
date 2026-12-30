@@ -1,0 +1,57 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler, InMemoryServerEventBus, type McpServer, type ServerNotifier } from "@modelcontextprotocol/server";
+
+export interface Endpoint {
+  handle(req: IncomingMessage, res: ServerResponse): void | Promise<void>;
+  close(): Promise<void>;
+}
+
+/**
+ * A 2026-07-28 endpoint: a fresh server per request (2025 clients go through the
+ * SDK's stateless fallback). `notify` reaches open subscriptions/listen streams.
+ */
+export function statelessEndpoint(factory: (notify: ServerNotifier) => McpServer): Endpoint {
+  const handler = createMcpHandler(() => factory(handler.notify), {
+    bus: new InMemoryServerEventBus(),
+    onerror: (error) => console.error("[mcp-dummies]", error.message),
+  });
+  const node = toNodeHandler(handler);
+  return { handle: (req, res) => node(req, res), close: () => handler.close() };
+}
+
+export interface Listening {
+  url: string;
+  close(): Promise<void>;
+}
+
+const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/** Serves one endpoint at /mcp on loopback only: these servers have no auth. */
+export async function listen(endpoint: Endpoint, port: number): Promise<Listening> {
+  const server = createServer((req, res) => {
+    if (new URL(req.url ?? "/", "http://localhost").pathname !== "/mcp") {
+      res.writeHead(404).end("POST /mcp");
+      return;
+    }
+    // Streamable HTTP requires Origin validation, against DNS rebinding.
+    const { origin } = req.headers;
+    if (origin !== undefined && !LOOPBACK_ORIGIN.test(origin)) {
+      res.writeHead(403).end("Origin not allowed");
+      return;
+    }
+    void endpoint.handle(req, res);
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  return {
+    url: `http://127.0.0.1:${port}/mcp`,
+    async close() {
+      await endpoint.close();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
