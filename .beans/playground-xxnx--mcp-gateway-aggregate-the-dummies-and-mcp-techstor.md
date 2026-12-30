@@ -1,10 +1,11 @@
 ---
 # playground-xxnx
 title: 'MCP gateway: aggregate the dummies and mcp-techstore'
-status: todo
+status: in-progress
 type: feature
+priority: normal
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T01:59:23Z
+updated_at: 2026-12-30T02:44:06Z
 parent: playground-4qa2
 blocked_by:
     - playground-iq5m
