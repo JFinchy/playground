@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import test from "node:test";
@@ -142,6 +143,11 @@ test("MCP rejects a product id that is not one, and the basket stays usable", ()
 
 /** The real api-grpc, on the development database, which this only reads. */
 test("MCP reads the catalogue over gRPC from a real api-grpc", async () => {
+  // Without it api-grpc can only answer "internal error", which says nothing.
+  assert.ok(
+    existsSync(path.join(ROOT, "packages/db/prisma/dev.db")),
+    "no development database: run `pnpm --filter @techstore/db db:push` then `seed`",
+  );
   const grpcPort = await freePort();
   const grpc = start("api-grpc", ["--import", "tsx", "src/index.ts"], { PORT: String(grpcPort) });
   try {

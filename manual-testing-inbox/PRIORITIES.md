@@ -33,6 +33,7 @@
 
 ## Minor
 
+- [ ] Leptos and Phoenix renderers in gen-ui-lab - see `gen-ui-lab-leptos-phoenix.md`
 - [ ] Leptos streamed UI renderer - see `stream-ui-leptos.md`
 - [ ] WebMCP storefront tools with a real agent - see `webmcp-tools.md`
 - [ ] A2A playground demo, chat and timeline page - see `a2a-playground.md`
