@@ -110,6 +110,7 @@ A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM
     -   `scripts/smoke.ts` — end-to-end test driving a real MCP client.
 - [x] **Phase 2 — Resources:** Prisma schema, GraphQL SDL (live introspection), OpenAPI document, and tRPC router served as readable MCP resources.
 - [x] **Phase 3 — MCP Apps:** a `ui://` cart panel rendered as an interactive sandboxed iframe inside the conversation.
+- [x] **MCP spec 2026-07-28 (2026-12-29):** moved to the v2 SDK and ext-apps 2.x. One entry point serves 2026-07-28 and 2025 clients; the smoke test runs as both.
 - [ ] **Stretch:** `apps/api-mcp` — the same protocol placed as a *peer backend* talking straight to Prisma, to compare against this consumer-side placement.
 
 
