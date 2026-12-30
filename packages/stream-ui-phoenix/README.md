@@ -116,9 +116,13 @@ see `Lab` in `browser/helpers.ts`. It listens on loopback only and is not compil
   arriving late does not make LiveView move its neighbours. Every node's element has an id of its
   own, and `:key`, so LiveView sends only what changed.
 
-## Wiring it into the lab
+## In `apps/gen-ui-lab`
 
-`apps/gen-ui-lab` switches renderers by mounting a JavaScript module over a TypeScript store. This
-renderer is a server, so it cannot be one of those modules. It can sit beside the lab, as its own
-page in an `iframe` or behind a proxy path; `window.lab` here is asynchronous and has no `feed`,
-`finish` or `actions`, so the lab's tests and bench would need their own adapter.
+This renderer is a server, so it cannot be one of the lab's JavaScript modules over a TypeScript
+store: the lab shows this harness in a frame. `?embed=<the lab's origin>` hides the header, posts
+the status and pressed actions to the lab, and takes its Speed (without starting the replay over,
+as the harness's own control does) and Replay (protocol in
+[`apps/gen-ui-lab/src/embed.ts`](../../apps/gen-ui-lab/src/embed.ts)). So that another port can
+frame it, the harness's Content-Security-Policy allows any `127.0.0.1` or `localhost` origin as an
+ancestor. The lab's bench does not measure it; see the
+[lab's README](../../apps/gen-ui-lab/README.md#leptos-and-phoenix).

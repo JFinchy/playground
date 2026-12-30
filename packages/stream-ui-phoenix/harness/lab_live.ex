@@ -5,6 +5,10 @@ defmodule StreamUiPhoenix.Harness.LabLive do
   `?fixture=product-advisor|sales-dashboard|messy|stress-catalog`, `?speed=0.25|0.5|1|2|4|max`,
   `?autoplay=0` (deliver nothing), `?mount=0` (no renderer), `?component=1` (also a second screen
   held by a LiveComponent).
+
+  `?embed=<origin>` is for a page of that origin which shows this one in a frame, as
+  `apps/gen-ui-lab` does (its `src/embed.ts` has the protocol): the header is hidden, the status
+  and actions are posted to it (by `priv/static/harness.js`), and it drives Speed and Replay.
   """
   use Phoenix.LiveView
   alias StreamUiPhoenix.Components
@@ -20,17 +24,20 @@ defmodule StreamUiPhoenix.Harness.LabLive do
   }
 
   def mount(params, _session, socket) do
+    fixture = one_of(params["fixture"], @recordings)
+
     socket =
       assign(socket,
-        fixture: one_of(params["fixture"], @recordings),
+        fixture: fixture,
         speed: one_of(params["speed"], @speeds, "1"),
+        embed: params["embed"],
         mounts: if(params["mount"] == "0", do: [], else: ["stage"]),
         component: params["component"] == "1",
         heard: [],
         action: "",
         play: 0,
         fed: 0,
-        chunks: [],
+        chunks: chunks(fixture),
         ui: StreamUiPhoenix.new()
       )
 
@@ -46,7 +53,16 @@ defmodule StreamUiPhoenix.Harness.LabLive do
 
   def render(assigns) do
     ~H"""
-    <header class="lab-bar" id="lab-bar" phx-hook="Lab">
+    <header
+      class="lab-bar"
+      id="lab-bar"
+      phx-hook="Lab"
+      data-embed={@embed}
+      data-status={@ui.status}
+      data-fed={@fed}
+      data-total={length(@chunks)}
+      data-diagnostics={length(@ui.diagnostics)}
+    >
       <h1>Phoenix stream UI</h1>
       <form id="controls" phx-change="controls">
         <label>
@@ -72,7 +88,8 @@ defmodule StreamUiPhoenix.Harness.LabLive do
       </p>
       <p id="action" role="status">{@action}</p>
     </header>
-    <main id="stage">
+    <!-- The page around a frame has a `main` too, and two landmarks of a kind need names. -->
+    <main id="stage" aria-label={@embed && "Phoenix screen"}>
       <Components.screen :if={"stage" in @mounts} ui={@ui} id="stage-screen" />
     </main>
     <.live_component :if={@component} module={StreamUiPhoenix.Harness.Holder} id="holder" />
@@ -96,6 +113,10 @@ defmodule StreamUiPhoenix.Harness.LabLive do
   end
 
   def handle_event("replay", _, socket), do: {:noreply, play(socket)}
+
+  # The embedding page's Speed, which unlike this page's own carries on where the replay is.
+  def handle_event("embed:speed", %{"speed" => speed}, socket),
+    do: {:noreply, socket |> assign(:speed, one_of(speed, @speeds, "1")) |> resume()}
 
   def handle_event("sui:" <> _ = event, params, socket) do
     {ui, interaction} = StreamUiPhoenix.handle_event(socket.assigns.ui, event, params)
@@ -160,31 +181,62 @@ defmodule StreamUiPhoenix.Harness.LabLive do
         _ -> socket.assigns.action
       end
 
-    socket |> update(:heard, &[interaction | &1]) |> assign(:action, action)
+    socket = socket |> update(:heard, &[interaction | &1]) |> assign(:action, action)
+
+    case interaction do
+      %{type: :action, action: action, nodeId: id} when socket.assigns.embed != nil ->
+        push_event(socket, "embed:action", %{nodeId: id, action: action})
+
+      _ ->
+        socket
+    end
   end
+
+  defp chunks(fixture) do
+    @fixtures
+    |> Path.join(fixture <> ".json")
+    |> File.read!()
+    |> Jason.decode!()
+    |> Map.fetch!("chunks")
+  end
+
+  defp now, do: System.monotonic_time(:millisecond)
+
+  # What is left of a running replay, timed from where the stream is now. It goes under a new
+  # number, so that the chunk already on its way is ignored.
+  defp resume(%{assigns: %{play: play, fed: fed, chunks: chunks, ui: ui}} = socket)
+       when play > 0 and ui.status == :streaming and fed < length(chunks) do
+    position = if fed == 0, do: 0, else: Enum.at(chunks, fed - 1)["at"]
+
+    started =
+      case Float.parse(socket.assigns.speed) do
+        {speed, ""} -> now() - round(position / speed)
+        :error -> now()
+      end
+
+    socket = assign(socket, play: play + 1, started: started)
+    schedule(socket, Enum.drop(chunks, fed))
+    socket
+  end
+
+  defp resume(socket), do: socket
 
   # One chunk per message, so that each is a patch of its own, as from a real stream.
   defp play(socket) do
-    recording =
-      @fixtures
-      |> Path.join(socket.assigns.fixture <> ".json")
-      |> File.read!()
-      |> Jason.decode!()
-
-    play = socket.assigns.play + 1
+    chunks = chunks(socket.assigns.fixture)
 
     socket =
       assign(socket,
-        play: play,
+        play: socket.assigns.play + 1,
         fed: 0,
-        chunks: recording["chunks"],
+        chunks: chunks,
         heard: [],
         action: "",
         ui: StreamUiPhoenix.new(),
-        started: System.monotonic_time(:millisecond)
+        started: now()
       )
 
-    schedule(socket, recording["chunks"])
+    schedule(socket, chunks)
     socket
   end
 
@@ -201,9 +253,7 @@ defmodule StreamUiPhoenix.Harness.LabLive do
 
         due = socket.assigns.started + round(at / speed)
 
-        Process.send_after(self(), message, max(due, System.monotonic_time(:millisecond)),
-          abs: true
-        )
+        Process.send_after(self(), message, max(due, now()), abs: true)
     end
   end
 

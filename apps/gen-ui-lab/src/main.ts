@@ -1,10 +1,15 @@
 /**
  * Replays a recorded stream into one renderer.
  *
- *   ?renderer=react|vanilla|solid|svelte  ?fixture=<name>  ?speed=0.25|…|max  ?autoplay=0
+ *   ?renderer=react|vanilla|solid|svelte|leptos|phoenix  ?fixture=<name>  ?speed=0.25|…|max  ?autoplay=0
+ *
+ * The first four draw the store made here. The last two are harnesses of their own, in a frame:
+ * see `embed.ts`.
  */
 import { createStreamUi, replay, type Playback, type Recording, type StreamUi } from '@techstore/stream-ui'
 import '@techstore/stream-ui/styles.css'
+import { embed } from './embed'
+import { HARNESSES, isHarness, note, type HarnessName } from './harnesses'
 import './lab.css'
 
 type Mount = (container: Element, ui: StreamUi) => () => void
@@ -51,11 +56,41 @@ declare global {
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
+/** What an action button asked for. Shown, and named as unknown if it is, never performed. */
+function showAction(id: string, action: string): void {
+  const known = KNOWN_ACTIONS.has(action) ? '' : ' (unknown to this host, nothing done)'
+  element('action').textContent = `Action: ${action || '(none)'} from ${id}${known}`
+}
+
+/** A renderer the lab does not draw itself: its harness replays the recording. */
+function startHarness(name: HarnessName, query: () => Record<string, string>, speedSelect: HTMLSelectElement): void {
+  element('note').textContent = note(name)
+  element('note').hidden = false
+  const stage = element('stage')
+  stage.classList.add('embedded')
+  const status = element('status')
+  const waiting = () => (status.textContent = `${name} · waiting for its harness`)
+  waiting()
+
+  const harness = embed(name, __HARNESS_PORTS__[name], stage, query, {
+    waiting,
+    down: () => (status.textContent = `${name} · harness not running`),
+    state: ({ status: state, fed, total, diagnostics }) =>
+      (status.textContent = `${name} · ${state} · ${fed}/${total} chunks · ${diagnostics} diagnostics`),
+    action: showAction,
+  })
+  speedSelect.addEventListener('change', () => harness.speed(speedSelect.value))
+  element('replay').addEventListener('click', () => {
+    element('action').textContent = ''
+    harness.replay()
+  })
+}
+
 async function start(): Promise<void> {
   const params = new URLSearchParams(location.search)
   const pick = <T>(table: Record<string, T>, name: string, fallback: string) =>
     Object.hasOwn(table, params.get(name) ?? '') ? params.get(name)! : fallback
-  const rendererName = pick(renderers, 'renderer', 'react')
+  const rendererName = pick<unknown>({ ...renderers, ...HARNESSES }, 'renderer', 'react')
   const fixtureName = pick(fixtures, 'fixture', 'product-advisor')
 
   const link = (changes: Record<string, string>) => `?${new URLSearchParams({ ...Object.fromEntries(params), ...changes })}`
@@ -72,6 +107,12 @@ async function start(): Promise<void> {
   speedSelect.value = params.get('speed') ?? '1'
   if (!speedSelect.value) speedSelect.value = '1'
   const speed = () => (speedSelect.value === 'max' ? Infinity : Number(speedSelect.value))
+  speedSelect.addEventListener('change', () => history.replaceState(null, '', link({ speed: speedSelect.value })))
+
+  if (isHarness(rendererName)) {
+    const autoplay: Record<string, string> = params.get('autoplay') === '0' ? { autoplay: '0' } : {}
+    return startHarness(rendererName, () => ({ fixture: fixtureName, speed: speedSelect.value, ...autoplay }), speedSelect)
+  }
 
   const [{ mountStreamUi }, { default: recording }] = await Promise.all([renderers[rendererName]!(), fixtures[fixtureName]!()])
   const { chunks } = recording
@@ -145,15 +186,13 @@ async function start(): Promise<void> {
       if (interaction.type !== 'action') return
       const { nodeId: id, action } = interaction
       lab.actions.push({ id, action })
-      const known = KNOWN_ACTIONS.has(action) ? '' : ' (unknown to this host, nothing done)'
-      element('action').textContent = `Action: ${action || '(none)'} from ${id}${known}`
+      showAction(id, action)
     })
     unmount = mountStreamUi(element('stage'), ui)
     status()
   }
 
   speedSelect.addEventListener('change', () => {
-    history.replaceState(null, '', link({ speed: speedSelect.value }))
     if (playback) lab.play()
   })
   element('replay').addEventListener('click', () => {

@@ -76,25 +76,18 @@ It is slower than the vanilla renderer: pushing `stress-catalog`'s 1,177 chunks 
 took about 340 ms against 100 ms (two runs of each, release build, headless Chromium, on a busy
 M1 Pro). That is one indication, not a benchmark.
 
-## Wiring it into `apps/gen-ui-lab`
+## In `apps/gen-ui-lab`
 
-Not done here. The lab switches renderers by importing a module with
-`mountStreamUi(container, ui: StreamUi) => unmount`, where `ui` is the **TypeScript** store. This
-renderer draws the **Rust** store, so it cannot take that object. Two ways:
+The lab shows this harness in a frame: its renderers are JavaScript modules over the TypeScript
+store, and this one draws the Rust store. `?embed=<the lab's origin>` hides the header, posts the
+status and pressed actions to the lab, and takes its Speed and Replay
+(protocol in [`apps/gen-ui-lab/src/embed.ts`](../../apps/gen-ui-lab/src/embed.ts)). The lab's
+bench does not measure it; see the [lab's README](../../apps/gen-ui-lab/README.md#leptos-and-phoenix).
 
-1. **Bridge the whole store** (keeps what is measured honest). Export from the crate, with
-   `wasm-bindgen`, a JavaScript class with the `StreamUi` interface (`push`, `end`, `reopen`,
-   `setValue`, `press`, `subscribe`, `onInteraction`, `getSnapshot`, `getNode`) and
-   `mount(element)`. Build it as a library with `wasm-pack` or `wasm-bindgen --target web` into
-   `dist/`, and give the package a `.` export. In the lab, `renderers.leptos` must then supply the
-   store as well as the mount, so `reset()` in `src/main.ts` changes from `createStreamUi()` to
-   the renderer's own factory. `getSnapshot` crossing as JSON is fine for tests but would distort
-   the bench if it ran per chunk; the lab's `status()` calls it per chunk.
-2. **Embed this harness** as a third page beside the lab, in an `iframe` or behind a proxy path.
-   Cheap, but the tests and bench in `tests/` and `scripts/` would need their own `window.lab`
-   adapter (this one is close: see `Lab`, which has no `feed`, `finish` or `actions`).
+For that host, `scripts/rust.mjs` also has `available` (exit 1 if the toolchain is missing) and
+`serve` (build into `target/harness` and serve it, with no watcher), and `dev` and `serve` take
+`PORT`.
 
-Either way: add `leptos` to `RENDERERS` in `tests/helpers.ts`, a link in `index.html`, and make
-the lab's build and tests skip it where there is no Rust. Under 1, `tests/semantics.spec.ts`
-compares pixels exactly and will want `--disable-partial-raster`, as `playwright.config.ts` here
-explains.
+To measure it beside the others it would have to be a module over the lab's page instead: export
+the crate's store from WebAssembly with the `StreamUi` interface and let the lab make the store
+through the renderer. Not done.

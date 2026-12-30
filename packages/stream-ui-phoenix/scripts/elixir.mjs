@@ -56,6 +56,8 @@ const steps = {
       run('dev', 'mix', 'format', '--check-formatted')
     },
   },
+  // For a host that embeds the harness, such as apps/gen-ui-lab's tests: whether it can run here.
+  available: { do: () => {} },
   dev: {
     do: () => {
       fetch()

@@ -62,3 +62,8 @@ body {
   margin: 0 auto;
   padding: 24px 20px 64px;
 }
+
+/* In a frame, the page around it has the header. */
+.embedded .lab-bar {
+  display: none;
+}

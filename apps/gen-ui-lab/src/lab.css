@@ -62,3 +62,32 @@ body {
   margin: 0 auto;
   padding: 24px 20px 64px;
 }
+
+/* A renderer in its own harness: the frame takes what the header leaves, and lays itself out. */
+body:has(#stage.embedded) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+#stage.embedded {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+}
+
+#stage iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.harness-down {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 24px 20px;
+}

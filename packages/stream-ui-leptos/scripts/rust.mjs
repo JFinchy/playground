@@ -3,7 +3,7 @@
 // REQUIRE_RUST=1 (a Rust CI job should) to make a missing tool fail instead. `test` and `dev`
 // always fail without them.
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -49,7 +49,19 @@ const steps = {
       run('cargo', 'clippy', '--locked', '--target', WASM, '--', '-D', 'warnings')
     },
   },
-  dev: { needs: ['cargo', `the ${WASM} target`, 'trunk'], do: () => run('trunk', 'serve', '--port', '3660') },
+  dev: { needs: ['cargo', `the ${WASM} target`, 'trunk'], do: () => run('trunk', 'serve', '--port', process.env.PORT ?? '3660') },
+  // For a host that embeds the harness, such as apps/gen-ui-lab's tests: whether it can be built
+  // here, and a build served as it is, with no watcher.
+  available: { needs: ['cargo', `the ${WASM} target`, 'trunk'], do: () => {} },
+  serve: {
+    needs: ['cargo', `the ${WASM} target`, 'trunk'],
+    do: () => {
+      // trunk makes the last directory of `--dist` only, and on a fresh checkout there is no target/.
+      mkdirSync(new URL('../target', import.meta.url), { recursive: true })
+      run('trunk', 'build', '--dist', 'target/harness')
+      run(process.execPath, 'scripts/serve.mjs', 'target/harness', process.env.PORT ?? '3660')
+    },
+  },
   test: {
     needs: ['cargo', `the ${WASM} target`, 'trunk'],
     do: () => {
