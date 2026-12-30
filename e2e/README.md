@@ -61,6 +61,28 @@ still calls the hook after every commit. They are taken on untimed visits, so wa
 fiber tree never affects a timing. Store runs are saved to `bench-results/` and not posted
 to the Dashboard, which would average them all into one "react".
 
+## Canvas apps (`web-gpui`)
+
+A canvas app has no DOM, so it is not in `APPS` (`CANVAS_APPS` instead) and two
+screen-based tools cover it. Both need `api-rest` on :3001, build and serve the apps
+themselves, and need GPUI's toolchain (`apps/web-gpui/README.md`). Neither runs in CI:
+they need a GPU adapter and a release build.
+
+```sh
+pnpm parity:canvas --check                             # web-gpui against web-vanilla
+pnpm bench:frames                                      # every app, DOM and canvas
+APPS=web-vanilla,web-gpui RUNS=3 pnpm bench:frames
+```
+
+**Canvas parity** compares screenshots of the home page, the open cart and a product page
+after averaging 8x8 blocks, so GPUI's different font and rasteriser wash out and layout
+and colour differences stay. Up to 1.5% of blocks may differ (report in
+`parity-report/canvas/`). Text alone reaches 0.9%; its first run scored 2.4% on the
+product page, where GPUI had two lines of layout wrong.
+
+**Frame metrics** are read from Chrome's screencast. `screen.ts` holds the shared points:
+the storefronts' grids line up, so one coordinate is the first Add button everywhere.
+
 ## Style lab
 
 `apps/style-lab` is one storefront built once per styling engine (`engines.json`).

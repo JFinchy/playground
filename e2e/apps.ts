@@ -116,6 +116,27 @@ export const APPS: TargetApp[] = [
   },
 ];
 
+/**
+ * Apps that paint into a `<canvas>`. There is no DOM to query, so they are kept
+ * out of `APPS`: only the screen-based tools (`pnpm parity:canvas`,
+ * `pnpm bench:frames`) can see them.
+ */
+export const CANVAS_APPS: TargetApp[] = [
+  {
+    name: "web-gpui",
+    port: 4008,
+    cwd: "apps/web-gpui",
+    command: "trunk serve --port 4008",
+    routes: ["/"],
+    startupMs: 900_000,
+    notes: "GPUI on WebAssembly — the first build takes minutes.",
+    prod: {
+      build: "trunk build --release",
+      serve: "trunk serve --release --port 4008 --no-autoreload",
+    },
+  },
+];
+
 export const baseUrl = (app: TargetApp): string => `http://localhost:${app.port}`;
 
 /**
