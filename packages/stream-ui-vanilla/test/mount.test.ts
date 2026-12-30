@@ -40,6 +40,55 @@ async function fresh(): Promise<Page> {
   return page
 }
 
+test('the status is on the root, and a screen that will not finish says so until it continues', async () => {
+  const page = await fresh()
+  const seen = await page.evaluate(() => {
+    const ui = Kit.createStreamUi()
+    const stage = document.getElementById('a')!
+    ui.push('{"op":"add","id":"t","type":"text","props":{"text":"Half"}}\n')
+    ui.end('failed')
+    // Mounted after the failure: the note is there from the start.
+    Kit.mountStreamUi(stage, ui)
+    const root = stage.firstElementChild as HTMLElement
+    const look = () => [root.dataset.status, ...[...root.children].map((child) => `${child.className} ${child.textContent}`)]
+    const failed = look()
+    ui.reopen()
+    ui.push('{"op":"add","id":"u","type":"text","props":{"text":"rest"}}\n')
+    const resumed = look()
+    ui.end('cancelled')
+    const cancelled = look()
+    ui.reopen()
+    ui.end()
+    return { failed, resumed, cancelled, done: look() }
+  })
+  assert.deepEqual(seen, {
+    failed: ['failed', 'sui-status This screen could not be completed.', 'sui-text Half'],
+    resumed: ['streaming', 'sui-text Half', 'sui-text rest'],
+    cancelled: ['cancelled', 'sui-status This screen was cancelled.', 'sui-text Half', 'sui-text rest'],
+    done: ['done', 'sui-text Half', 'sui-text rest'],
+  })
+})
+
+test('buttons and controls report to the store, which tells the host', async () => {
+  const page = await fresh()
+  await page.evaluate(() => {
+    const ui = Kit.createStreamUi()
+    ui.push(
+      '{"op":"screen","v":1,"id":"s1"}\n' +
+        '{"op":"add","id":"b","type":"button","props":{"label":"Go","action":"go"}}\n' +
+        '{"op":"add","id":"c","type":"select","props":{"label":"Size","options":["S","L"]}}\n',
+    )
+    ui.onInteraction((event) => (document.body.dataset.heard = (document.body.dataset.heard ?? '') + JSON.stringify(event)))
+    Kit.mountStreamUi(document.getElementById('a')!, ui)
+  })
+  await page.getByRole('combobox', { name: 'Size' }).selectOption('L')
+  await page.getByRole('button', { name: 'Go' }).click()
+  assert.equal(
+    await page.evaluate(() => document.body.dataset.heard),
+    '{"type":"change","screenId":"s1","nodeId":"c","value":"L"}{"type":"action","screenId":"s1","nodeId":"b","action":"go","values":{"c":"L"}}',
+  )
+})
+
 test('mounting after content has arrived draws it, then follows the stream', async () => {
   const page = await fresh()
   const seen = await page.evaluate(() => {

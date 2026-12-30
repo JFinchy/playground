@@ -3,6 +3,9 @@
  * same table drives validation, the TypeScript types and `fixtures/schema.json`.
  */
 
+/** The version a `screen` line must name. It changes only when an older reader would draw wrongly. */
+export const FORMAT_VERSION = 1
+
 /** Safety caps. Strings and lines are measured in Unicode code points. */
 export const LIMITS = {
   /** Characters in one wire line. */

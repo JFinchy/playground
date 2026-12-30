@@ -6,7 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { COMPONENTS, LIMITS, createStreamUi, type Prop, type Recording } from '../src/index'
+import { COMPONENTS, FORMAT_VERSION, LIMITS, createStreamUi, type EndStatus, type Interaction, type Prop, type Recording, type Snapshot } from '../src/index'
 
 type Op = Record<string, unknown>
 
@@ -17,6 +17,7 @@ const add = (id: string, type: string, props: object = {}, parent?: string): Op 
   ...(parent && { parent }),
   props,
 })
+const screen = (id: string, v = FORMAT_VERSION): Op => ({ op: 'screen', v, id })
 const set = (id: string, props: object): Op => ({ op: 'set', id, props })
 const append = (id: string, prop: string, value: unknown): Op => ({ op: 'append', id, prop, value })
 const remove = (id: string): Op => ({ op: 'remove', id })
@@ -63,6 +64,7 @@ const swatch = {
 }
 
 const productAdvisor = lines([
+  screen('product-advisor'),
   add('title', 'text', { text: 'Build your desk setup', variant: 'heading' }),
   add('intro', 'text', { text: '' }),
   append('intro', 'text', 'Tell me what you can spend '),
@@ -95,6 +97,7 @@ const productAdvisor = lines([
 ])
 
 const salesDashboard = lines([
+  screen('sales-dashboard'),
   add('title', 'text', { text: 'Sales, last 30 days', variant: 'heading' }),
   add('period', 'select', { label: 'Period', options: ['7 days', '30 days', '90 days'], value: '30 days' }),
   add('kpis', 'layout', { direction: 'grid', columns: 4 }),
@@ -130,6 +133,7 @@ const salesDashboard = lines([
 // Everything a confused model might send. The stream also stops in the middle of a line.
 const messy =
   lines([
+    screen('messy'),
     'Sure! Here is the interface you asked for:',
     '```jsonl',
     add('title', 'text', { text: 'Still renders', variant: 'heading' }),
@@ -152,6 +156,7 @@ const messy =
 function stressCatalog(): string {
   const next = random(7)
   const ops: Op[] = [
+    screen('stress-catalog'),
     add('title', 'text', { text: 'The whole catalogue', variant: 'heading' }),
     add('stock', 'table', { columns: ['SKU', 'Warehouse', 'On hand', 'Reserved', 'Reorder'], caption: 'Live stock' }),
   ]
@@ -203,6 +208,67 @@ export function recordings(): Recording[] {
   ]
 }
 
+/** One call on the store. A port reads these from `scenarios.json` and makes the same calls. */
+export type Step =
+  | { push: string }
+  | { end: EndStatus }
+  | { reopen: true }
+  | { setValue: [string, number | string] }
+  | { press: string }
+
+/** What a recording cannot say: endings, replies, refusals and what goes back to the host. */
+const scenarios: { name: string; steps: Step[] }[] = [
+  {
+    name: 'a reply revises a finished screen',
+    steps: [
+      {
+        push: lines([
+          screen('quote'),
+          add('budget', 'slider', { label: 'Budget', max: 2000, value: 800 }),
+          add('total', 'metric', { label: 'Total' }),
+          add('buy', 'button', { label: 'Buy', action: 'buy' }),
+        ]),
+      },
+      { end: 'done' },
+      { setValue: ['budget', 9000] },
+      { press: 'buy' },
+      { push: lines([add('stray', 'text')]) },
+      { reopen: true },
+      { push: lines([screen('quote'), set('total', { value: 1150 }), set('budget', { value: 500 })]) },
+      { end: 'done' },
+    ],
+  },
+  {
+    name: 'a truncated stream drops its half line',
+    steps: [{ push: lines([add('a', 'text', { text: 'kept' })]) + '{"op":"add","id":"b","ty' }, { end: 'truncated' }],
+  },
+  { name: 'a cancelled stream', steps: [{ push: lines([add('a', 'text')]) }, { end: 'cancelled' }, { end: 'done' }] },
+  { name: 'a failed stream', steps: [{ push: lines([add('a', 'text')]) }, { end: 'failed' }] },
+  {
+    name: 'a later format version is refused',
+    steps: [{ push: lines([add('a', 'text'), screen('future', FORMAT_VERSION + 1), add('b', 'text')]) }, { push: lines([add('c', 'text')]) }, { end: 'done' }],
+  },
+  {
+    name: 'a reply for another screen is refused',
+    steps: [
+      { push: lines([screen('mine'), add('a', 'text')]) },
+      { end: 'done' },
+      { reopen: true },
+      { push: lines([screen('yours'), add('b', 'text')]) },
+      { end: 'done' },
+    ],
+  },
+  {
+    name: 'framing: a byte order mark, CRLF, and a last line with no newline',
+    steps: [
+      { push: '\uFEFF{"op":"screen","v":1.0,"id":"framing"}\r\n{"op":"add",' },
+      { push: '"id":"pick","type":"select","props":{"options":["a","b"]}}\r\n\r\n{"op":"add","id":"t","type":"text"}' },
+      { end: 'done' },
+      { setValue: ['pick', 'b'] },
+    ],
+  },
+]
+
 const recordingJson = ({ name, description, chunks }: Recording) =>
   `{\n  "name": ${JSON.stringify(name)},\n  "description": ${JSON.stringify(description)},\n  "chunks": [\n` +
   chunks.map((chunk) => `    ${JSON.stringify(chunk)}`).join(',\n') +
@@ -215,8 +281,28 @@ function expected(recording: Recording) {
   const ui = createStreamUi()
   for (const { data } of recording.chunks) ui.push(data)
   ui.end()
-  const { status, root, diagnostics } = ui.getSnapshot()
-  return { status, diagnostics: diagnostics.map((d) => [d.line, d.code]), root }
+  return view(ui.getSnapshot())
+}
+
+const view = ({ status, screenId, root, diagnostics }: Snapshot) => ({
+  status,
+  screenId,
+  diagnostics: diagnostics.map((d) => [d.line, d.code]),
+  root,
+})
+
+function play(steps: Step[]) {
+  const ui = createStreamUi()
+  const interactions: Interaction[] = []
+  ui.onInteraction((interaction) => interactions.push(interaction))
+  for (const step of steps) {
+    if ('push' in step) ui.push(step.push)
+    else if ('end' in step) ui.end(step.end)
+    else if ('reopen' in step) ui.reopen()
+    else if ('setValue' in step) ui.setValue(...step.setValue)
+    else ui.press(step.press)
+  }
+  return { ...view(ui.getSnapshot()), interactions }
 }
 
 /** The component table in a form other languages can load. */
@@ -235,12 +321,16 @@ function schema() {
       },
     ]),
   )
-  return { limits: LIMITS, components }
+  return { version: FORMAT_VERSION, limits: LIMITS, components }
 }
 
 /** Every generated file, by path inside `fixtures/`. */
 export function outputs(): Map<string, string> {
-  const files = new Map([['schema.json', pretty(schema())]])
+  const files = new Map([
+    ['schema.json', pretty(schema())],
+    ['scenarios.json', pretty({ scenarios })],
+    ['expected/scenarios.json', pretty(Object.fromEntries(scenarios.map(({ name, steps }) => [name, play(steps)])))],
+  ])
   for (const recording of recordings()) {
     files.set(`${recording.name}.json`, recordingJson(recording))
     // The large tree would only repeat its stream.

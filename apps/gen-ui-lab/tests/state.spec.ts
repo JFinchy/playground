@@ -84,11 +84,11 @@ for (const renderer of RENDERERS) {
       await page.goto(`/?renderer=${renderer}&fixture=sales-dashboard&speed=0.5`)
       await expect(page.locator('#stage .sui-metric')).toHaveCount(4)
       await page.getByRole('combobox', { name: 'Speed' }).selectOption('max')
-      await expect(page.locator('#status')).toContainText('done · 127/127 chunks · 0 diagnostics')
+      await expect(page.locator('#status')).toContainText('done · 129/129 chunks · 0 diagnostics')
       await expect(page.locator('#stage tbody tr')).toHaveCount(8)
 
       await page.getByRole('button', { name: 'Replay' }).click()
-      await expect(page.locator('#status')).toContainText('done · 127/127 chunks · 0 diagnostics')
+      await expect(page.locator('#status')).toContainText('done · 129/129 chunks · 0 diagnostics')
       await expect(page.locator('#stage .sui-root')).toHaveCount(1)
       await expect(page.locator('#stage tbody tr')).toHaveCount(8)
     })

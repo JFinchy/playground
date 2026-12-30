@@ -3,67 +3,44 @@
  * the stream did not touch, and keys by node id keep elements (and focus) in place. Control
  * state lives in the store, never in a component. Style it with `@techstore/stream-ui/styles.css`.
  */
-import { formatCell, formatPrice, type Cell, type StreamUi, type UiNode } from '@techstore/stream-ui'
-import {
-  createContext,
-  memo,
-  useContext,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-  type CSSProperties,
-  type FC,
-} from 'react'
+import { formatCell, formatPrice, formatStatus, type Cell, type StreamUi, type UiNode } from '@techstore/stream-ui'
+import { createContext, memo, useContext, useId, useSyncExternalStore, type CSSProperties, type FC } from 'react'
 
-export interface MountOptions {
-  /** A button or product button was pressed. `action` is wire data: match it, never run it. */
-  onAction?: (event: { id: string; action: string }) => void
-}
+/** What a control tells the store. The host hears of it through `ui.onInteraction`. */
+const StoreContext = createContext<Pick<StreamUi, 'setValue' | 'press'>>(null!)
 
-interface Host {
-  setValue: (id: string, value: number | string) => void
-  press: (id: string, action: string) => void
-}
+type NodeType = Exclude<UiNode['type'], 'root'>
+type NodeOf<K extends NodeType> = Extract<UiNode, { type: K }>
+type View<K extends NodeType> = FC<{ node: NodeOf<K> }>
 
-const HostContext = createContext<Host>({ setValue: () => {}, press: () => {} })
-
-type NodeOf<K extends UiNode['type']> = Extract<UiNode, { type: K }>
-type View<K extends UiNode['type']> = FC<{ node: NodeOf<K> }>
-
-export function StreamUiView({ ui, onAction }: MountOptions & { ui: StreamUi }) {
+export function StreamUiView({ ui }: { ui: StreamUi }) {
   const getRoot = () => ui.getSnapshot().root
+  const getStatus = () => ui.getSnapshot().status
   const root = useSyncExternalStore(ui.subscribe, getRoot, getRoot)
-
-  // Held in a ref, so that a host passing a new function each render does not redraw every node.
-  const action = useRef(onAction)
-  useLayoutEffect(() => {
-    action.current = onAction
-  })
-  const host = useMemo<Host>(
-    () => ({
-      setValue: (id, value) => void ui.setValue(id, value),
-      press: (id, name) => action.current?.({ id, action: name }),
-    }),
-    [ui],
-  )
+  const status = useSyncExternalStore(ui.subscribe, getStatus, getStatus)
+  const note = formatStatus(status)
 
   return (
-    <HostContext value={host}>
-      <NodeView node={root} />
-    </HostContext>
+    <StoreContext value={ui}>
+      <div className="sui sui-root" data-status={status}>
+        {note && (
+          <p className="sui-status" role="status">
+            {note}
+          </p>
+        )}
+        {children(root)}
+      </div>
+    </StoreContext>
   )
 }
 
 const NodeView = memo(function NodeView({ node }: { node: UiNode }) {
-  const Component = views[node.type] as FC<{ node: UiNode }>
+  // The root is drawn by `StreamUiView`, and is nobody's child.
+  const Component = views[node.type as NodeType] as FC<{ node: UiNode }>
   return <Component node={node} />
 })
 
 const children = (node: UiNode) => node.children.map((child) => <NodeView key={child.id} node={child} />)
-
-const Root: View<'root'> = ({ node }) => <div className="sui sui-root">{children(node)}</div>
 
 const Unknown: View<'unknown'> = ({ node }) => <div className="sui-unknown">{children(node)}</div>
 
@@ -168,7 +145,7 @@ const Metric: View<'metric'> = ({ node }) => {
 }
 
 const Button: View<'button'> = ({ node }) => {
-  const host = useContext(HostContext)
+  const store = useContext(StoreContext)
   const { label, variant, action, disabled } = node.props
   return (
     <button
@@ -177,7 +154,7 @@ const Button: View<'button'> = ({ node }) => {
       data-variant={variant}
       aria-label={label === '' ? action || 'Button' : undefined}
       disabled={disabled}
-      onClick={() => host.press(node.id, action)}
+      onClick={() => store.press(node.id)}
     >
       {label}
     </button>
@@ -185,7 +162,7 @@ const Button: View<'button'> = ({ node }) => {
 }
 
 const Slider: View<'slider'> = ({ node }) => {
-  const host = useContext(HostContext)
+  const store = useContext(StoreContext)
   const inputId = useId()
   const { label, min, max, step } = node.props
   return (
@@ -208,14 +185,14 @@ const Slider: View<'slider'> = ({ node }) => {
         max={max}
         step={step}
         value={node.value}
-        onChange={(event) => host.setValue(node.id, Number(event.currentTarget.value))}
+        onChange={(event) => store.setValue(node.id, Number(event.currentTarget.value))}
       />
     </div>
   )
 }
 
 const Select: View<'select'> = ({ node }) => {
-  const host = useContext(HostContext)
+  const store = useContext(StoreContext)
   const selectId = useId()
   const { label, options, placeholder } = node.props
   return (
@@ -230,7 +207,7 @@ const Select: View<'select'> = ({ node }) => {
         id={selectId}
         aria-label={label === '' ? placeholder || 'Choose' : undefined}
         value={node.value}
-        onChange={(event) => host.setValue(node.id, event.currentTarget.value)}
+        onChange={(event) => store.setValue(node.id, event.currentTarget.value)}
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (
@@ -255,9 +232,9 @@ function Picture({ className, src, alt, aspect }: { className: string; src: stri
 const Image: View<'image'> = ({ node }) => <Picture className="sui-image" {...node.props} />
 
 const Product: View<'product'> = ({ node }) => {
-  const host = useContext(HostContext)
+  const store = useContext(StoreContext)
   const nameId = useId()
-  const { name, price, currency, image, description, rating, badge, action, buttonLabel } = node.props
+  const { name, price, currency, image, description, rating, badge, buttonLabel } = node.props
   return (
     <article className="sui-product" aria-labelledby={name ? nameId : undefined}>
       {image && <Picture className="sui-product__media" src={image} alt="" />}
@@ -281,7 +258,7 @@ const Product: View<'product'> = ({ node }) => {
             className="sui-button"
             data-variant="primary"
             aria-describedby={name ? nameId : undefined}
-            onClick={() => host.press(node.id, action)}
+            onClick={() => store.press(node.id)}
           >
             {buttonLabel}
           </button>
@@ -291,8 +268,7 @@ const Product: View<'product'> = ({ node }) => {
   )
 }
 
-const views: { [K in UiNode['type']]: View<K> } = {
-  root: Root,
+const views: { [K in NodeType]: View<K> } = {
   unknown: Unknown,
   layout: Layout,
   text: Text,

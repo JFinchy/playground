@@ -10,9 +10,9 @@ import '@techstore/stream-ui/styles.css'
 
 const ui = createStreamUi() // then ui.push(text) as the stream arrives, ui.end() when it closes
 
-const unmount = mountStreamUi(element, ui, {
-  onAction: ({ id, action }) => { /* match `action` against names you know */ },
-})
+ui.onInteraction((interaction) => { /* send it on; match `interaction.action` against names you know */ })
+
+const unmount = mountStreamUi(element, ui)
 ```
 
 It keeps one element per node and patches it from each `Update`. It writes only what differs,

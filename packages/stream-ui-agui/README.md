@@ -8,7 +8,7 @@ replays the recorded fixtures; no model is called.
 ```sh
 pnpm --filter @techstore/stream-ui-agui serve    # 127.0.0.1:3800; PORT=, SPEED= to change
 pnpm --filter @techstore/stream-ui-agui client sales-dashboard   # reassemble, compare with direct parsing
-pnpm --filter @techstore/stream-ui-agui test     # uses ports 3800-3899
+pnpm --filter @techstore/stream-ui-agui test     # uses ports 3800-3849
 ```
 
 ```ts
@@ -16,10 +16,12 @@ import { createClient } from '@techstore/stream-ui-agui'
 
 const client = createClient({
   url: 'http://127.0.0.1:3800/fixtures/product-advisor',
-  onSurface: (surfaceId, ui) => ui.subscribe(() => draw(surfaceId, ui.getSnapshot().root)),
+  onSurface: (surfaceId, ui) => {
+    draw(surfaceId, ui) // a stream-ui renderer mounted on this store
+    ui.onInteraction((interaction) => client.send(surfaceId, interaction)) // the reply updates `ui`
+  },
 })
 const { outcome, surfaceIds } = await client.run().done
-await client.interact(surfaceIds[0]!, 'budget', 1200).done
 ```
 
 The adapter alone (no HTTP) is `createEncoder` (wire text to events) and `createReceiver`
@@ -35,9 +37,12 @@ conversation and is never sent back to the agent. AG-UI's own
 | --- | --- |
 | A new screen | `ACTIVITY_SNAPSHOT`, `activityType: "techstore.stream-ui"`, `content: { ops: [] }` |
 | The operations completed by one chunk | `ACTIVITY_DELTA` with a JSON Patch `add /ops/-` for each |
-| Transport closes, all is well | `RUN_FINISHED` (success): the receiver calls `ui.end()` |
-| (no equivalent) | `RUN_FINISHED` (cancelled), `RUN_ERROR`, truncation: `end()` is **not** called |
-| `button` click, slider or select change | A new run, with `forwardedProps["techstore.stream-ui"].interaction` |
+| `end('done')` | `RUN_FINISHED` (success, or interrupt: what was drawn is all there is for now) |
+| `end('cancelled')` | `RUN_FINISHED` (cancelled), or the client aborting |
+| `end('failed')` | `RUN_ERROR`, or a stream that breaks the protocol |
+| `end('truncated')` | The stream stopping with no terminal event |
+| `reopen()` | A later run writing to a screen that had ended |
+| An interaction | A new run, with `forwardedProps["techstore.stream-ui"].interaction` |
 
 An entry in `ops` is normally the operation object. It is the raw line, as a string, when the line
 is not a JSON object or would change if rewritten (`1e999`, `-0`, a `__proto__` key, very deep
@@ -48,13 +53,18 @@ Why not the alternatives: `STATE_*` is shared state that round-trips to the agen
 `CUSTOM` may legally be ignored and leaves no trace in history; `STATE_DELTA`-style patches of the
 built tree have no way to express "append to a string" short of resending it.
 
-**Interactions** are `{type: "change", surfaceId, nodeId, value}` or
-`{type: "action", surfaceId, nodeId, action, values}`, where `values` holds every control on the
-screen. `RunAgentInput` is the only message AG-UI sends upstream. Interrupt and resume was not used:
-it ends a run that cannot proceed without an answer, and every interrupt must then be answered,
-whereas these screens do not block and can be used again and again. The replay server answers with a
-new screen that says what it received. A model-backed agent would have to put the interaction into
-the model's context itself: the protocol gives `forwardedProps` no meaning.
+A screen ends when the last run writing to it does; if any of those runs fell short, the screen
+takes the first such status. A transport that drives `createReceiver` itself calls
+`run.close(status)` when its stream stops with no terminal event.
+
+**Interactions** are stream-ui's (`change` and `action`, see its README) plus `surfaceId`, the
+activity `messageId`. `surfaceId` says where the reply goes; `screenId` is what the stream called
+itself, which the reply repeats so that a misrouted one is refused. `RunAgentInput` is the only
+message AG-UI sends upstream. Interrupt and resume was not used: it ends a run that cannot proceed
+without an answer, and every interrupt must then be answered, whereas these screens do not block
+and can be used again and again. The replay server answers into the same screen, with an
+`ACTIVITY_SNAPSHOT` marked `replace: false` and then deltas. A model-backed agent would have to put
+the interaction into the model's context itself: the protocol gives `forwardedProps` no meaning.
 
 **Outcomes** of `client.run().done`: `success`, `cancelled`, `interrupt`, `aborted` (we hung up),
 `truncated` (the stream stopped with no terminal event) and `error`.
@@ -77,19 +87,6 @@ the protobuf binding is not offered.
 - Tested with `@ag-ui/client` in Node only. Not tried in a browser or with another AG-UI
   implementation.
 
-## What the stream-ui format lacks for this
-
-- **No failed, cancelled or truncated state.** `status` is `streaming` or `done`, so a screen that
-  will never finish looks the same as one still arriving. The host has to keep the run outcome.
-- **A finished stream cannot be continued.** After `end()`, `push` is ignored, so a server cannot
-  revise a screen in answer to an interaction; it has to send another one.
-- **No screen identity or format version** in the stream. The activity `messageId` stands in for
-  the first; the second is missing.
-- **No outgoing event contract.** `button` hands `{id, action}` to "the host" by convention, and an
-  `Update` does not say whether the user or the stream caused it, so the host must hook every control.
-- **The framing rules are not exported** (line splitting, code-point cap, BOM). `src/encode.ts`
-  repeats them and would drift if they changed.
-
 ## A2UI as an alternative description format
 
 Compared with [A2UI v1.0](https://a2ui.org/specification/v1.0-a2ui/) and its
@@ -101,7 +98,7 @@ format, not its transport.
 
 | stream-ui | A2UI |
 | --- | --- |
-| One stream | A surface (`createSurface`, `surfaceId`); `deleteSurface` has no counterpart here |
+| `screen` `id` | A surface (`createSurface`, `surfaceId`); `deleteSurface` has no counterpart here |
 | `add` / `set` | `updateComponents`: a flat list with ids, restating each changed component |
 | `layout` column, row | `Column`, `Row` |
 | `layout` `variant: panel` | `Card` around one `Column` or `Row` |
@@ -110,7 +107,7 @@ format, not its transport.
 | `slider` | `Slider` (`max` and `value` required) |
 | `select` | `ChoicePicker` `mutuallyExclusive` (its value is a list) |
 | `button` `action` | `Button` with `action.event.name`; the label is a child `Text` |
-| Interaction going back | `action`: `name`, `surfaceId`, `sourceComponentId`, `timestamp`, `context` |
+| Interaction `action`: `action`, `screenId`, `nodeId`, `values` | `action`: `name`, `surfaceId`, `sourceComponentId`, `context` (and a `timestamp`) |
 
 **Maps only by changing shape**
 

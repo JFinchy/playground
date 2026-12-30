@@ -10,6 +10,7 @@ import recording from '@techstore/stream-ui/fixtures/product-advisor.json'
 
 const ui = createStreamUi()
 ui.subscribe(() => draw(ui.getSnapshot().root))
+ui.onInteraction((interaction) => send(interaction)) // what the user did, for your backend
 replay(recording satisfies Recording, ui) // or, over HTTP: for await (const text of response.body.pipeThrough(new TextDecoderStream())) ui.push(text); ui.end()
 ```
 
@@ -47,21 +48,47 @@ UTF-8 text, one JSON object per line, `\n` or `\r\n`.
 
 | Operation | Effect |
 | --- | --- |
+| `{"op":"screen","v":1,"id":"advisor"}` | Names the screen and the format version. See below. |
 | `{"op":"add","id":"a","type":"text","parent":"box","props":{…}}` | New node, last child of `parent`. `parent` defaults to `"root"`; `props` is optional. |
 | `{"op":"set","id":"a","props":{…}}` | Merge props. `null` restores a prop's default. |
 | `{"op":"append","id":"a","prop":"text","value":"…"}` | Grow a string, or add an array of entries to an array prop. |
 | `{"op":"remove","id":"a"}` | Drop the node and everything in it. |
 
 `id` is 1–64 of `A-Z a-z 0-9 _ -`. `root` is the implicit top node and cannot be added,
-changed or removed. There is no "done" operation: the transport closing ends the stream.
-There is no move or insert-before, and no expressions or bindings between components.
+changed or removed. There is no "done" operation: the transport says how the stream stopped,
+with `end(status)`. There is no move or insert-before, and no expressions or bindings between
+components.
 
 ```jsonl
+{"op":"screen","v":1,"id":"advisor"}
 {"op":"add","id":"controls","type":"layout","props":{"direction":"row"}}
 {"op":"add","id":"budget","type":"slider","parent":"controls","props":{"label":"Budget","max":2000,"value":800}}
 {"op":"add","id":"note","type":"text","props":{"text":"Picks under "}}
 {"op":"append","id":"note","prop":"text","value":"your budget."}
 ```
+
+### The `screen` line, and versions
+
+A stream should open with `{"op":"screen","v":1,"id":"…"}`. It is applied wherever it appears, so
+prose before it does no harm, and a stream without one is read as version 1 with no id.
+
+- `v` must be the number 1. It changes only when an older reader would draw the stream wrongly;
+  new component types and props do not change it, because readers already skip what they do not
+  know.
+- `id` is optional, with the same characters as a node id. The first valid one names the screen
+  (`snapshot.screenId`). A reply to that screen repeats it.
+
+A `screen` line with any other `v` (including none), or naming **another** screen, is refused: the
+screen becomes `failed`, what had arrived stays, and every later line is ignored without further
+diagnostics until `reopen()`. A bad `id` is only reported.
+
+### Framing
+
+`createLineSplitter()` is how the store reads, exported so that a transport adapter cannot differ.
+`push(chunk)` returns the lines it completed and `end()` the unterminated last one. Lines are
+split on `\n` (a `\r` stays, and is whitespace to JSON); one byte order mark before the first line
+is dropped; a line over the cap comes back as `null`. `exceeds(text, max)` is the code-point
+count the caps use.
 
 ## Components
 
@@ -88,7 +115,7 @@ refused.
 
 ## Bad input
 
-`push`, `end` and `setValue` do not throw. Each problem adds `{ line, code, message }` to
+No call on the store throws. Each problem adds `{ line, code, message }` to
 `snapshot.diagnostics` (the first 100 are kept).
 
 | Input | Result | `code` |
@@ -103,11 +130,14 @@ refused.
 | `add` with a missing, unknown or non-container `parent` | Node goes under `root` | `unknown-parent` |
 | `add` with an unrecognised `type` | Node of type `unknown` with `props.sourceType` (first 64 characters); it keeps children, and later `set`/`append` on it are ignored | `unknown-type` |
 | `add` with no `type` | Skipped | `unknown-type` |
+| `screen` with `v` other than 1 | Screen `failed`; later lines ignored | `unsupported-version` |
+| `screen` naming another screen | Screen `failed`; later lines ignored | `screen-mismatch` |
+| `screen` with a bad `id` | Id ignored | `invalid-id` |
 | Prop the component does not have | Ignored | `unknown-prop` |
 | Wrong type or out of range; `append` to a prop that cannot grow | Prop keeps its value | `invalid-prop` |
 | Bad entry in `items`, `rows` or `options`; repeated option value | Entry dropped | `invalid-prop` |
 | Bad cell inside a row | Cell becomes null | `invalid-prop` |
-| `push` after `end()` (`setValue` still works) | Ignored | `closed` |
+| `push` after `end()` and before `reopen()` (`setValue` and `press` still work) | Ignored | `closed` |
 
 Caps (`LIMITS`, code `limit`): 1,000,000 characters a line (line discarded), 20,000 nodes
 (further `add`s skipped), 32 levels (node goes under `root`), 100,000 characters a string
@@ -122,11 +152,55 @@ A renderer needs nothing beyond this section and the component table.
 | Call | Meaning |
 | --- | --- |
 | `push(chunk)` | Feed text split anywhere. Only complete lines are applied. Returns an `Update`. |
-| `end()` | Apply an unterminated last line and set `status` to `done`. |
+| `end(status = 'done')` | The stream stopped: `done`, `failed`, `cancelled` or `truncated`. |
+| `reopen()` | Set an ended screen back to `streaming`, to read a reply into it. |
 | `setValue(id, value)` | Record a user's choice: a finite number for a slider, an option value (or `""`) for a select. Anything else is ignored. |
-| `getSnapshot()` | `{ revision, status, root, diagnostics }`. The same object until something changes, so it works as React's `useSyncExternalStore` snapshot. |
+| `press(id)` | The user pressed a button or a product's button. Returns the interaction, or `undefined`. |
+| `getSnapshot()` | `{ revision, status, screenId, root, diagnostics }`. The same object until something changes, so it works as React's `useSyncExternalStore` snapshot. |
 | `getNode(id)` | The current node, or `undefined`. |
 | `subscribe(fn)` | `fn(update)` after each change. Returns the unsubscribe function. |
+| `onInteraction(fn)` | `fn(interaction)` after each thing the user does. Returns the unsubscribe function. |
+
+### Endings and replies
+
+`status` is `streaming` until `end`. Only `done` means the screen is complete.
+
+| `status` | The host calls `end` with it when | Unterminated last line |
+| --- | --- | --- |
+| `done` | the stream closed normally | applied |
+| `failed` | the producer or transport reported an error (also set by a refused `screen` line) | dropped |
+| `cancelled` | someone stopped the stream on purpose | dropped |
+| `truncated` | the stream stopped without saying it had finished | dropped |
+
+The first `end` counts; later ones change nothing. A dropped line leaves no diagnostic.
+
+`reopen()` continues the **same** screen, from any ended status: nodes, the user's choices,
+`screenId`, diagnostics and line numbers carry over, and the next segment is framed afresh (its
+own byte order mark, an empty line buffer). It does nothing while `streaming`. A reply is ordinary
+operations: `set`, `append`, `remove`, and `add`, which merges into a node that already exists.
+The user's choice still wins over the reply's `value`.
+
+One store reads **one** text stream at a time, because chunks of two would splice into each
+other's lines. A reply that arrives while the first stream is still open must be fed as whole
+lines, and the host then ends the screen when both have finished.
+
+### Interactions
+
+What goes back to the host. It is the only thing a screen sends.
+
+```ts
+{ type: 'change', screenId, nodeId, value }          // a slider or select
+{ type: 'action', screenId, nodeId, action, values } // a button, or a product's button
+```
+
+- `screenId` is `""` if no `screen` line named one.
+- `change` is sent by `setValue` when the value **shown** changes, with that value (so a slider's is
+  clamped). The stream changing a value sends nothing. A range input sends one for each step of a
+  drag; a host that calls a backend should wait for the user to settle.
+- `action` is sent by `press`. `values` holds every slider and select on the screen, by id, as
+  shown. A disabled button, a product with an empty `buttonLabel` and every other node send
+  nothing.
+- `action` is wire data: match it against names the host knows, never evaluate it.
 
 ### Nodes
 
@@ -146,7 +220,10 @@ store (a plain `<For>` over the nodes would remount every changed one).
 
 ### Updating a retained DOM
 
-`Update` is `{ revision, added, updated, removed }`, lists of ids. Apply them in this order:
+`Update` is `{ revision, cause, added, updated, removed }`. `cause` is `user` for a change made by
+`setValue` and `stream` for everything else (`push`, `end`, `reopen`). The last three are lists of
+ids. A change of `status` is an update with all three lists empty, so read
+`getSnapshot().status` on every update. Apply the lists in this order:
 
 1. For each id in `removed` (descendants are listed too): detach its element and forget it.
 2. For each id in `added` (parents come before children): create an empty element.
@@ -186,17 +263,17 @@ Defaults should look finished with no props set. Gap sizes: none 0, sm 8px, md 1
 
 | Type | Draw |
 | --- | --- |
-| `root` | Its children in a column, gap md. |
+| `root` | Its children in a column, gap md. When `failed`, `cancelled` or `truncated`, a note comes first (below). |
 | `layout` | Flex column, wrapping flex row, or grid of `columns` equal tracks. `panel` adds a border and padding. A non-empty `title` is a heading above the children. |
 | `text` | heading → `h2`, subheading → `h3`, caption → small, body → `p`. |
 | `list` | `ol` if `ordered`, else `ul`. |
 | `table` | `columns` as the header, `caption` if set. Each row shows as many cells as there are columns (missing ones empty, extra ones ignored); with no columns, show all the row's cells. |
 | `metric` | `label`, a large `value` followed by `unit`, then `delta` coloured by `trend` (up positive, down negative). Null value is "—". The colour follows the direction only, so phrase `delta` to say whether it is good. |
-| `button` | `<button type="button">`; on click, hand `{ id, action }` to the host. |
+| `button` | `<button type="button">`; on click, `press(id)`. |
 | `slider` | Labelled `input type="range"` showing `value`. Set `min`, `max` and `step` **before** `value`, or the browser clamps it against the old range. On input, `setValue(id, Number(input.value))`. |
 | `select` | Labelled `select` whose first option is `placeholder` with value `""`. Build options **before** setting `value`. On change, `setValue(id, select.value)`. |
 | `image` | Reserve the `aspect` box (video 16/9, square 1, wide 21/9, portrait 3/4) to avoid layout shift. Empty `src` is an empty box. Always set `alt`; use `referrerpolicy="no-referrer"`. |
-| `product` | A card: image in a 4/3 box, `badge`, `name`, `★ rating`, `description`, price and a button labelled `buttonLabel` that hands `{ id, action }` to the host. Hide what is empty or null. |
+| `product` | A card: image in a 4/3 box, `badge`, `name`, `★ rating`, `description`, price and a button labelled `buttonLabel` that calls `press(id)`. Hide what is empty or null. |
 | `unknown` | Just its children. |
 
 Formatting, so frameworks match: a number with no fraction has no decimal point (`3`, not
@@ -215,7 +292,18 @@ The table leaves some things open. These are settled here so that renderers agre
 | A product with an empty `buttonLabel` | No button. |
 | A rating | Shown as `★ 4.6`, read as "Rated 4.6 out of 5". |
 
-`formatCell` and `formatPrice` implement the formats above for TypeScript renderers. A
+A screen that will not finish says so, with these exact words, above whatever arrived:
+
+| `status` | Note |
+| --- | --- |
+| `failed` | This screen could not be completed. |
+| `cancelled` | This screen was cancelled. |
+| `truncated` | This screen was cut off before it finished. |
+
+`streaming` and `done` have no note, and `reopen()` takes it away. It is the root's first child,
+so that nodes can still be appended after it.
+
+`formatCell`, `formatPrice` and `formatStatus` implement the formats above for TypeScript renderers. A
 value off the `step` grid is printed as it is, while a range input moves its thumb to the
 nearest step.
 
@@ -228,7 +316,7 @@ ids unique to each mount.
 
 | Node | DOM |
 | --- | --- |
-| `root` | `div.sui.sui-root` |
+| `root` | `div.sui.sui-root[data-status]` > `p.sui-status[role=status]` (only with a note), then the children |
 | `layout` | `div.sui-layout[data-variant][data-direction][data-gap]` > `h3.sui-layout__title` + `div.sui-layout__body` (`--sui-columns`), which holds the children |
 | `text` | `h2`, `h3`, `small` or `p` `.sui-text[data-variant][data-tone]` |
 | `list` | `ul` or `ol` `.sui-list` > `li` |
@@ -267,6 +355,11 @@ clock.advance(100)
 clock.runAll()
 ```
 
+`fixtures/scenarios.json` covers what a recording cannot: endings, replies, refusals and
+interactions. Each scenario is a list of calls, made in order on a new store:
+`{"push": text}`, `{"end": status}`, `{"reopen": true}`, `{"setValue": [id, value]}`,
+`{"press": id}`.
+
 | Fixture | What it exercises |
 | --- | --- |
 | `product-advisor` | Controls, cards filled in after they appear, a slider the stream revises |
@@ -279,16 +372,37 @@ boundaries and timing come from a seeded generator, not from a captured model st
 
 ## Porting to Rust or Elixir
 
-Implement the wire format, the tables above and `value`. Check a port by feeding it each
-fixture and comparing with `fixtures/expected/`: `status`, `root` and `diagnostics` as
-`[line, code]` pairs (`stress-catalog` has no expected file). These files were generated by
-this implementation, so they pin its behaviour; they are not an independent check of it.
+A port implements:
 
-- Lines are 1-based and count blank ones. A blank line is only spaces, tabs and `\r`. A
-  byte order mark before the first line is ignored.
-- `add` checks, in order: id, type, existing id, node cap, parent, known type, props.
+1. **Framing**: split on `\n`, drop one byte order mark before the first line of a segment, discard
+   a line over the cap, count the rest. Lines are 1-based, count blank ones and carry on across
+   segments. A blank line is only spaces, tabs and `\r`.
+2. **The five operations** `screen`, `add`, `set`, `append`, `remove`, with every row of the bad
+   input table and every cap. `add` checks, in order: id, type, existing id, node cap, parent,
+   known type, props. `screen` checks `v`, then `id`.
+3. **The component table** (`fixtures/schema.json`, which also holds the version and caps).
+4. **State**: the slider and select `value` rules.
+5. **Status**: the five values, `end(status)`, `reopen()`, and dropping the last line unless `done`.
+6. **Interactions**: the two shapes, from `setValue` and `press`.
+7. **Updates**: whatever change notice the framework needs. `cause` must tell the user's changes
+   from the stream's.
+8. **Drawing**: the tables under "Drawing each node", the status note included.
+
+Check it against `fixtures/`:
+
+- Feed each recording, call `end`, and compare `status`, `screenId`, `root` and `diagnostics` (as
+  `[line, code]` pairs) with `fixtures/expected/<name>.json`. `stress-catalog` has no expected file.
+- Replay each scenario and compare the same four, plus `interactions` in order, with
+  `fixtures/expected/scenarios.json`.
+
+These files were generated by this implementation, so they pin its behaviour; they are not an
+independent check of it.
+
 - Compare diagnostics sorted by line then code: JSON map order differs between languages.
+- `v` is compared as a number: `1.0` is version 1 (in Elixir use `==`, not `===`).
 - `serde_json` and `Jason` may reject a whole line holding `1e999` or a lone surrogate,
   where JavaScript rejects only the value or accepts it. No fixture depends on this.
 - Keyed lists that reuse an item's view for an unchanged key (Leptos `<For>`) need the
   node's data in a signal, or changes to an existing id will not show.
+- The store is where state lives. Phoenix LiveView keeps it in the server process: its
+  `phx-click` and `phx-change` handlers are `press` and `setValue`.

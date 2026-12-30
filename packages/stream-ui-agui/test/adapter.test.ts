@@ -111,6 +111,11 @@ test('lines that JSON cannot carry faithfully keep their diagnostics', () => {
   assert.deepEqual(view(receive(encode(endless)).ui), view(direct(...endless)))
 })
 
+test('only one byte order mark is forgiven, as in direct parsing', () => {
+  const text = '\uFEFF\uFEFF{"op":"add","id":"a","type":"text"}\n'
+  assert.deepEqual(view(receive(encode([text])).ui), view(direct(text)))
+})
+
 test('a large chunk is split into several deltas', () => {
   const line = `{"op":"add","id":"a","type":"text","props":{"text":"${'y'.repeat(90_000)}"}}\n`
   const deltas = createEncoder('s').push(line.repeat(30))
@@ -168,8 +173,9 @@ test('events that are not ours are ignored, and a delta with no snapshot is warn
 
 for (const [label, terminal, status] of [
   ['success', { type: EventType.RUN_FINISHED, threadId: 't', runId: 'r', outcome: { type: 'success' } }, 'done'],
-  ['cancelled', { type: EventType.RUN_FINISHED, threadId: 't', runId: 'r', outcome: { type: 'cancelled' } }, 'streaming'],
-  ['an error', { type: EventType.RUN_ERROR, message: 'boom' }, 'streaming'],
+  ['an interrupt', { type: EventType.RUN_FINISHED, threadId: 't', runId: 'r', outcome: { type: 'interrupt', interrupts: [] } }, 'done'],
+  ['cancelled', { type: EventType.RUN_FINISHED, threadId: 't', runId: 'r', outcome: { type: 'cancelled' } }, 'cancelled'],
+  ['an error', { type: EventType.RUN_ERROR, message: 'boom' }, 'failed'],
 ] as const) {
   test(`a run ending in ${label} leaves the surface ${status}`, () => {
     const receiver = createReceiver()
@@ -177,5 +183,80 @@ for (const [label, terminal, status] of [
     for (const event of encode(['{"op":"add","id":"a","type":"text"}\n'])) run.handle(event)
     run.handle(terminal as AGUIEvent)
     assert.equal(receiver.surfaces.get('surface-1')?.getSnapshot().status, status)
+  })
+}
+
+const finished: AGUIEvent = { type: EventType.RUN_FINISHED, threadId: 't', runId: 'r' }
+const delta = (...ops: Entry[]): AGUIEvent => ({
+  type: EventType.ACTIVITY_DELTA,
+  messageId: 's',
+  activityType: ACTIVITY_TYPE,
+  patch: ops.map((value) => ({ op: 'add', path: '/ops/-', value })),
+})
+const text = (id: string) => ({ op: 'add', id, type: 'text' })
+
+/** A receiver holding one finished screen, "s", with one node. */
+function finishedScreen() {
+  const receiver = createReceiver()
+  const run = receiver.openRun()
+  run.handle({ type: EventType.ACTIVITY_SNAPSHOT, messageId: 's', activityType: ACTIVITY_TYPE, content: { ops: [text('a')] } })
+  run.handle(finished)
+  const ui = receiver.surfaces.get('s')!
+  const ids = () => ui.getSnapshot().root.children.map((node) => node.id)
+  return { receiver, ui, ids, status: () => ui.getSnapshot().status }
+}
+
+test('a later run continues a finished screen, keeping its store', () => {
+  const { receiver, ui, ids, status } = finishedScreen()
+  const reply = receiver.openRun()
+  reply.handle(delta(text('b')))
+  assert.deepEqual([status(), ids()], ['streaming', ['a', 'b']])
+  reply.handle(finished)
+  assert.deepEqual([status(), ui.getSnapshot().diagnostics, receiver.surfaces.get('s') === ui], ['done', [], true])
+  assert.deepEqual([...reply.surfaceIds], ['s'])
+})
+
+test('a transport that stops with no terminal event closes the run itself', () => {
+  const { receiver, status } = finishedScreen()
+  const reply = receiver.openRun()
+  reply.handle(delta(text('b')))
+  reply.close('truncated')
+  assert.equal(status(), 'truncated')
+  // Closing again, or after a terminal event, changes nothing.
+  reply.close('failed')
+  assert.equal(status(), 'truncated')
+})
+
+test('a run that writes nothing to a screen leaves its status alone', () => {
+  const { receiver, ui, status } = finishedScreen()
+  const snapshot = ui.getSnapshot()
+  const other = receiver.openRun()
+  other.handle({ type: EventType.ACTIVITY_SNAPSHOT, messageId: 's', activityType: ACTIVITY_TYPE, content: { ops: [] }, replace: false })
+  other.handle({ type: EventType.RUN_ERROR, message: 'boom' })
+  // Restating what a finished screen already holds is not writing to it either.
+  const restated = receiver.openRun()
+  restated.handle({ type: EventType.ACTIVITY_SNAPSHOT, messageId: 's', activityType: ACTIVITY_TYPE, content: { ops: [text('a')] } })
+  restated.close('failed')
+  assert.equal(ui.getSnapshot(), snapshot)
+  assert.equal(status(), 'done')
+})
+
+for (const [first, second, status] of [
+  ['done', 'done', 'done'],
+  ['failed', 'done', 'failed'],
+  ['done', 'cancelled', 'cancelled'],
+  ['truncated', 'failed', 'truncated'],
+] as const) {
+  test(`overlapping runs ending ${first} then ${second}: the screen ends ${status}, once both have`, () => {
+    const receiver = createReceiver()
+    const one = receiver.openRun()
+    const two = receiver.openRun()
+    one.handle({ type: EventType.ACTIVITY_SNAPSHOT, messageId: 's', activityType: ACTIVITY_TYPE, content: { ops: [text('a')] } })
+    two.handle(delta(text('b')))
+    const ui = receiver.surfaces.get('s')!
+    one.close(first)
+    assert.equal(ui.getSnapshot().status, 'streaming')
+    two.close(second)
+    assert.equal(ui.getSnapshot().status, status)
   })
 }

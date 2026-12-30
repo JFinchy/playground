@@ -7,7 +7,7 @@ import { createStreamUi, replay, type Playback, type Recording, type StreamUi } 
 import '@techstore/stream-ui/styles.css'
 import './lab.css'
 
-type Mount = (container: Element, ui: StreamUi, options: { onAction: (event: { id: string; action: string }) => void }) => () => void
+type Mount = (container: Element, ui: StreamUi) => () => void
 
 // Loaded on demand, so that each renderer's page carries only its own code.
 const renderers: Record<string, () => Promise<{ mountStreamUi: Mount }>> = {
@@ -116,7 +116,7 @@ async function start(): Promise<void> {
     play() {
       playback?.cancel()
       playback = undefined
-      if (ui.getSnapshot().status === 'done') return
+      if (ui.getSnapshot().status !== 'streaming') return
       if (next >= chunks.length) return sink.end()
       // What is left, timed from where the stream is now: a change of speed does not restart it.
       const rest = chunks.slice(next).map(({ at, data }) => ({ at: at - position, data }))
@@ -139,13 +139,14 @@ async function start(): Promise<void> {
     next = position = 0
     lab.actions.length = 0
     element('action').textContent = ''
-    unmount = mountStreamUi(element('stage'), ui, {
-      onAction({ id, action }) {
-        lab.actions.push({ id, action })
-        const known = KNOWN_ACTIONS.has(action) ? '' : ' (unknown to this host, nothing done)'
-        element('action').textContent = `Action: ${action || '(none)'} from ${id}${known}`
-      },
+    ui.onInteraction((interaction) => {
+      if (interaction.type !== 'action') return
+      const { nodeId: id, action } = interaction
+      lab.actions.push({ id, action })
+      const known = KNOWN_ACTIONS.has(action) ? '' : ' (unknown to this host, nothing done)'
+      element('action').textContent = `Action: ${action || '(none)'} from ${id}${known}`
     })
+    unmount = mountStreamUi(element('stage'), ui)
     status()
   }
 

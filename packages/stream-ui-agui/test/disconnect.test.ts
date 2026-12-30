@@ -41,8 +41,8 @@ test('disconnect: aborting stops the server replay and keeps what had arrived', 
   assert.deepEqual(ends, [[run.runId, 'disconnected']])
   assert.equal(clock.pending(), 0, 'the replay timer is still running')
   clock.runAll()
+  expected.end('cancelled')
   assert.deepEqual(view(ui), view(expected))
-  assert.equal(ui.getSnapshot().status, 'streaming')
 })
 
 test('cancellation: a run the server stops is closed as cancelled, not as success', async (t) => {
@@ -52,6 +52,7 @@ test('cancellation: a run the server stops is closed as cancelled, not as succes
   assert.equal((await run.done).outcome, 'cancelled')
   assert.deepEqual(ends, [[run.runId, 'cancelled']])
   assert.equal(clock.pending(), 0)
+  expected.end('cancelled')
   assert.deepEqual(view(ui), view(expected))
 })
 
@@ -60,7 +61,7 @@ test('cancellation: closing the server cancels the runs in progress', async (t) 
   await server.close()
   assert.equal((await run.done).outcome, 'cancelled')
   assert.equal(clock.pending(), 0)
-  assert.equal(ui.getSnapshot().status, 'streaming')
+  assert.equal(ui.getSnapshot().status, 'cancelled')
 })
 
 test('abort before the server has answered is still an abort', async (t) => {
@@ -101,12 +102,26 @@ for (const [label, cut] of [
     assert.equal(result.outcome, 'truncated')
     const ui = client.receiver.surfaces.get('s')!
     assert.equal(ui.getSnapshot().root.children.length, 1)
-    assert.equal(ui.getSnapshot().status, 'streaming')
+    assert.equal(ui.getSnapshot().status, 'truncated')
   })
 }
 
 const started = { type: 'RUN_STARTED', threadId: 't', runId: 'r' }
 const finished = { type: 'RUN_FINISHED', threadId: 't', runId: 'r' }
+test('a run that fails after writing leaves the screen failed', async () => {
+  const body = [
+    { type: 'RUN_STARTED', threadId: 't', runId: 'r' },
+    { type: 'ACTIVITY_SNAPSHOT', messageId: 's', activityType: ACTIVITY_TYPE, content: { ops: [{ op: 'add', id: 'a', type: 'text' }] } },
+    { type: 'ACTIVITY_SNAPSHOT', messageId: 7, activityType: ACTIVITY_TYPE, content: {} },
+  ]
+    .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+    .join('')
+  const fetch = async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } })
+  const client = createClient({ url: 'http://unused.invalid/', fetch })
+  assert.equal((await client.run().done).outcome, 'error')
+  assert.equal(client.receiver.surfaces.get('s')!.getSnapshot().status, 'failed')
+})
+
 for (const [label, events] of [
   ['opens without RUN_STARTED', [{ type: 'ACTIVITY_SNAPSHOT', messageId: 's', activityType: ACTIVITY_TYPE, content: { ops: [] } }]],
   ['carries a malformed event', [started, { type: 'ACTIVITY_SNAPSHOT', messageId: 7, activityType: ACTIVITY_TYPE, content: {} }]],

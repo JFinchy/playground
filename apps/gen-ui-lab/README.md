@@ -19,8 +19,9 @@ The browser tests and bench need Chromium once: `pnpm --filter e2e install:brows
 | `speed` | `1`, `0.25`, `0.5`, `2`, `4`, `max` (also the **Speed** control, which applies mid-replay) |
 | `autoplay` | `0` delivers nothing until a test does, through `window.lab` |
 
-Only the chosen renderer's code is loaded. Stream content is data: a pressed button's
-`action` is compared with the names the host knows, shown in the header, and never run.
+Only the chosen renderer's code is loaded. Stream content is data: the lab hears of a pressed
+button through `ui.onInteraction`, compares its `action` with the names it knows, shows it in the
+header, and never runs it.
 
 ## Tests
 
@@ -31,6 +32,7 @@ In headless Chromium, against the dev server, failing on any console error or wa
 - Six seeded streams of random operations: the renderers match each other, and a renderer
   mounted afterwards draws what the patched one shows.
 - A slider or select changed mid-stream keeps its value; a focused control keeps focus.
+- A failed, cancelled or truncated screen says so, and a reply updates a finished one in place.
 - Hostile input draws as text and runs nothing.
 
 ## Bench
