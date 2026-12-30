@@ -5,6 +5,7 @@ import {
   createRouter,
   createRoute,
   createRootRoute,
+  lazyRouteComponent,
   Outlet
 } from '@tanstack/react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -17,7 +18,6 @@ import { CartDrawer } from './components/CartDrawer'
 import { PlaygroundProvider } from './context/PlaygroundContext'
 import { StateViewer } from './components/StateViewer'
 import { Header } from './components/Header'
-import { PerformanceDashboard } from './components/PerformanceDashboard'
 import { initPerformanceTracker } from '@techstore/types'
 import { initDevtools } from '@techstore/devtools'
 
@@ -70,15 +70,14 @@ function Root() {
   );
 }
 
-import { LabLayout } from './lab/LabLayout'
-import { ConcurrentDemo } from './lab/concurrent/ConcurrentDemo'
-import { PaintBreakdownDemo } from './lab/paint/PaintBreakdownDemo'
-import { StreamingDemo } from './lab/streaming/StreamingDemo'
-import { LoadingMemoryDemo } from './lab/loading/LoadingMemoryDemo'
-
-// ... existing imports ...
-
-// ... existing components ...
+// The lab and the dashboard (with Recharts) stay out of the storefront's entry chunk.
+const LabLayout = lazyRouteComponent(() => import('./lab/LabLayout'), 'LabLayout')
+const ConcurrentDemo = lazyRouteComponent(() => import('./lab/concurrent/ConcurrentDemo'), 'ConcurrentDemo')
+const ExternalStoreDemo = lazyRouteComponent(() => import('./lab/external-store/ExternalStoreDemo'), 'ExternalStoreDemo')
+const PaintBreakdownDemo = lazyRouteComponent(() => import('./lab/paint/PaintBreakdownDemo'), 'PaintBreakdownDemo')
+const StreamingDemo = lazyRouteComponent(() => import('./lab/streaming/StreamingDemo'), 'StreamingDemo')
+const LoadingMemoryDemo = lazyRouteComponent(() => import('./lab/loading/LoadingMemoryDemo'), 'LoadingMemoryDemo')
+const PerformanceDashboard = lazyRouteComponent(() => import('./components/PerformanceDashboard'), 'PerformanceDashboard')
 
 const rootRoute = createRootRoute({
   component: Root,
@@ -107,12 +106,6 @@ const performanceDashboardRoute = createRoute({
   path: 'performance-dashboard',
   component: PerformanceDashboard,
 })
-
-import { ExternalStoreDemo } from './lab/external-store/ExternalStoreDemo'
-
-// ... existing imports ...
-
-// ... inside route definitions ...
 
 const labConcurrentRoute = createRoute({
   getParentRoute: () => labRoute,

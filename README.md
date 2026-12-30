@@ -353,10 +353,12 @@ What the numbers say (the 2026-12-09 table is medians only, so treat small gaps 
 - **Production mostly fixes loading, not clicks.** Bundling cuts Solid's and Svelte's LCP
   by about 3x, because their dev servers serve every module unbundled. Click cost barely
   moves, except for React (StrictMode and dev-only checks are gone) and Leptos (release WASM).
-- **React's blocking time survives production.** It ships one 1 MB entry chunk (316 KB
-  gzip) with no route splitting, so the dashboard's Recharts and the Apollo, tRPC and
-  TanStack Query clients all load on the home page. Parsing and running that chunk is the
-  146 ms startup task. It is on the roadmap.
+- **React's blocking time was its bundle, not React.** These tables were measured with one
+  1 MB entry chunk (316 KB gzip), so the dashboard's Recharts and the Apollo and tRPC clients
+  loaded on the home page. The dashboard, the Lab and those clients are now split out, leaving
+  a 408 KB entry chunk (126 KB gzip). A React-only run before and after on 2026-12-29
+  (7 rounds, medians in ms): FCP 264 → 72, LCP 360 → 148, products painted 403 → 188,
+  TBT 150 → 0. The cross-framework tables have not been re-run since.
 - **Leptos was slow because of its setup, not WASM.** It loaded the Tailwind Play CDN,
   which compiles CSS in the browser before the first paint, and rendered fake data after
   a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
@@ -398,7 +400,8 @@ that ran; a tick is one second of the reservation countdown.
 | MobX | 5 | 1 | 14.4 KB | 74 | 38 (32–44) |
 
 ¹ Excluding TanStack Query itself, which the app already uses for data.
-² Adds almost nothing to this app: Recharts already bundles Redux Toolkit.
+² Recharts also uses Redux Toolkit, but loads only with the dashboard, so the storefront
+downloads it when this store is selected. The click times above predate that split (2026-12-29).
 
 - **No store's click time separates from any other's.** Neither does first paint or
   blocking time. On a page this size the choice is not a speed decision.
