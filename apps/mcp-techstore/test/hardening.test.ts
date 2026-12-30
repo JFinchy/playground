@@ -131,20 +131,26 @@ test("does not send a long argument back", async () => {
   const long = "a".repeat(50_000);
   const client = await connect(URL_);
   const basket = (await client.callTool({ name: "create_basket", arguments: {} })).structuredContent as { id: string };
-  const calls: [string, Record<string, string>][] = [
-    ["view_cart", { basket_id: long }],
-    ["show_cart", { basket_id: long }],
-    ["clear_cart", { basket_id: long }],
-    ["get_product", { product_id: long }],
-    ["add_to_cart", { basket_id: basket.id, product_id: long }],
-    ["remove_from_cart", { basket_id: basket.id, product_id: long }],
-    ["apply_promo", { basket_id: basket.id, code: long }],
+  // Every other argument is valid, so that refusing one cannot hide the echo of another.
+  const product_id = "3f9c2a7e-5b1d-4c8a-a6f0-9d2e7b4c1a10";
+  const calls: [string, string, Record<string, string>][] = [
+    ["view_cart", "basket_id", { basket_id: long }],
+    ["show_cart", "basket_id", { basket_id: long }],
+    ["clear_cart", "basket_id", { basket_id: long }],
+    ["reset_promo", "basket_id", { basket_id: long }],
+    ["apply_promo", "basket_id", { basket_id: long, code: "SAVE10" }],
+    ["add_to_cart", "basket_id", { basket_id: long, product_id }],
+    ["remove_from_cart", "basket_id", { basket_id: long, product_id }],
+    ["get_product", "product_id", { product_id: long }],
+    ["add_to_cart", "product_id", { basket_id: basket.id, product_id: long }],
+    ["remove_from_cart", "product_id", { basket_id: basket.id, product_id: long }],
+    ["apply_promo", "code", { basket_id: basket.id, code: long }],
   ];
-  for (const [name, args] of calls) {
+  for (const [name, property, args] of calls) {
     const result = await client.callTool({ name, arguments: args });
     const size = JSON.stringify(result).length;
     assert.equal(result.isError, true, name);
-    assert.ok(size < 2_000, `${name} with a long ${Object.keys(args).at(-1)}: ${size} characters`);
+    assert.ok(size < 2_000, `${name} with a long ${property}: ${size} characters`);
   }
   // 8,000, not 50,000: the URI is mirrored into a header, which Node refuses past 16 KB.
   for (const id of [long.slice(0, 8_000), "nope"]) {
