@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "tsx --test *.test.ts",
+    "test:groups": "tsx test-groups.ts",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
     "contact-sheet": "tsx scripts/contact-sheet.ts",

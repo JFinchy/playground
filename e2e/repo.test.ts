@@ -1,9 +1,11 @@
 /** Guards on how the repo is wired, for mistakes no single app's build reports. */
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { GROUPS, groupOf, packageDirs } from "./test-groups";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -63,4 +65,68 @@ test("every TypeScript workspace package is typechecked in CI", async () => {
     }
   }
   assert.deepEqual(unchecked, []);
+});
+
+/** A package directory holding only what `groupOf` reads. */
+async function fakePackage(manifest: object, file?: string) {
+  const dir = await mkdtemp(path.join(tmpdir(), "group-"));
+  await writeFile(path.join(dir, "package.json"), JSON.stringify(manifest));
+  if (file) await writeFile(path.join(dir, file), "");
+  return dir;
+}
+
+test("a new package's tests land in the right CI job without editing anything", async () => {
+  const tests = { test: "node --test" };
+  const cases = [
+    [await fakePackage({ name: "plain", scripts: tests }), "node"],
+    [await fakePackage({ name: "solid", scripts: tests, devDependencies: { "@playwright/test": "1" } }), "browser"],
+    [await fakePackage({ name: "driver", scripts: tests, devDependencies: { playwright: "1" } }), "browser"],
+    [await fakePackage({ name: "crate", scripts: tests, devDependencies: { "@playwright/test": "1" } }, "Cargo.toml"), "native"],
+    [await fakePackage({ name: "beam", scripts: tests }, "mix.exs"), "native"],
+    [await fakePackage({ name: "untested", scripts: {} }), undefined],
+  ] as const;
+  try {
+    for (const [dir, group] of cases) assert.equal(await groupOf(dir), group, dir);
+  } finally {
+    await Promise.all(cases.map(([dir]) => rm(dir, { recursive: true })));
+  }
+});
+
+/** ci.yml's jobs, each as its own text. */
+async function ciJobs() {
+  const yaml = await readFile(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+  return yaml.slice(yaml.indexOf("\njobs:\n")).split(/\n(?=  [\w-]+:\n)/).slice(1);
+}
+
+test("CI runs every test group, with a browser where the group may need one", async () => {
+  const jobs = await ciJobs();
+  for (const group of GROUPS) {
+    const job = jobs.find((text) => text.includes(`pnpm test:${group}`));
+    assert.ok(job, `no CI job runs pnpm test:${group}`);
+    if (group !== "node") assert.match(job, /playwright install/, `the ${group} job installs no browser`);
+  }
+  const scripts = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8")).scripts;
+  for (const group of GROUPS) assert.ok(scripts[`test:${group}`], `no root script test:${group}`);
+});
+
+test("turbo restores every directory a vite build writes", async () => {
+  const { tasks } = JSON.parse(await readFile(path.join(ROOT, "turbo.json"), "utf8"));
+  const missed = [];
+  for (const dir of await packageDirs()) {
+    for (const config of ["vite.config.ts", "demo/vite.config.ts"]) {
+      const file = path.join(dir, config);
+      if (!existsSync(file)) continue;
+      const out = /outDir:\s*["'`](?:\.\.\/)*([\w-]+)/.exec(await readFile(file, "utf8"))?.[1];
+      if (out && !tasks.build.outputs.includes(`${out}/**`)) missed.push(`${path.relative(ROOT, dir)}: ${out}`);
+    }
+  }
+  assert.deepEqual(missed, []);
+});
+
+test("pnpm dev and dev:all start every API", async () => {
+  const { scripts } = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
+  const apis = (await readdir(path.join(ROOT, "apps"))).filter((name) => name.startsWith("api-"));
+  for (const script of ["dev", "dev:all"]) {
+    assert.deepEqual(apis.filter((api) => !scripts[script].split(" ").includes(api)), [], script);
+  }
 });

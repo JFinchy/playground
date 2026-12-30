@@ -7,9 +7,22 @@
       ],
       "outputs": [
         "dist/**",
+        "dist-ui/**",
         ".next/**",
         "!.next/cache/**"
       ]
+    },
+    "gate-checks#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
     },
     "lint": {},
     "dev": {
