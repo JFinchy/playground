@@ -5,6 +5,8 @@
 
 ## Important
 
+- [ ] AG-UI transport for the streamed UI - see `stream-ui-agui.md`
+
 - [ ] MCP gateway with a real MCP host - see `mcp-gateway.md`
 
 - [ ] api-grpc Connect-RPC service - see `api-grpc.md`

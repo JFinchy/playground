@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-30T02:44:06Z
-updated_at: 2026-12-30T03:05:45Z
+updated_at: 2026-12-30T03:10:20Z
 parent: playground-25xo
 ---
 
@@ -22,3 +22,5 @@ Held because another session is changing these files.
 - [ ] adaptive-ui: README port 3700 and structure; ROADMAP (accuracy unmeasured); CI: playwright install and test
 
 - [ ] mcp-gateway: README port 3500; dev:gateway script; CI test step; DECISIONS note on message-level proxy; mcp-dummies README says no gateway exists
+
+- [ ] stream-ui-agui: README port 3800; CI test step
