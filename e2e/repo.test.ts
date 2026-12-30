@@ -5,6 +5,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { APPS } from "./apps";
 import { GROUPS, groupOf, packageDirs } from "./test-groups";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -145,4 +146,14 @@ test("pnpm dev and dev:all start every API", async () => {
 test("turbo passes through the variables that make a missing toolchain fail", async () => {
   const { globalPassThroughEnv = [] } = JSON.parse(await readFile(path.join(ROOT, "turbo.json"), "utf8"));
   for (const name of ["REQUIRE_RUST", "REQUIRE_ELIXIR"]) assert.ok(globalPassThroughEnv.includes(name), name);
+});
+
+test("CI checks every DOM storefront's accessibility, gating on the ones known to pass", async () => {
+  const parity = (await ciJobs()).find((text) => text.includes("pnpm parity"))!;
+  const steps = parity.split(/\n(?=      - )/).filter((step) => step.includes("pnpm a11y"));
+  const gates = steps.filter((step) => !step.includes("continue-on-error: true"));
+  const appsIn = (step: string) => /APPS=([\w,-]+)/.exec(step)?.[1]?.split(",") ?? [];
+  // No app may drop out unnoticed: each is checked, by a gate or by a report.
+  assert.deepEqual(steps.flatMap(appsIn).sort(), APPS.map((app) => app.name).sort());
+  assert.deepEqual(gates.flatMap(appsIn).sort(), ["web-next", "web-react", "web-solid", "web-svelte", "web-vanilla"]);
 });

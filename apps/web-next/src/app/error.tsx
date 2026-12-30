@@ -13,7 +13,7 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
       reset();
     });
   return (
-    <div className="p-4 text-center text-red-500">
+    <div className="p-4 text-center text-red-600">
       <p>Error loading products. Is the API running?</p>
       <button onClick={retry} className="mt-2 underline">
         Try again

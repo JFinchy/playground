@@ -16,7 +16,7 @@ export function ProductDetail() {
   const { add } = useCartActions();
 
   if (isLoading) return <div className="p-8 text-center text-gray-500">Loading product details...</div>;
-  if (error || !product) return <div className="p-8 text-center text-red-500">Product not found</div>;
+  if (error || !product) return <div className="p-8 text-center text-red-600">Product not found</div>;
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -44,7 +44,7 @@ export function ProductDetail() {
                 <p className="text-sm font-medium text-gray-500 mb-2">
                   Active Strategy: <span className="text-gray-900 font-bold uppercase">{STRATEGIES[strategyName]}</span>
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-gray-500">
                   Adding to cart updates the {STRATEGIES[strategyName]} store; open Under the hood to watch it.
                 </p>
               </div>

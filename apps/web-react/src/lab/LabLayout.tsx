@@ -5,8 +5,8 @@ export function LabLayout() {
   return (
     <div className="flex flex-col md:flex-row gap-6">
       <aside className="w-full md:w-64 flex-shrink-0">
-        <nav className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sticky top-24">
-          <h3 className="font-bold text-gray-900 mb-4 px-2">Experiments</h3>
+        <nav aria-label="Experiments" className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sticky top-24">
+          <h2 className="font-bold text-gray-900 mb-4 px-2">Experiments</h2>
           <ul className="space-y-1">
             <li>
               <Link

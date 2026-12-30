@@ -28,6 +28,7 @@
     "parity": "pnpm --filter e2e parity",
     "strategies": "pnpm --filter e2e strategies",
     "behaviour": "pnpm --filter e2e behaviour",
+    "a11y": "pnpm --filter e2e a11y",
     "style-lab": "pnpm --filter e2e style-lab",
     "bench": "pnpm --filter e2e bench",
     "bench:prod": "pnpm --filter e2e bench:prod",

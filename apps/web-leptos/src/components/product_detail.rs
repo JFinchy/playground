@@ -14,7 +14,7 @@ pub fn ProductDetail() -> impl IntoView {
     view! {
         <Suspense fallback=move || view! { <div class="p-8 text-center text-gray-500">"Loading product details..."</div> }>
             {move || product.get().map(|result| match result {
-                Err(_) => view! { <div class="p-8 text-center text-red-500">"Product not found"</div> }.into_view(),
+                Err(_) => view! { <div class="p-8 text-center text-red-600">"Product not found"</div> }.into_view(),
                 Ok(p) => {
                     let for_click = p.clone();
                     view! {
@@ -43,7 +43,7 @@ pub fn ProductDetail() -> impl IntoView {
                                                 <p class="text-sm font-medium text-gray-500 mb-2">
                                                     "Active Strategy: " <span class="text-gray-900 font-bold uppercase">"Leptos signals"</span>
                                                 </p>
-                                                <p class="text-xs text-gray-400">"Adding to cart updates the Leptos signals."</p>
+                                                <p class="text-xs text-gray-500">"Adding to cart updates the Leptos signals."</p>
                                             </div>
 
                                             <button

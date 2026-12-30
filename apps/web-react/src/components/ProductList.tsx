@@ -17,9 +17,11 @@ export function ProductList() {
   const products = useMemo(() => scaleProducts(catalogue ?? [], count), [catalogue, count]);
 
   if (isLoading) return <div className="p-4 text-center">Loading products...</div>;
-  if (error) return <div className="p-4 text-center text-red-500">Error loading products. Is the API running?</div>;
+  if (error) return <div className="p-4 text-center text-red-600">Error loading products. Is the API running?</div>;
 
   return (
+    <>
+    <h2 className="sr-only">Products</h2>
     <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
       {products.map((product, index) => (
         <div key={`${product.id}-${index}`} className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
@@ -39,5 +41,6 @@ export function ProductList() {
         </div>
       ))}
     </div>
+    </>
   );
 }

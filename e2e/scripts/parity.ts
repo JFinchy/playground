@@ -287,6 +287,8 @@ async function capture(browser: Browser, app: TargetApp, productId: string): Pro
   const page = await context.newPage();
   try {
     await stabilize(page);
+    // A parity run is not a performance measurement: keep it out of the dashboard's data.
+    await page.route("**/telemetry", (route) => route.abort());
     await page.goto(`${baseUrl(app)}/?devtools=0`, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await ready(page);
     const probe = (await page.evaluate(PROBE)) as Probe;

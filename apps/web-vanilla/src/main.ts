@@ -56,19 +56,19 @@ $("#root").innerHTML = `
     <div class="container mx-auto px-4 h-16 flex justify-between items-center">
       <div class="flex items-center gap-8">
         <h1 class="text-xl font-black tracking-tight text-blue-600">
-          TechStore <span class="font-light text-gray-400">Vanilla</span>
+          TechStore <span class="font-light text-gray-500">Vanilla</span>
         </h1>
         <nav class="hidden md:flex gap-4">
           <a href="/" data-link class="text-sm font-medium text-gray-600 hover:text-blue-600">Shop</a>
         </nav>
       </div>
       <div class="flex items-center gap-4">
-        <button id="open-cart" aria-label="Open cart" class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group">
+        <button id="open-cart" aria-label="Open cart" aria-labelledby="open-cart badge" class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group">
           <div class="relative">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${CART_ICON}" />
             </svg>
-            <span id="badge" hidden class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white"></span>
+            <span id="badge" hidden class="absolute -top-2 -right-2 bg-red-600 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white"></span>
           </div>
         </button>
       </div>
@@ -77,9 +77,9 @@ $("#root").innerHTML = `
 
   <main id="main" class="flex-1 container mx-auto px-4 py-8"></main>
 
-  <div id="drawer" class="fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col translate-x-full">
+  <div id="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" inert class="fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col translate-x-full">
     <div class="p-4 border-b flex justify-between items-center bg-gray-50">
-      <h2 class="text-xl font-bold">Shopping Cart</h2>
+      <h2 id="cart-title" class="text-xl font-bold">Shopping Cart</h2>
       <button id="close-cart" class="text-gray-500 hover:text-black">Close</button>
     </div>
     <div id="timer" hidden class="bg-orange-100 text-orange-800 p-2 text-center font-bold text-sm">
@@ -93,32 +93,32 @@ $("#root").innerHTML = `
       <div id="cart-items" class="space-y-4"></div>
     </div>
     <div class="p-4 border-t bg-gray-50 space-y-4">
-      <div id="promo" hidden class="bg-white p-3 rounded border border-gray-200">
+      <div id="promo" hidden aria-live="polite" class="bg-white p-3 rounded border border-gray-200">
         <div id="promo-applied" hidden class="flex justify-between items-center">
-          <span class="text-green-600 font-medium">Code <span id="promo-code"></span> applied!</span>
-          <button id="promo-remove" class="text-red-500 text-xs underline">Remove</button>
+          <span class="text-green-700 font-medium">Code <span id="promo-code"></span> applied!</span>
+          <button id="promo-remove" class="text-red-600 text-xs underline">Remove</button>
         </div>
         <div id="promo-form" class="flex gap-2">
           <input id="promo-input" placeholder="Promo Code" class="flex-1 border rounded px-2 py-1 text-sm" />
           <button id="promo-apply" class="bg-gray-800 text-white px-3 py-1 rounded text-sm disabled:opacity-50">Apply</button>
         </div>
-        <p id="promo-invalid" hidden class="text-red-500 text-xs mt-1">Invalid code</p>
+        <p id="promo-invalid" hidden class="text-red-600 text-xs mt-1">Invalid code</p>
       </div>
       <div>
         <div class="flex justify-between items-center mb-1">
           <span class="text-gray-600">Subtotal:</span>
           <span id="subtotal" class="font-medium">$0.00</span>
         </div>
-        <div id="discount-row" hidden class="flex justify-between items-center mb-1 text-green-600">
+        <div id="discount-row" hidden class="flex justify-between items-center mb-1 text-green-700">
           <span>Discount:</span>
           <span id="discount"></span>
         </div>
         <div class="flex justify-between items-center mt-2 pt-2 border-t">
           <span class="font-bold text-lg">Total:</span>
-          <span id="total" class="font-bold text-xl text-green-600">$0.00</span>
+          <span id="total" class="font-bold text-xl text-green-700">$0.00</span>
         </div>
       </div>
-      <button class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">Checkout</button>
+      <button class="w-full bg-green-700 text-white py-3 rounded-lg font-bold hover:bg-green-800">Checkout</button>
     </div>
   </div>
   <div id="backdrop" hidden class="fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"></div>
@@ -134,10 +134,31 @@ const promoApply = $<HTMLButtonElement>("#promo-apply");
 
 // ------------------------------------------------------------ cart views
 
+let release: (() => void) | undefined;
+
+/** While the cart is open: focus is inside it, the page behind is inert, Escape closes it. */
+function holdFocus() {
+  const opener = document.activeElement as HTMLElement | null;
+  const behind = drawer.parentElement!.querySelectorAll<HTMLElement>(":scope > header, :scope > main");
+  behind.forEach((el) => (el.inert = true));
+  // The drawer is still sliding in: do not scroll to it.
+  $("#close-cart").focus({ preventScroll: true });
+  const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+  document.addEventListener("keydown", onKey);
+  return () => {
+    document.removeEventListener("keydown", onKey);
+    behind.forEach((el) => (el.inert = false));
+    opener?.focus({ preventScroll: true });
+  };
+}
+
 function setOpen(open: boolean) {
   drawer.classList.toggle("translate-x-0", open);
   drawer.classList.toggle("translate-x-full", !open);
+  drawer.inert = !open;
   backdrop.hidden = !open;
+  release?.();
+  release = open ? holdFocus() : undefined;
 }
 
 /** Only writes when the value differs, so an unchanged node costs no mutation. */
@@ -154,7 +175,7 @@ const rows = new Map<string, Row>();
 
 function renderItems() {
   const n = store.count();
-  setText(badge, String(n));
+  setText(badge, n ? String(n) : "");
   badge.hidden = n === 0;
 
   const seen = new Set<string>();
@@ -171,7 +192,7 @@ function renderItems() {
         </div>
         <div class="flex items-center gap-3">
           <span class="font-bold"></span>
-          <button class="text-gray-400 hover:text-red-500" aria-label="Remove ${esc(p.name)}">×</button>
+          <button class="text-gray-500 hover:text-red-600" aria-label="Remove ${esc(p.name)}">×</button>
         </div>`;
       el.querySelector("button")!.addEventListener("click", () => store.remove(p.id));
       row = { el, qty: el.querySelector("p span")!, line: el.querySelector(".font-bold")! };
@@ -271,16 +292,16 @@ async function home() {
     if (current !== visit) return;
     const list = scaleProducts(all, new URLSearchParams(location.search).get("count"));
     const byId = new Map(list.map((p) => [p.id, p]));
-    main.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">${list.map(card).join("")}</div>`;
+    main.innerHTML = `<h2 class="sr-only">Products</h2><div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">${list.map(card).join("")}</div>`;
     // One delegated listener for every Add button.
-    main.firstElementChild!.addEventListener("click", (e) => {
+    main.lastElementChild!.addEventListener("click", (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>("[data-add]")?.dataset.add;
       const p = id && byId.get(id);
       if (p) store.add(p);
     });
   } catch {
     if (current !== visit) return;
-    main.innerHTML = `<div class="p-4 text-center text-red-500">Error loading products. Is the API running?</div>`;
+    main.innerHTML = `<div class="p-4 text-center text-red-600">Error loading products. Is the API running?</div>`;
   }
 }
 
@@ -290,7 +311,7 @@ async function detail(id: string) {
   const p = await product(id).catch(() => null);
   if (current !== visit) return;
   if (!p) {
-    main.innerHTML = `<div class="p-8 text-center text-red-500">Product not found</div>`;
+    main.innerHTML = `<div class="p-8 text-center text-red-600">Product not found</div>`;
     return;
   }
   main.innerHTML = `
@@ -313,7 +334,7 @@ async function detail(id: string) {
                 <p class="text-sm font-medium text-gray-500 mb-2">
                   Active Strategy: <span class="text-gray-900 font-bold uppercase">${STRATEGY}</span>
                 </p>
-                <p class="text-xs text-gray-400">Adding to cart updates a plain object and patches the nodes that show it.</p>
+                <p class="text-xs text-gray-500">Adding to cart updates a plain object and patches the nodes that show it.</p>
               </div>
               <button id="add-to-cart" class="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-bold text-lg hover:bg-blue-700 transition-colors active:scale-95 shadow-md hover:shadow-lg">Add to Cart</button>
             </div>

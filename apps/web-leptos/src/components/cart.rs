@@ -97,7 +97,7 @@ pub fn Cart() -> impl IntoView {
                                                 "$" {format!("{:.2}", item.product.price * item.quantity as f64)}
                                             </span>
                                             <button
-                                                class="text-gray-400 hover:text-red-500"
+                                                class="text-gray-500 hover:text-red-600"
                                                 aria-label=label
                                                 on:click=move |_| ctx.remove_item(pid.clone())
                                             >
@@ -114,7 +114,7 @@ pub fn Cart() -> impl IntoView {
 
             <div class="p-4 border-t bg-gray-50 space-y-4">
                 <Show when=move || !ctx.items.get().is_empty() fallback=|| ()>
-                    <div class="bg-white p-3 rounded border border-gray-200">
+                    <div aria-live="polite" class="bg-white p-3 rounded border border-gray-200">
                         <Show when=move || ctx.promo_code.get().is_some() fallback=move || view! {
                             <div class="flex gap-2">
                                 <input
@@ -133,13 +133,13 @@ pub fn Cart() -> impl IntoView {
                                 </button>
                             </div>
                             <Show when=move || ctx.promo_status.get() == PromoStatus::Invalid fallback=|| ()>
-                                <p class="text-red-500 text-xs mt-1">"Invalid code"</p>
+                                <p class="text-red-600 text-xs mt-1">"Invalid code"</p>
                             </Show>
                         }>
                             <div class="flex justify-between items-center">
-                                <span class="text-green-600 font-medium">"Code " {move || ctx.promo_code.get().unwrap_or_default()} " applied!"</span>
+                                <span class="text-green-700 font-medium">"Code " {move || ctx.promo_code.get().unwrap_or_default()} " applied!"</span>
                                 <button
-                                    class="text-red-500 text-xs underline"
+                                    class="text-red-600 text-xs underline"
                                     on:click=move |_| {
                                         ctx.set_promo_code.set(None);
                                         ctx.set_discount.set(0.0);
@@ -159,18 +159,18 @@ pub fn Cart() -> impl IntoView {
                         <span class="font-medium">"$" {move || format!("{:.2}", total())}</span>
                     </div>
                     <Show when=move || { ctx.discount.get() > 0.0 } fallback=|| ()>
-                        <div class="flex justify-between items-center mb-1 text-green-600">
+                        <div class="flex justify-between items-center mb-1 text-green-700">
                             <span>"Discount:"</span>
                             <span>"-$" {move || format!("{:.2}", ctx.discount.get())}</span>
                         </div>
                     </Show>
                     <div class="flex justify-between items-center mt-2 pt-2 border-t">
                         <span class="font-bold text-lg">"Total:"</span>
-                        <span class="font-bold text-xl text-green-600">"$" {move || format!("{:.2}", (total() - ctx.discount.get()).max(0.0))}</span>
+                        <span class="font-bold text-xl text-green-700">"$" {move || format!("{:.2}", (total() - ctx.discount.get()).max(0.0))}</span>
                     </div>
                 </div>
 
-                <button class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">"Checkout"</button>
+                <button class="w-full bg-green-700 text-white py-3 rounded-lg font-bold hover:bg-green-800">"Checkout"</button>
             </div>
         </div>
         <Show when=move || open.get() fallback=|| ()>

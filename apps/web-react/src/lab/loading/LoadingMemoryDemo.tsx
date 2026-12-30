@@ -28,7 +28,7 @@ function useMemorySamples() {
 
 function MemorySparkline({ values }: { values: number[] }) {
   if (values.length < 2) {
-    return <p className="text-xs text-gray-400 italic">Collecting samples…</p>;
+    return <p className="text-xs text-gray-500 italic">Collecting samples…</p>;
   }
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -49,7 +49,7 @@ function MemorySparkline({ values }: { values: number[] }) {
         <line x1={0} y1={height} x2={width} y2={height} stroke={CHART_GRID} />
         <polyline points={points} fill="none" stroke={CHART_INK} strokeWidth={1.5} />
       </svg>
-      <p className="text-[11px] text-gray-400 mt-1">
+      <p className="text-[11px] text-gray-500 mt-1">
         {(values[values.length - 1] / 1_048_576).toFixed(1)} MB used JS heap (live)
       </p>
     </div>
@@ -186,7 +186,7 @@ export function LoadingMemoryDemo() {
             <button
               onMouseEnter={handlePrefetchHover}
               onClick={handlePrefetchClick}
-              className="text-xs px-3 py-1.5 rounded bg-green-600 text-white font-semibold hover:bg-green-700"
+              className="text-xs px-3 py-1.5 rounded bg-green-700 text-white font-semibold hover:bg-green-800"
             >
               {prefetchStatus === "loading"
                 ? "Prefetching…"
@@ -257,7 +257,7 @@ export function LoadingMemoryDemo() {
 
         <p className="text-xs text-gray-500 mt-6">
           The same trade-off applies to this app's own cart strategies (see{" "}
-          <code className="px-1 bg-gray-100 rounded">The Lab</code> → strategy
+          <code className="px-1 bg-gray-100 text-gray-600 rounded">The Lab</code> → strategy
           switcher in the header): the Context version keeps everything in
           one always-subscribed tree and re-renders more of the app per
           update; Zustand keeps state outside React and lets components

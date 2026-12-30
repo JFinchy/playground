@@ -9,7 +9,7 @@ export const StateViewer = connected(function StateViewer() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div className="p-4 rounded-lg shadow-sm bg-blue-50 border-blue-200 border-2">
-        <h3 className="font-bold text-lg mb-2 text-blue-700">{STRATEGIES[strategyName]} cart</h3>
+        <h2 className="font-bold text-lg mb-2 text-blue-700">{STRATEGIES[strategyName]} cart</h2>
         <div className="text-sm text-gray-800">
           <p className="font-medium">Total Items: <span className="font-semibold">{count}</span></p>
           <p className="font-medium">Total Price: <span className="font-semibold">${subtotal.toFixed(2)}</span></p>

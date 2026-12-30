@@ -33,7 +33,7 @@ export const Header: Component<HeaderProps> = (props) => {
         <div class="flex items-center gap-8">
           <A href="/" class="flex items-center">
             <h1 class="text-xl font-black tracking-tight text-blue-600">
-              TechStore <span class="font-light text-gray-400">Solid</span>
+              TechStore <span class="font-light text-gray-500">Solid</span>
             </h1>
           </A>
           
@@ -50,6 +50,7 @@ export const Header: Component<HeaderProps> = (props) => {
             <div class="flex items-center gap-1 bg-purple-50 text-purple-900 p-1 rounded border border-purple-100">
               <span class="font-bold px-1">API</span>
               <select 
+                aria-label="API"
                 value={apiStrategy()} 
                 onChange={(e) => setApiStrategy(e.currentTarget.value as ApiStrategy)}
                 class="bg-transparent border-none focus:ring-0 text-purple-900 font-medium cursor-pointer"
@@ -63,6 +64,7 @@ export const Header: Component<HeaderProps> = (props) => {
             <div class="flex items-center gap-1 bg-blue-50 text-blue-900 p-1 rounded border border-blue-100">
               <span class="font-bold px-1">STATE</span>
               <select 
+                aria-label="Cart store"
                 value={strategy()} 
                 onChange={(e) => setStrategy(e.currentTarget.value as Strategy)}
                 class="bg-transparent border-none focus:ring-0 text-blue-900 font-medium cursor-pointer"
@@ -77,7 +79,9 @@ export const Header: Component<HeaderProps> = (props) => {
           {/* Cart Trigger */}
           <button 
             onClick={() => props.onOpenCart()}
+            id="open-cart"
             aria-label="Open cart"
+            aria-labelledby="open-cart cart-count"
             class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
           >
             <div class="relative">
@@ -85,14 +89,14 @@ export const Header: Component<HeaderProps> = (props) => {
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
               <Show when={getCartCount() > 0}>
-                <span class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
+                <span id="cart-count" class="absolute -top-2 -right-2 bg-red-600 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
                   {getCartCount()}
                 </span>
               </Show>
             </div>
           </button>
           
-          <div class="text-[10px] text-gray-300 font-mono w-12 text-right">
+          <div class="text-[10px] text-gray-500 font-mono w-12 text-right">
              Renders: {renderCount()}
           </div>
         </div>
