@@ -30,7 +30,7 @@
  *
  * Every cell is "median (fastest–slowest)". Below the table, each metric gets an
  * ordering that only separates two apps when one's slowest run beats the
- * other's fastest (see stats.ts); "≈" means this run cannot tell them apart.
+ * other's fastest (see stats.ts); "≈" means the line does not order them.
  * With --aa the first app is benched a second time as "<app>#2": the gap
  * between the two is what identical code scatters by on this machine.
  *
@@ -54,7 +54,7 @@ import { baseUrl, selectedApps, type TargetApp } from "../apps";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { countRenders, type RenderCounts } from "../react-renders";
 import { selectedStrategies, type Strategy } from "../strategies";
-import { cell, overhead, summarize, tierLine, tiers, type Summary } from "../stats";
+import { anySeparate, cell, overhead, summarize, tierLine, tiers, type Summary } from "../stats";
 import { scalingReport, type ScalingReport } from "../scaling";
 import { stubRemoteImages } from "../stabilize";
 
@@ -478,7 +478,7 @@ async function main() {
   // A/A subjects are noise measurements, not contenders: keep them out of the ordering.
   const contenders = keys.filter((k) => !k.includes("#"));
   const verdicts: Record<string, string> = {};
-  console.log("Ordering that survives overlap (A < B only if every run of A beat every run of B; ≈ = cannot tell):");
+  console.log("Ordering that survives overlap (A < B only if every run of A beat every run of B; ≈ = not ordered by this line):");
   if (SCALING) {
     for (const count of COUNTS) {
       const atCount = contenders.filter((key) => key.endsWith(`@${count}`));
@@ -494,7 +494,7 @@ async function main() {
           : "";
         verdicts[`${m}@${count}`] = `${tierLine(t)}${exclusion}`;
         console.log(
-          `    ${m.padEnd(15)} ${verdicts[`${m}@${count}`]}${t.length === 1 && complete.length > 1 ? "   (no app separates)" : ""}`,
+          `    ${m.padEnd(15)} ${verdicts[`${m}@${count}`]}${complete.length > 1 && !anySeparate(Object.fromEntries(complete.map((k) => [k, summaries[k][m]]))) ? "   (no app separates)" : ""}`,
         );
       }
     }
@@ -502,7 +502,7 @@ async function main() {
     for (const m of RANKED) {
       const t = tiers(Object.fromEntries(contenders.map((k) => [k, summaries[k][m]])));
       verdicts[m] = tierLine(t);
-      console.log(`  ${m.padEnd(15)} ${verdicts[m]}${t.length === 1 && contenders.length > 1 ? "   (no app separates)" : ""}`);
+      console.log(`  ${m.padEnd(15)} ${verdicts[m]}${contenders.length > 1 && !anySeparate(Object.fromEntries(contenders.map((k) => [k, summaries[k][m]]))) ? "   (no app separates)" : ""}`);
     }
   }
   console.log("\n  INP comes from Chrome in 8 ms steps, so it rarely separates anything.\n");

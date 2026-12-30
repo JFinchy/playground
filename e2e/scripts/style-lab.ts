@@ -344,6 +344,8 @@ async function hmrMs(browser: Browser, engine: Engine): Promise<number[]> {
       }
     };
     const before = await spacing();
+    // Survives a hot update, not a reload: a reload's time is not an HMR time.
+    await page.evaluate(() => Object.assign(window, { notReloaded: true }));
     const samples: number[] = [];
     for (let i = 0; i < BUILD_RUNS; i++) {
       await page.waitForTimeout(1000);
@@ -355,6 +357,7 @@ async function hmrMs(browser: Browser, engine: Engine): Promise<number[]> {
       await restore();
       await until((v) => v === before);
     }
+    if (!(await page.evaluate(() => "notReloaded" in window))) throw new Error(`${engine.name}: the page reloaded instead of hot-updating`);
     return samples;
   } finally {
     await restore();

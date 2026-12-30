@@ -101,6 +101,12 @@ function withBasket(fn: () => Cart | Promise<Cart>): Promise<ToolResult> {
   })();
 }
 
+/**
+ * Looked up as a URL path segment, so anything but an id must be refused: ""
+ * asks REST for `/products/`, and the whole list comes back as one "product".
+ */
+const productId = z.string().uuid();
+
 export function createServer(): McpServer {
   const server = new McpServer(
     {
@@ -185,7 +191,7 @@ export function createServer(): McpServer {
       title: "Get product",
       description: "Fetch a single product by id.",
       inputSchema: z.object({
-        product_id: z.string().describe("The product's uuid, as returned by search_products."),
+        product_id: productId.describe("The product's uuid, as returned by search_products."),
         backend: backendArg,
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
@@ -320,7 +326,7 @@ export function createServer(): McpServer {
       description: "Add a product to a basket, looking it up over the chosen backend.",
       inputSchema: z.object({
         basket_id: z.string().describe("Handle returned by create_basket."),
-        product_id: z.string().describe("The product's uuid."),
+        product_id: productId.describe("The product's uuid."),
         quantity: z.number().int().positive().max(99).optional().describe("Defaults to 1."),
         backend: backendArg,
       }),
