@@ -1,10 +1,11 @@
 ---
 # playground-vr4a
 title: 'Streamed UI renderer: Phoenix'
-status: todo
+status: in-progress
 type: feature
+priority: normal
 created_at: 2026-12-30T03:22:55Z
-updated_at: 2026-12-30T03:22:55Z
+updated_at: 2026-12-30T07:28:49Z
 parent: playground-n6at
 blocked_by:
     - playground-5v72
