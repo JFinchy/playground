@@ -95,7 +95,12 @@ async function withMcp(run: (tool: (name: string, args?: object) => Promise<Resu
         headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
         body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } }),
       });
-      const body = (await res.json()) as { result?: Result; error?: { message: string } };
+      // Streamable HTTP lets the server answer as JSON or as an event stream.
+      const text = await res.text();
+      const json = res.headers.get("content-type")?.startsWith("text/event-stream")
+        ? text.split("\n").filter((line) => line.startsWith("data:")).at(-1)!.slice(5)
+        : text;
+      const body = JSON.parse(json) as { result?: Result; error?: { message: string } };
       // Arguments that fail the tool's schema may come back as a protocol error.
       return body.result ?? { isError: true, content: [{ text: body.error!.message }] };
     });
