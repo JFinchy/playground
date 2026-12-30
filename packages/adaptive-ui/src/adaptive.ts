@@ -4,17 +4,24 @@ import { collect, type Collector } from './collect'
 import { extractSignals } from './signals'
 
 export const STORAGE_KEY = 'techstore.adaptive-ui'
+/** The one thing kept after a reader opts out. */
+export const OPT_OUT_KEY = 'techstore.adaptive-ui.opt-out'
 
 export type AdaptiveOptions = {
   /**
-   * False opts out: nothing is observed, stored or applied. The library does not remember
-   * this between page loads (that would be storing something), so the host passes it in.
+   * The host's own switch. False observes, stores and applies nothing, and is not
+   * remembered. True does not override a reader who has opted out.
    */
   enabled?: boolean
   /** Gets the attributes, and is searched for zones. Defaults to the <html> element. */
   root?: HTMLElement
   /** Where the carried-over state lives. Defaults to sessionStorage; null keeps it in memory. */
   storage?: Storage | null
+  /**
+   * Where the reader's opt-out is remembered, as a single flag. Defaults to localStorage, so
+   * it outlives the session; null remembers it only until the page is left.
+   */
+  optOutStorage?: Storage | null
 }
 
 export type Explanation = {
@@ -33,7 +40,10 @@ export type Adaptive = {
   readonly enabled: boolean
   /** Call at a navigation, before rendering the new page. The only time layout changes. */
   navigate(): void
-  /** Turning off removes the attributes and stored state at once. */
+  /**
+   * The reader's choice, remembered. False removes the attributes and all stored state at
+   * once and saves the opt-out flag; true removes the flag.
+   */
   setEnabled(enabled: boolean): void
   explain(): Explanation
   /** Stops observing and removes the attributes. Stored state is kept. */
@@ -45,8 +55,18 @@ type Saved = { v: 1; classifier: ClassifierState; last: Decision | null }
 export function createAdaptive(options: AdaptiveOptions = {}): Adaptive {
   const root = options.root ?? document.documentElement
   const win = root.ownerDocument.defaultView!
-  const storage = options.storage === undefined ? sessionStore(win) : options.storage
-  let enabled = options.enabled ?? true
+  const storage = options.storage === undefined ? browserStore(win, 'sessionStorage') : options.storage
+  const optOutStorage =
+    options.optOutStorage === undefined ? browserStore(win, 'localStorage') : options.optOutStorage
+  const optedOut = () => {
+    try {
+      return (optOutStorage?.getItem(OPT_OUT_KEY) ?? null) !== null
+    } catch {
+      return false
+    }
+  }
+  let hostOff = options.enabled === false
+  let enabled = !hostOff && !optedOut()
   let current = INITIAL
   let applied: ClassifierState | null = null
   let last: Decision | null = null
@@ -78,9 +98,36 @@ export function createAdaptive(options: AdaptiveOptions = {}): Adaptive {
     collector!.reset()
   }
 
+  const turn = (on: boolean) => {
+    if (on === enabled) return
+    enabled = on
+    current = INITIAL
+    last = null
+    collector?.stop()
+    collector = on ? collect(root) : null
+    // Turning on applies nothing until the next navigation.
+    if (!on) {
+      forget()
+      show(null)
+    }
+  }
+
+  // Another tab may have opted out without this one hearing of it.
+  const stillOn = () => {
+    if (enabled && optedOut()) turn(false)
+    return enabled
+  }
+
+  // The reader changed their mind in another tab.
+  const changed = (event: StorageEvent) => {
+    if (event.storageArea !== optOutStorage || event.key !== OPT_OUT_KEY) return
+    if (event.newValue !== null) turn(false)
+    else if (!hostOff) turn(true)
+  }
+
   // A full page load: keep what this page showed for the next one, without applying it.
   const leaving = () => {
-    if (enabled) commit()
+    if (stillOn()) commit()
   }
 
   if (enabled) {
@@ -94,32 +141,30 @@ export function createAdaptive(options: AdaptiveOptions = {}): Adaptive {
   }
   // Back from the back/forward cache: the reader is mid-page, so apply nothing.
   const restored = (event: PageTransitionEvent) => {
-    if (event.persisted) collector?.reset()
+    if (event.persisted && stillOn()) collector!.reset()
   }
   win.addEventListener('pagehide', leaving)
   win.addEventListener('pageshow', restored)
+  win.addEventListener('storage', changed)
 
   return {
     get enabled() {
       return enabled
     },
     navigate() {
-      if (!enabled) return
+      if (!stillOn()) return
       commit()
       show(current)
     },
     setEnabled(next) {
-      if (next === enabled) return
-      enabled = next
-      current = INITIAL
-      last = null
-      collector?.stop()
-      collector = next ? collect(root) : null
-      // Turning back on applies nothing until the next navigation.
-      if (!next) {
-        forget()
-        show(null)
+      if (next) hostOff = false
+      try {
+        if (next) optOutStorage?.removeItem(OPT_OUT_KEY)
+        else optOutStorage?.setItem(OPT_OUT_KEY, '1')
+      } catch {
+        // Storage can be blocked or full. The choice still holds until the page is left.
       }
+      turn(next)
     },
     explain: () => ({
       enabled,
@@ -132,6 +177,7 @@ export function createAdaptive(options: AdaptiveOptions = {}): Adaptive {
     destroy() {
       win.removeEventListener('pagehide', leaving)
       win.removeEventListener('pageshow', restored)
+      win.removeEventListener('storage', changed)
       collector?.stop()
       collector = null
       enabled = false
@@ -140,9 +186,9 @@ export function createAdaptive(options: AdaptiveOptions = {}): Adaptive {
   }
 }
 
-function sessionStore(win: Window): Storage | null {
+function browserStore(win: Window, kind: 'sessionStorage' | 'localStorage'): Storage | null {
   try {
-    return win.sessionStorage
+    return win[kind]
   } catch {
     return null
   }

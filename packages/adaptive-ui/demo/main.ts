@@ -3,7 +3,7 @@ import { PRODUCTS, type Product } from './products'
 import './style.css'
 
 const params = new URLSearchParams(location.search)
-// The opt-out is kept in the address, so it survives a reload without storing anything.
+// ?adapt=off stands for a host's own setting. The reader's opt-out is remembered by the library.
 const adaptive = createAdaptive({ enabled: params.get('adapt') !== 'off' })
 
 const view = document.querySelector<HTMLElement>('#view')!
@@ -77,6 +77,7 @@ const product = () => PRODUCTS.find((p) => location.hash === `#/${p.id}`) ?? PRO
 function render() {
   const p = product()
   view.innerHTML = page(p)
+  toggle.checked = adaptive.enabled
   for (const link of document.querySelectorAll('nav a')) {
     link.toggleAttribute('aria-current', link.getAttribute('href') === `#/${p.id}`)
   }
@@ -94,14 +95,16 @@ view.addEventListener('click', (event) => {
   view.querySelector('.status')!.textContent = 'Added to cart (demo only).'
 })
 
-toggle.checked = adaptive.enabled
 toggle.addEventListener('change', () => {
   adaptive.setEnabled(toggle.checked)
+  if (!toggle.checked) return
+  // The reader asked for it, so a host setting left in the address no longer applies.
   const url = new URL(location.href)
-  if (toggle.checked) url.searchParams.delete('adapt')
-  else url.searchParams.set('adapt', 'off')
+  url.searchParams.delete('adapt')
   history.replaceState(null, '', url)
 })
+// Keep the box right when the choice is changed in another tab.
+window.addEventListener('storage', () => (toggle.checked = adaptive.enabled))
 
 render()
 mountReadout(adaptive)

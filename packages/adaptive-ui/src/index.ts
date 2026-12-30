@@ -1,4 +1,4 @@
-export { createAdaptive, STORAGE_KEY, type Adaptive, type AdaptiveOptions, type Explanation } from './adaptive'
+export { createAdaptive, OPT_OUT_KEY, STORAGE_KEY, type Adaptive, type AdaptiveOptions, type Explanation } from './adaptive'
 export { apply } from './apply'
 export {
   classify,

@@ -25,8 +25,11 @@ The browser tests need Playwright's Chromium: `pnpm --filter @techstore/adaptive
 ```ts
 import { createAdaptive, mountReadout } from '@techstore/adaptive-ui'
 
-const adaptive = createAdaptive({ enabled: !userOptedOut })
+const adaptive = createAdaptive() // stays off for a reader who has opted out
 mountReadout(adaptive) // optional debug panel: which state, and why
+
+optOutButton.onclick = () => adaptive.setEnabled(false) // remembered
+optInButton.onclick = () => adaptive.setEnabled(true)   // forgets the opt-out
 
 router.beforeRender(() => adaptive.navigate()) // the only moment the layout changes
 ```
@@ -87,13 +90,25 @@ The detail zones are `specs`, `price-breakdown` and `fine-print`.
 
 - Recorded in memory for the current page: scroll position, mouse position, click position,
   zone word counts, which kind of zone had a selection, field length (never the text).
-- Stored, in `sessionStorage`: the state, two numbers, and the last decision with its
+- Stored while on, in `sessionStorage`: the state, two numbers, and the last decision with its
   one-line reasons. No trace. Nothing is sent anywhere.
-- `enabled: false` or `setEnabled(false)` removes the attributes and the stored value and
-  observes nothing. Turning it off changes the layout at once, since the reader asked.
-- **The host must remember the opt-out.** The library stores nothing when off, including
-  the choice. The demo keeps it in the address (`?adapt=off`); a real site should keep it
-  with its other preferences.
+
+### Opting out
+
+| | Observes and applies | Stores | Remembered |
+| --- | --- | --- | --- |
+| `setEnabled(false)`, the reader's choice | nothing | one flag, `techstore.adaptive-ui.opt-out` in `localStorage` | yes, across reloads and new sessions |
+| `createAdaptive({ enabled: false })`, the host's | nothing | nothing | no |
+
+- Opting out removes the attributes and the stored state and discards the current trace.
+  The layout changes at once, since the reader asked.
+- `setEnabled(true)` removes the flag. Adaptation starts again from the next navigation.
+  `enabled: true` does not override the flag.
+- Other open tabs on the same origin follow straight away. A host with its own toggle
+  should re-read `adaptive.enabled` on the `storage` event.
+- If `localStorage` is blocked or full, the opt-out lasts only until the page is left.
+- The flag is per browser and origin. Clearing site data removes it.
+- `optOutStorage` changes where the flag is kept.
 
 ## Accessibility
 

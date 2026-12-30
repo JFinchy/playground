@@ -118,13 +118,17 @@ test('a reload applies what the last page showed, before anything is read', asyn
   await expect(html(page)).toHaveAttribute('data-aui-state', 'detailed')
 })
 
-test('opting out stores and applies nothing', async ({ page }) => {
-  await page.goto('/')
-  await readCarefully(page)
-  await goToSpeaker(page)
-  expect((await stored(page)).session).not.toEqual({})
+const FLAG = 'techstore.adaptive-ui.opt-out'
+const OPTED_OUT = { session: {}, local: { [FLAG]: '1' }, cookie: '' }
+const toggle = (page: Page) => page.getByRole('checkbox', { name: 'Adapt this page' })
+const goToHeadphones = async (page: Page) => {
+  await page.getByRole('link', { name: 'Aurora headphones' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Aurora headphones' })).toBeVisible()
+}
 
-  await page.evaluate(() => {
+/** Records the key of every storage write from here on. */
+const watchWrites = (page: Page) =>
+  page.evaluate(() => {
     const writes: string[] = []
     Object.assign(window, { writes })
     const original = Storage.prototype.setItem
@@ -133,24 +137,124 @@ test('opting out stores and applies nothing', async ({ page }) => {
       original.call(this, key, value)
     }
   })
-  await page.getByRole('checkbox', { name: 'Adapt this page' }).uncheck()
-  await expect(html(page)).not.toHaveAttribute('data-aui-state')
-  expect(await stored(page)).toEqual(NOTHING)
+const writesOf = (page: Page) => page.evaluate(() => (window as unknown as { writes: string[] }).writes)
 
-  await readCarefully(page)
-  await page.getByRole('link', { name: 'Aurora headphones' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Aurora headphones' })).toBeVisible()
+const expectOff = async (page: Page) => {
   await expect(html(page)).not.toHaveAttribute('data-aui-state')
   await expect(html(page)).not.toHaveAttribute('data-aui-friction')
-  expect(await stored(page)).toEqual(NOTHING)
-  expect(await page.evaluate(() => (window as unknown as { writes: string[] }).writes)).toEqual([])
+}
 
+test('opting out keeps one flag and no behaviour, and applies nothing', async ({ page }) => {
+  await page.goto('/')
+  await readCarefully(page)
+  await goToSpeaker(page)
+  expect((await stored(page)).session).not.toEqual({})
+
+  await watchWrites(page)
+  await toggle(page).uncheck()
+  await expectOff(page)
+  expect(await stored(page)).toEqual(OPTED_OUT)
+
+  await readCarefully(page)
+  await goToHeadphones(page)
+  await expectOff(page)
+  expect(await stored(page)).toEqual(OPTED_OUT)
+  expect(await writesOf(page)).toEqual([FLAG])
+})
+
+test('the opt-out survives a reload and a new session', async ({ page, browser, context }) => {
+  await page.goto('/')
+  await toggle(page).uncheck()
   await page.reload()
-  await expect(page.getByRole('checkbox', { name: 'Adapt this page' })).not.toBeChecked()
+  await expect(toggle(page)).not.toBeChecked()
   await readCarefully(page)
   await page.reload()
-  await expect(html(page)).not.toHaveAttribute('data-aui-state')
+  await expectOff(page)
+  expect(await stored(page)).toEqual(OPTED_OUT)
+
+  // A browser started again: what was on disk comes back, sessionStorage does not.
+  const later = await browser.newContext({ storageState: await context.storageState() })
+  const next = await later.newPage()
+  await next.goto(page.url())
+  await expect(toggle(next)).not.toBeChecked()
+  await expectOff(next)
+  expect(await stored(next)).toEqual(OPTED_OUT)
+  await later.close()
+})
+
+test('opting back in removes the flag and adapts from the next navigation', async ({ page }) => {
+  await page.goto('/')
+  await toggle(page).uncheck()
+  await page.reload()
+  await toggle(page).check()
   expect(await stored(page)).toEqual(NOTHING)
+  await expectOff(page)
+
+  await readCarefully(page)
+  await goToSpeaker(page)
+  await expect(html(page)).toHaveAttribute('data-aui-state', 'detailed')
+  await page.reload()
+  await expect(toggle(page)).toBeChecked()
+  await expect(html(page)).toHaveAttribute('data-aui-state', 'detailed')
+})
+
+test('a host that turns it off stores nothing at all', async ({ page }) => {
+  await page.goto('/?adapt=off')
+  await expect(toggle(page)).not.toBeChecked()
+  await readCarefully(page)
+  await goToSpeaker(page)
+  await page.reload()
+  await expectOff(page)
+  expect(await stored(page)).toEqual(NOTHING)
+
+  // The host's choice is not the reader's: without it, adaptation is on.
+  await page.goto('/')
+  await expect(toggle(page)).toBeChecked()
+})
+
+test('opting out in one tab stops the others', async ({ page, context }) => {
+  const other = await context.newPage()
+  await other.goto('/')
+  await readCarefully(other)
+  await goToSpeaker(other)
+  await page.goto('/')
+
+  await toggle(page).uncheck()
+  await expect(toggle(other)).not.toBeChecked()
+  await expectOff(other)
+  expect(await stored(other)).toEqual(OPTED_OUT)
+  await readCarefully(other)
+  await goToHeadphones(other)
+  expect(await stored(other)).toEqual(OPTED_OUT)
+
+  await toggle(page).check()
+  await expect(toggle(other)).toBeChecked()
+})
+
+test('a tab that missed the change still honours the flag', async ({ page }) => {
+  await page.goto('/')
+  await readCarefully(page)
+  // Setting it from the same document fires no storage event.
+  await page.evaluate((key) => localStorage.setItem(key, '1'), FLAG)
+  await goToSpeaker(page)
+  await expectOff(page)
+  expect(await stored(page)).toEqual(OPTED_OUT)
+})
+
+test('opting out works for this page even if the flag cannot be saved', async ({ page }) => {
+  const errors: Error[] = []
+  page.on('pageerror', (e) => errors.push(e))
+  await page.goto('/')
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error('quota')
+    }
+  })
+  await toggle(page).uncheck()
+  await readCarefully(page)
+  await goToSpeaker(page)
+  await expectOff(page)
+  expect(errors).toEqual([])
 })
 
 test('nothing is sent anywhere while reading and navigating', async ({ page }) => {

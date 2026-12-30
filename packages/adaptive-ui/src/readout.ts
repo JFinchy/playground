@@ -19,7 +19,7 @@ function lines(decision: Decision): string[] {
 }
 
 export function formatExplanation({ enabled, applied, struggling, last, preview, disclaimer }: Explanation): string {
-  if (!enabled) return 'Adaptation is off. Nothing is observed, stored or applied.'
+  if (!enabled) return 'Adaptation is off. Your reading is not observed or stored, and nothing is applied.'
   return [
     `applied: ${applied ?? 'nothing yet'}${struggling ? ' (friction high)' : ''}`,
     '',
