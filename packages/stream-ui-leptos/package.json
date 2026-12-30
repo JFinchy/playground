@@ -1,0 +1,25 @@
+{
+  "name": "@techstore/stream-ui-leptos",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/rust.mjs build",
+    "dev": "node scripts/rust.mjs dev",
+    "typecheck": "tsc --noEmit -p . && node scripts/rust.mjs check",
+    "lint": "eslint test browser scripts playwright.config.ts --max-warnings 0 && node scripts/rust.mjs lint",
+    "test": "node scripts/rust.mjs test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@playwright/test": "^1.62.1",
+    "@techstore/stream-ui": "workspace:*",
+    "@techstore/stream-ui-vanilla": "workspace:*",
+    "@types/node": "^24",
+    "esbuild": "^0.28.1",
+    "eslint": "^9.39.2",
+    "tsx": "^4.23.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.1"
+  }
+}
