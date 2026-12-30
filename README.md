@@ -106,7 +106,7 @@ flowchart LR
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |
 | `api-graphql` | [3003/graphql](http://localhost:3003/graphql) | GraphQL (Pothos) |
-| `api-grpc` | 3004 | Connect-RPC: Connect, gRPC and gRPC-Web on one port, listening on every interface. No storefront uses it ([README](apps/api-grpc/README.md)) |
+| `api-grpc` | 3004 | Connect-RPC: Connect, gRPC and gRPC-Web on one port, loopback only unless `HOST` is set. No storefront uses it ([README](apps/api-grpc/README.md)) |
 | `mcp-techstore` | [3005](http://localhost:3005) | MCP server, Streamable HTTP at `POST /mcp` |
 
 Agent and UI experiments ([what they are](#agents-and-generated-ui)):

@@ -2,6 +2,7 @@
 
 ## Critical
 
+- [ ] Server hardening and Prisma 5.22 - see `swarm-server-hardening.md`
 - [ ] CI and root scripts for the new packages - see `root-wiring.md`
 
 ## Important
