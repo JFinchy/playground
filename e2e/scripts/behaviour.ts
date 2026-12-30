@@ -86,7 +86,11 @@ function shop(app: TargetApp, context: BrowserContext, page: Page, products: Pro
       await page.getByRole("button", { name: "Add", exact: true }).nth(n).click();
       await self.run(300);
     },
-    open: () => page.getByRole("button", { name: "Open cart" }).click(),
+    async open() {
+      await page.getByRole("button", { name: "Open cart" }).click();
+      // web-phoenix opens with a server round trip; until then the drawer loses what is typed.
+      await expect(button("Close")).toBeInViewport();
+    },
     close: () => button("Close").click(),
     async apply(code: string) {
       await self.promo.fill(code);
