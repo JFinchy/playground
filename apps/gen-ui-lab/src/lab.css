@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: light-dark(#f7f8fb, #0f1117);
+  color: light-dark(#171a21, #eceef4);
+  font:
+    14px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+.lab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 20px;
+  border-bottom: 1px solid light-dark(#dcdfe7, #333947);
+}
+
+.lab-bar h1 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.lab-bar a {
+  margin-inline-end: 8px;
+}
+
+.lab-bar a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lab-bar select,
+.lab-bar button {
+  font: inherit;
+  padding: 2px 8px;
+}
+
+.lab-bar p {
+  margin: 0;
+  color: light-dark(#565d6d, #a3aabb);
+}
+
+/* A fixed height, so that a long status never moves the stage. */
+#status,
+#action {
+  flex-basis: 100%;
+  height: 1.5em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+#stage {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
