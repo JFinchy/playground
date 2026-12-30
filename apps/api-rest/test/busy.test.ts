@@ -34,12 +34,16 @@ const reads = () =>
     ["/products", `/products/${session}`, `/telemetry?testSession=${session}`].map((path) => fetch(BASE + path)),
   );
 
-const record = () =>
+const metric = { framework: "busy-test", metricName: "LCP", value: 1, path: "/", testSession: session };
+
+const record = (body: unknown = metric) =>
   fetch(`${BASE}/telemetry`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ framework: "busy-test", metricName: "LCP", value: 1, path: "/", testSession: session }),
+    body: JSON.stringify(body),
   });
+
+const answer = async (reply: Response) => [reply.status, await reply.json()];
 
 test("reads time out under a committing writer, then work again", async () => {
   const release = await holdLock("EXCLUSIVE");
@@ -55,7 +59,7 @@ test("reads time out under a committing writer, then work again", async () => {
 test("POST /telemetry keeps working after it met a busy database", async () => {
   const release = await holdLock("IMMEDIATE");
   try {
-    assert.equal((await record()).status, 400);
+    assert.deepEqual(await answer(await record()), [503, { error: "The database is busy; try again" }]);
   } finally {
     await release();
   }
@@ -63,4 +67,22 @@ test("POST /telemetry keeps working after it met a busy database", async () => {
   for (let i = 0; i < 10; i++) later.push((await record()).status);
   assert.deepEqual(later, Array(10).fill(201));
   assert.deepEqual(errors, [TIMED_OUT]);
+});
+
+test("POST /telemetry blames the payload only when it is the payload", async () => {
+  assert.deepEqual(await answer(await record({ ...metric, metricName: "NOPE" })), [
+    400,
+    { error: "Invalid telemetry payload" },
+  ]);
+  // Any other failure of the write is the server's, not the sender's.
+  let fail = true;
+  prisma.$use(async (params, next) => {
+    if (fail && params.action === "createMany") throw new Error("boom");
+    return next(params);
+  });
+  try {
+    assert.deepEqual(await answer(await record()), [500, { error: "Could not store the telemetry" }]);
+  } finally {
+    fail = false;
+  }
 });

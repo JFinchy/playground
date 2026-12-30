@@ -2,6 +2,7 @@ defmodule TechstoreWeb.ShopLiveTest do
   use TechstoreWeb.ConnCase
 
   import Phoenix.LiveViewTest
+  import Techstore.CatalogFixtures
 
   test "a promo check that outlives the cart is ignored", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
@@ -39,5 +40,24 @@ defmodule TechstoreWeb.ShopLiveTest do
   test "the product grid has a heading", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     assert has_element?(view, "main h2.sr-only", "Products")
+  end
+
+  # The cart lives in this process. A query that gives up on a busy database raises, the
+  # LiveView restarts and the cart is gone, so moving between pages must not query.
+  test "opening a product uses the catalogue already loaded", %{conn: conn} do
+    product = product_fixture(name: "Held Gadget")
+    {:ok, view, _html} = live(conn, ~p"/")
+    Techstore.Repo.query!(~s|DELETE FROM "Product"|)
+
+    html = render_patch(view, ~p"/product/#{product.id}")
+
+    assert html =~ "Held Gadget"
+    refute html =~ "Product not found"
+  end
+
+  test "an unknown product is not found", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    assert render_patch(view, ~p"/product/#{Ecto.UUID.generate()}") =~ "Product not found"
   end
 end

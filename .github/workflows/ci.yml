@@ -101,14 +101,14 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: trunk@0.20.3
-      # For the packages written in Elixir. Versions as in the parity job.
-      - if: hashFiles('packages/*/mix.exs') != ''
+      # For the apps and packages written in Elixir. Versions as in the parity job.
+      - if: hashFiles('packages/*/mix.exs', 'apps/*/mix.exs') != ''
         uses: erlef/setup-beam@v1
         with:
           otp-version: "29"
           elixir-version: "1.20"
-      - if: hashFiles('packages/*/mix.exs') != ''
-        run: for project in packages/*/mix.exs; do (cd "$(dirname "$project")" && mix deps.get); done
+      - if: hashFiles('packages/*/mix.exs', 'apps/*/mix.exs') != ''
+        run: for project in packages/*/mix.exs apps/*/mix.exs; do (cd "$(dirname "$project")" && mix deps.get); done
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter e2e exec playwright install --with-deps chromium
       # cargo check, rustfmt and clippy; the tests below build it, debug and release.
@@ -118,6 +118,8 @@ jobs:
       - run: |
           pnpm --filter @techstore/stream-ui-phoenix typecheck
           pnpm --filter @techstore/stream-ui-phoenix lint
+      # Compile only: web-phoenix is not `mix format`-clean, so it has no lint script yet.
+      - run: pnpm --filter web-phoenix typecheck
       - run: pnpm test:native
 
   rust:

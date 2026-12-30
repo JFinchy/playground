@@ -4,6 +4,12 @@ A Connect-RPC API over `packages/db`. One port (3004, or `PORT`) speaks
 **Connect, gRPC and gRPC-Web**. It listens on `127.0.0.1` only, as there is no
 authentication; `HOST` changes that. It exits if anything already answers its port.
 
+Against other web pages, a request whose `Origin` is not a loopback one gets 403
+(`PermissionDenied`), and only loopback origins get CORS headers. On a loopback
+bind, so does a `Host` (`:authority`) that is not `localhost`, `127.0.0.1` or
+`[::1]`, which is what DNS rebinding sends. With another `HOST`, any name is
+served and the `Origin` rule still applies.
+
 ```bash
 pnpm --filter @techstore/db generate
 pnpm --filter @techstore/db db:push

@@ -628,6 +628,8 @@ importers:
         specifier: ^5
         version: 5.9.3
 
+  apps/web-phoenix: {}
+
   apps/web-react:
     dependencies:
       '@apollo/client':

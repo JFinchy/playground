@@ -6,8 +6,9 @@ import { Code, ConnectError, cors as connectCors, type Interceptor } from "@conn
 import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { Prisma } from "@techstore/db";
 import cors from "cors";
+import { mayCall } from "./access.js";
 import { TechStoreService } from "./gen/techstore/v1/techstore_pb.js";
-import { assertPortFree } from "./port.js";
+import { assertPortFree, LOOPBACK_BINDS } from "./port.js";
 import { createService } from "./service.js";
 
 /** What every HTTP/2 connection starts with; no HTTP/1.1 request does. */
@@ -84,20 +85,28 @@ export function createApiServer({ headersTimeoutMs = 60_000 } = {}): ApiServer {
     shutdownSignal: shutdown.signal,
     readMaxBytes: 1024 * 1024,
   });
+  // Reflects the caller's origin, which by then is one that passed.
   const allowCors = cors({
-    origin: "*",
+    origin: true,
     methods: [...connectCors.allowedMethods],
     allowedHeaders: [...connectCors.allowedHeaders],
     exposedHeaders: [...connectCors.exposedHeaders],
   });
 
   let inFlight = 0;
+  let loopbackBind = true;
   const onRequest = (
     request: IncomingMessage | Http2ServerRequest,
     response: ServerResponse | Http2ServerResponse,
   ) => {
     inFlight++;
     response.once("close", () => inFlight--);
+    if (!mayCall(request.headers, loopbackBind)) {
+      // Connect and gRPC clients both read 403 as PermissionDenied.
+      (response as ServerResponse).writeHead(403, { "content-type": "application/json" });
+      response.end(JSON.stringify({ code: "permission_denied", message: "not a caller from this machine" }));
+      return;
+    }
     allowCors(request as IncomingMessage, response as ServerResponse, () => handler(request, response));
   };
 
@@ -123,6 +132,7 @@ export function createApiServer({ headersTimeoutMs = 60_000 } = {}): ApiServer {
   return {
     async listen(port, host = "127.0.0.1") {
       await assertPortFree(host, port);
+      loopbackBind = LOOPBACK_BINDS.has(host);
       return new Promise((resolve, reject) => {
         tcp.once("error", reject);
         tcp.listen(port, host, () => {

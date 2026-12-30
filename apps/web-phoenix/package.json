@@ -1,0 +1,11 @@
+{
+  "name": "web-phoenix",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/elixir.mjs build",
+    "typecheck": "node scripts/elixir.mjs check",
+    "test": "node scripts/elixir.mjs test"
+  }
+}

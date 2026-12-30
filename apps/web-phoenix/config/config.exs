@@ -11,6 +11,12 @@ config :techstore,
   ecto_repos: [Techstore.Repo],
   generators: [timestamp_type: :utc_datetime]
 
+# The database is Prisma's, and the other apps write to it. A journal mode is stored in the
+# file, and ecto_sqlite3 sets WAL unless told otherwise, so the first Phoenix request would
+# change how every app locks it. `nil` makes the driver leave the mode as it finds it.
+# A read then waits for another app's commit, for as long as Prisma would (the driver: 2 s).
+config :techstore, Techstore.Repo, journal_mode: nil, busy_timeout: 5_000
+
 # Configure the endpoint
 config :techstore, TechstoreWeb.Endpoint,
   url: [host: "localhost"],

@@ -100,6 +100,19 @@ test("a new package's tests land in the right CI job without editing anything", 
   }
 });
 
+// Without a manifest and a `test` script, test-groups.ts does not see a project and CI skips it.
+test("every Elixir project's tests are run by the native group", async () => {
+  const unrun = [];
+  for (const parent of ["apps", "packages"]) {
+    for (const name of await readdir(path.join(ROOT, parent))) {
+      const dir = path.join(ROOT, parent, name);
+      if (!existsSync(path.join(dir, "mix.exs"))) continue;
+      if (!existsSync(path.join(dir, "package.json")) || (await groupOf(dir)) !== "native") unrun.push(name);
+    }
+  }
+  assert.deepEqual(unrun, []);
+});
+
 /** ci.yml's jobs, each as its own text. */
 async function ciJobs() {
   const yaml = await readFile(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");

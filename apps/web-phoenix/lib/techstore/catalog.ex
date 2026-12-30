@@ -12,8 +12,4 @@ defmodule Techstore.Catalog do
   def get_product!(id) do
     Repo.get!(Product, id)
   end
-
-  def get_product(id) do
-    Repo.get(Product, id)
-  end
 end

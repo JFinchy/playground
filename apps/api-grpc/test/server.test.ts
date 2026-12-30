@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
+import { connect as connectHttp2 } from "node:http2";
 import { connect } from "node:net";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
@@ -312,7 +314,7 @@ describe("one port, two HTTP versions", () => {
 
   test("an HTTP/1.1 request split inside its first bytes", async () => {
     // "P" alone could still be the start of the HTTP/2 preface.
-    const answer = await reply(["P", "OST /nothing HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n"]);
+    const answer = await reply(["P", "OST /nothing HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n"]);
     assert.match(answer, /^HTTP\/1\.1 404/);
   });
 
@@ -333,13 +335,85 @@ describe("one port, two HTTP versions", () => {
     assert.match(answer, /^HTTP\/1\.1 408/);
   });
 
-  test("browsers may call cross-origin", async () => {
-    const response = await fetch(`${baseUrl}/techstore.v1.TechStoreService/GetProduct`, {
-      method: "OPTIONS",
-      headers: { Origin: "http://localhost:4000", "Access-Control-Request-Method": "POST" },
+});
+
+// No authentication: a web page from elsewhere, or a name rebound to 127.0.0.1, is refused.
+describe("only this machine may call", () => {
+  const path = "/techstore.v1.TechStoreService/GetProduct";
+
+  /** fetch will not set Host, so this asks with node:http. */
+  const ask = (headers: Record<string, string>, { at = port, method = "POST" } = {}) =>
+    new Promise<{ status?: number; headers: IncomingHttpHeaders }>((resolve, reject) => {
+      const request = httpRequest({ host: "127.0.0.1", port: at, path, method, headers }, (response) => {
+        response.resume();
+        resolve({ status: response.statusCode, headers: response.headers });
+      });
+      request.once("error", reject);
+      if (method !== "POST") return void request.end();
+      request.setHeader("content-type", "application/json");
+      request.end(JSON.stringify({ id: productId }));
     });
-    assert.equal(response.headers.get("access-control-allow-origin"), "*");
-    assert.match(response.headers.get("access-control-allow-headers") ?? "", /Connect-Protocol-Version/i);
+
+  const preflight = (origin: string) =>
+    ask({ origin, "access-control-request-method": "POST" }, { method: "OPTIONS" });
+
+  test("pages served from this machine may call cross-origin", async () => {
+    for (const origin of ["http://localhost:4000", "https://127.0.0.1:4001", "http://[::1]:4002"]) {
+      const allowed = await preflight(origin);
+      assert.equal(allowed.headers["access-control-allow-origin"], origin);
+      assert.match(String(allowed.headers["access-control-allow-headers"]), /Connect-Protocol-Version/i);
+      assert.equal((await ask({ origin })).status, 200);
+    }
+  });
+
+  test("other origins are refused, preflight and call alike", async () => {
+    for (const origin of ["https://evil.example", "http://localhost.evil.example", "null"]) {
+      for (const reply of [await preflight(origin), await ask({ origin })]) {
+        assert.equal(reply.status, 403, origin);
+        assert.equal(reply.headers["access-control-allow-origin"], undefined);
+      }
+    }
+  });
+
+  test("every protocol reports it as PermissionDenied, and nothing runs", async () => {
+    const carts = await prisma.cart.count();
+    for (const transport of TRANSPORTS) {
+      const client = connectClient(baseUrl, transport);
+      await assert.rejects(
+        client.addToCart({ productId }, { headers: { origin: "https://evil.example" } }),
+        code(Code.PermissionDenied),
+      );
+    }
+    assert.equal(await prisma.cart.count(), carts);
+  });
+
+  test("a Host that is not this machine is refused, over both HTTP versions", async () => {
+    assert.equal((await ask({ host: `evil.example:${port}` })).status, 403);
+    for (const host of [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]) {
+      assert.equal((await ask({ host })).status, 200, host);
+    }
+
+    const session = connectHttp2(baseUrl);
+    try {
+      const status = await new Promise((resolve, reject) => {
+        const stream = session.request({ ":method": "POST", ":path": path, ":authority": "evil.example" });
+        stream.once("response", (headers) => resolve(headers[":status"]));
+        stream.once("error", reject);
+        stream.end();
+      });
+      assert.equal(status, 403);
+    } finally {
+      session.close();
+    }
+  });
+
+  // HOST=0.0.0.0 asks to be reachable under other names; other sites' pages still are not let in.
+  test("bound beyond loopback, any Host is served but not any Origin", async (t) => {
+    const open = createApiServer();
+    t.after(() => open.close());
+    const at = await open.listen(testPort(), "0.0.0.0");
+    assert.equal((await ask({ host: `box.local:${at}` }, { at })).status, 200);
+    assert.equal((await ask({ origin: "https://evil.example" }, { at })).status, 403);
   });
 });
 

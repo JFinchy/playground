@@ -30,8 +30,10 @@ defmodule TechstoreWeb.ShopLive do
     |> assign(:render_count, 0)
   end
 
+  # No query: a busy database raises, and the restart would lose the cart. A direct visit
+  # has just read the catalogue in mount.
   def handle_params(%{"id" => id}, _uri, socket) do
-    {:noreply, assign(socket, :product, Catalog.get_product(id))}
+    {:noreply, assign(socket, :product, Enum.find(socket.assigns.catalogue, &(&1.id == id)))}
   end
 
   def handle_params(params, _uri, socket) do

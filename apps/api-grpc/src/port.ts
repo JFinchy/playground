@@ -1,6 +1,6 @@
 import { connect } from "node:net";
 
-const LOOPBACK_BINDS = new Set(["127.0.0.1", "::1", "localhost"]);
+export const LOOPBACK_BINDS = new Set(["127.0.0.1", "::1", "localhost"]);
 
 const answers = (host: string, port: number) =>
   new Promise<boolean>((resolve) => {
