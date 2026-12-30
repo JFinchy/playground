@@ -5,6 +5,7 @@
 import express from "express";
 import { listen, loopbackOnly, type Listening } from "./http.js";
 
+// Ids are uuids, as api-rest's are: mcp-techstore refuses anything else.
 const product = (id: string, name: string, price: number, description: string) => ({
   id,
   name,
@@ -15,11 +16,11 @@ const product = (id: string, name: string, price: number, description: string) =
 });
 
 export const PRODUCTS = [
-  product("p-mouse-wireless", "Wireless Mouse", 29.99, "Quiet clicks, a year on one battery"),
-  product("p-mouse-gaming", "Gaming Mouse", 59.99, "Wired, 26k DPI"),
-  product("p-keyboard", "Mechanical Keyboard", 89.5, "Tactile switches, aluminium case"),
-  product("p-hub", "USB-C Hub", 39, "Seven ports"),
-  product("p-monitor", "4K Monitor", 349, "27 inch IPS"),
+  product("00000000-0000-4000-8000-000000000001", "Wireless Mouse", 29.99, "Quiet clicks, a year on one battery"),
+  product("00000000-0000-4000-8000-000000000002", "Gaming Mouse", 59.99, "Wired, 26k DPI"),
+  product("00000000-0000-4000-8000-000000000003", "Mechanical Keyboard", 89.5, "Tactile switches, aluminium case"),
+  product("00000000-0000-4000-8000-000000000004", "USB-C Hub", 39, "Seven ports"),
+  product("00000000-0000-4000-8000-000000000005", "4K Monitor", 349, "27 inch IPS"),
 ];
 
 export async function startCatalogueApi(port: number): Promise<Listening> {
