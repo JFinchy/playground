@@ -10,3 +10,4 @@
 | 2026-12-29 | The gateway serves one namespaced endpoint plus a passthrough route per upstream | The conformance suite runs unchanged through passthrough; aggregation is tested on its own | Namespacing only; renaming inside the suite |
 | 2026-12-29 | RAG uses local embeddings in SQLite, with BM25 as the baseline | Free to run, and the baseline shows whether embeddings earn their cost | Hosted vector store or embedding API |
 | 2026-12-29 | Renderers are packages with their own lab app; the storefronts are untouched | Keeps storefront parity and benchmarks clean, and avoids the files the audit PRs change | Rendering inside each storefront first |
+| 2026-12-29 | mcp-techstore listens on loopback only and checks Origin and Host | The gate checks showed any website could call it; LAN access now needs HOST=0.0.0.0 and has no authentication | Listening on every interface |

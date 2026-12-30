@@ -5,6 +5,7 @@
 
 ## Important
 
+- [ ] mcp-techstore hardening - see `mcp-techstore-hardening.md`
 - [ ] gate checks and gateway PII redaction - see `gate-checks.md`
 - [ ] Streamed UI format gaps - see `stream-ui-format-gaps.md`
 - [ ] Generative UI lab: React and vanilla renderers - see `gen-ui-renderers.md`

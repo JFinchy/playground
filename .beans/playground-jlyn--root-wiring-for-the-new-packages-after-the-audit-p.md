@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-30T02:44:06Z
-updated_at: 2026-12-30T06:52:41Z
+updated_at: 2026-12-30T07:21:36Z
 parent: playground-25xo
 ---
 
@@ -31,3 +31,5 @@ Held because another session is changing these files.
 - [ ] a2a-playground: README ports 3850-3856, ROADMAP, CI test
 - [ ] gate-checks: README, CI test, turbo outputs []
 - [ ] gateway tests (3500-3599) and gate-checks (3560-3569) share ports; when run together a gateway test hung instead of failing
+
+- [ ] mcp-techstore: README ports 3400-3409 and 3420-3429; CI test step; port overlap item is done; check whether gateway and rag also miss a wildcard holder of their port

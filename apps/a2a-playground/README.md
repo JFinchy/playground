@@ -101,8 +101,7 @@ the last 1000 per process.
 
 - The page and the agents bind `127.0.0.1` and refuse a non-loopback `Host` or `Origin`.
   **There is no authentication.**
-- `mcp-techstore` binds every interface, as it does when run normally. While the
-  playground runs, others on your network can reach port 3852.
+- `mcp-techstore` (port 3852) listens on loopback only, as it does when run normally.
 - The gateway only lets through the five tools the agents use.
 - Tasks live in memory and are lost on restart.
 - Timeline bars are to scale over the whole conversation, the time you spend typing
