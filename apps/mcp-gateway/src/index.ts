@@ -15,6 +15,7 @@ const gateway = await startGateway(config, { port, host }).catch((error: Error) 
 console.log(`mcp-gateway  ${gateway.url}/mcp  (all upstreams, namespaced)`);
 for (const { name, url } of config.upstreams) console.log(`  ${gateway.url}/servers/${name}/mcp  -> ${url}`);
 console.log(`  traces  ${gateway.url}/traces\n  metrics ${gateway.url}/metrics`);
+if (config.otlpTracesUrl) console.log(`  exporting spans to ${config.otlpTracesUrl}`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => void gateway.close().then(() => process.exit(0)));

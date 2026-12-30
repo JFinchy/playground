@@ -54,7 +54,10 @@ export async function startGateway(
 ): Promise<Gateway> {
   const config = parseConfig(input);
   const upstreams = new Map(config.upstreams.map((upstream) => [upstream.name, upstream]));
-  const tracer = new Tracer(config.maxTraces);
+  const exporter = config.otlpTracesUrl
+    ? (await import("./otel.js")).createHopExporter(config.otlpTracesUrl)
+    : undefined;
+  const tracer = new Tracer(config.maxTraces, exporter?.record);
   const timeoutMs = config.listTimeoutMs ?? 5_000;
   const pool = new UpstreamPool(tracer, timeoutMs);
   const redact = config.redactPii ? await loadRedactor() : undefined;
@@ -154,6 +157,7 @@ export async function startGateway(
       pool.bridge.shutdown();
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
+      await exporter?.shutdown();
     },
   };
 }

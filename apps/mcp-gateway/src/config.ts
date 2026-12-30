@@ -19,6 +19,8 @@ export interface GatewayConfig {
   maxTraces?: number;
   /** Take PII out of tool results. Off unless true. */
   redactPii?: boolean;
+  /** An OTLP/HTTP traces URL to send every span to. Off unless set. */
+  otlpTracesUrl?: string;
 }
 
 /**
@@ -47,7 +49,14 @@ export function parseConfig(value: unknown): GatewayConfig {
       fail(`upstream "${name}": allowTools must be an array of tool names`);
     }
   }
-  const { allowedOrigins: origins, listTimeoutMs, maxTraces, redactPii } = config;
+  const { allowedOrigins: origins, listTimeoutMs, maxTraces, redactPii, otlpTracesUrl } = config;
+  if (otlpTracesUrl !== undefined) {
+    const url = typeof otlpTracesUrl === "string" && URL.canParse(otlpTracesUrl) ? new URL(otlpTracesUrl) : undefined;
+    // Credentials would end up in the failure warning; the exporter reads OTEL_EXPORTER_OTLP_HEADERS.
+    if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+      fail("otlpTracesUrl must be an http or https URL without credentials");
+    }
+  }
   // Anything but a boolean would quietly leave redaction off.
   if (redactPii !== undefined && typeof redactPii !== "boolean") fail("redactPii must be true or false");
   if (origins !== undefined && !(Array.isArray(origins) && origins.every((origin) => typeof origin === "string"))) {
@@ -56,7 +65,7 @@ export function parseConfig(value: unknown): GatewayConfig {
   for (const [key, number] of Object.entries({ listTimeoutMs, maxTraces })) {
     if (number !== undefined && !(Number.isInteger(number) && number > 0)) fail(`${key} must be a positive integer`);
   }
-  const known = ["upstreams", "allowedOrigins", "listTimeoutMs", "maxTraces", "redactPii"];
+  const known = ["upstreams", "allowedOrigins", "listTimeoutMs", "maxTraces", "redactPii", "otlpTracesUrl"];
   for (const key of Object.keys(config)) if (!known.includes(key)) fail(`unknown key "${key}"`);
   for (const upstream of config.upstreams) {
     for (const key of Object.keys(upstream)) {

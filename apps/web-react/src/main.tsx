@@ -78,7 +78,9 @@ const ExternalStoreDemo = lazyRouteComponent(() => import('./lab/external-store/
 const PaintBreakdownDemo = lazyRouteComponent(() => import('./lab/paint/PaintBreakdownDemo'), 'PaintBreakdownDemo')
 const StreamingDemo = lazyRouteComponent(() => import('./lab/streaming/StreamingDemo'), 'StreamingDemo')
 const LoadingMemoryDemo = lazyRouteComponent(() => import('./lab/loading/LoadingMemoryDemo'), 'LoadingMemoryDemo')
+const DashboardLayout = lazyRouteComponent(() => import('./components/DashboardLayout'), 'DashboardLayout')
 const PerformanceDashboard = lazyRouteComponent(() => import('./components/PerformanceDashboard'), 'PerformanceDashboard')
+const GatewayDashboard = lazyRouteComponent(() => import('./components/GatewayDashboard'), 'GatewayDashboard')
 
 const rootRoute = createRootRoute({
   component: Root,
@@ -105,7 +107,19 @@ const labRoute = createRoute({
 const performanceDashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'performance-dashboard',
+  component: DashboardLayout,
+})
+
+const webVitalsRoute = createRoute({
+  getParentRoute: () => performanceDashboardRoute,
+  path: '/',
   component: PerformanceDashboard,
+})
+
+const gatewayRoute = createRoute({
+  getParentRoute: () => performanceDashboardRoute,
+  path: 'gateway',
+  component: GatewayDashboard,
 })
 
 const labConcurrentRoute = createRoute({
@@ -141,7 +155,7 @@ const labLoadingRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   productRoute,
-  performanceDashboardRoute,
+  performanceDashboardRoute.addChildren([webVitalsRoute, gatewayRoute]),
   labRoute.addChildren([
     labConcurrentRoute,
     labExternalStoreRoute,

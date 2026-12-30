@@ -12,7 +12,11 @@
   },
   "dependencies": {
     "@gate/mcp": "0.1.0",
-    "@modelcontextprotocol/server": "^2.6.0"
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",

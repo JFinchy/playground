@@ -48,6 +48,13 @@ test("nothing web-react loads eagerly starts a timer at import time", async () =
   assert.deepEqual(ticking, []);
 });
 
+test("web-react keeps its dashboards out of what it loads eagerly", async () => {
+  const src = path.join(ROOT, "apps/web-react/src");
+  const eager = [...(await eagerModules(path.join(src, "main.tsx")))].map((file) => path.relative(src, file));
+  assert.ok(existsSync(path.join(src, "components/GatewayDashboard.tsx")), "the gateway view has moved");
+  assert.deepEqual(eager.filter((file) => /dashboard|gateway/i.test(file)), []);
+});
+
 test("web-next has an error boundary for the server components that fetch", () => {
   assert.ok(existsSync(path.join(ROOT, "apps/web-next/src/app/error.tsx")));
 });

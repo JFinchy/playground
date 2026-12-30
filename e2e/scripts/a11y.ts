@@ -17,6 +17,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { keyboardWalk, scan, type Finding } from "../a11y";
 import { baseUrl, selectedApps, type TargetApp } from "../apps";
+import { stubGateway } from "../gateway-fixture";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { settle, stabilize } from "../stabilize";
 
@@ -146,6 +147,22 @@ function states(app: TargetApp, productId: string): State[] {
       },
       ...["concurrent", "external-store", "paint", "streaming", "loading"].map((lab) => route(`lab-${lab}`, `/lab/${lab}`)),
       route("dashboard", "/performance-dashboard"),
+      {
+        name: "gateway",
+        run: async (page) => {
+          await stubGateway(page);
+          await visit(page, app, "/performance-dashboard/gateway");
+          await page.getByRole("heading", { name: "Recent hops" }).waitFor();
+        },
+      },
+      {
+        name: "gateway-down",
+        run: async (page) => {
+          await stubGateway(page, () => false);
+          await visit(page, app, "/performance-dashboard/gateway");
+          await page.getByRole("heading", { name: "The MCP gateway is not running" }).waitFor();
+        },
+      },
     );
   }
   if (app.name === "web-svelte") all.push(route("products", "/products"));
