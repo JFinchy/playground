@@ -1,13 +1,13 @@
 ---
 # playground-ab3v
 title: 'api-grpc: server-streaming stock ticker and backend comparison'
-status: todo
+status: in-progress
 type: feature
 priority: normal
 tags:
     - pi-kimi
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T02:53:40Z
+updated_at: 2026-12-30T08:00:19Z
 parent: playground-a4q6
 blocked_by:
     - playground-2gyb

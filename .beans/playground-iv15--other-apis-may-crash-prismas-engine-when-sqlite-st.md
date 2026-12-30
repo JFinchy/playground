@@ -1,10 +1,11 @@
 ---
 # playground-iv15
 title: Other APIs may crash Prisma's engine when SQLite stays busy
-status: todo
+status: in-progress
 type: bug
+priority: normal
 created_at: 2026-12-30T02:53:40Z
-updated_at: 2026-12-30T02:53:40Z
+updated_at: 2026-12-30T08:00:19Z
 parent: playground-25xo
 ---
 
