@@ -148,6 +148,7 @@ export function clearBasket(id: string): Cart {
   const cart = getBasket(id);
 
   cart.items = [];
+  cart.promoCode = null;
   recompute(cart);
   return cart;
 }

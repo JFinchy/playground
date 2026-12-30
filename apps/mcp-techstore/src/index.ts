@@ -153,7 +153,12 @@ MCP host's conversation, not as a page on this server.</p>
 </body></html>`);
 });
 
-app.listen(port, () => {
+app.listen(port, (error) => {
+  // Express passes a failed bind here; ignored, it reads as a successful start.
+  if (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
   console.log(`MCP TechStore  http://localhost:${port}/  (start here)`);
   console.log(`  mcp endpoint    http://localhost:${port}/mcp  (POST only)`);
   console.log(`  protocol trace  http://localhost:${port}/trace?format=text`);

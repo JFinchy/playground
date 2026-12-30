@@ -174,7 +174,7 @@ product page's description 13px off and its image 3px high: web-vanilla writes
 `prose prose-sm` there with no typography plugin, so it is plain 16px text.
 
 `pnpm bench:frames` times every app from screencast frames. Same day, 7 rounds: products
-on screen in 182 ms (web-vanilla 59 ms), press to cart badge in 19 ms (web-vanilla 16 ms,
+on screen in 186 ms (web-vanilla 58 ms), press to cart badge in 19 ms (web-vanilla 15 ms,
 ranges overlap). Table in the [root README](../../README.md#on-screen-every-app-canvas-included-pnpm-benchframes).
 
 ## What was hard, and what didn't work

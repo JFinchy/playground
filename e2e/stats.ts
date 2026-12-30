@@ -26,6 +26,12 @@ export function summarize(values: (number | undefined)[]): Summary | undefined {
 /** True when every run of `a` is below every run of `b` (lower is better). */
 export const beats = (a: Summary, b: Summary) => a.max < b.min;
 
+/** Whether any pair separates. One tier does not mean none does: ranges chain. */
+export function anySeparate(summaries: Record<string, Summary | undefined>): boolean {
+  const known = Object.values(summaries).filter((s): s is Summary => !!s);
+  return known.some((a) => known.some((b) => beats(a, b)));
+}
+
 /**
  * Groups subjects whose ranges overlap, directly or through others, fastest
  * group first: `<` between two groups holds for every run of every pair. Within

@@ -289,55 +289,49 @@ How to read the results:
 - **`web-vanilla` is the baseline:** the same storefront with no framework. The overhead
   table subtracts its median where the ranges do not overlap.
 
-> **`web-react`'s load numbers below are too high.** A lab demo's deliberate 150 ms busy
-> loop was in the entry chunk of every page (fixed since). Its FCP, LCP, products painted and
-> blocking time include it, here, in the on-screen table and in the scaling section (table,
-> fitted exponents and chart). To be re-measured.
-
 **Production builds** (2026-12-29, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
 
 | App | FCP | LCP | Products painted | Click until DOM settled | TBT | DOM mutation records per click |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `web-vanilla` | 60 (52–60) | 80 (76–92) | 100 (95–107) | 37 (34–43) | 0 | 12 |
-| `web-svelte` | 44 (40–52) | 88 (80–100) | 115 (104–122) | 37 (30–44) | 0 | 9 |
-| `web-solid` | 64 (60–64) | 84 (80–84) | 113 (112–134) | 39 (34–51) | 0 | 8 |
-| `web-leptos` | 32 (24–32) | 84 (84–92) | 114 (111–121) | 43 (38–51) | 0 | 12 |
-| `web-phoenix` | 60 (52–92) | 84 (84–92) | 118 (115–124) | 47 (44–49) | 0 | 28 |
-| `web-next` | 68 (64–76) | 84 (80–88) | 145 (140–148) | 41 (32–43) | 0 | 9 |
-| `web-react` | 248 (248–252) | 312 (304–320) | 366 (338–374) | 42 (34–45) | 146 (145–148) | 9 |
-| `web-react` again (A/A) | 252 (252–256) | 312 (304–360) | 372 (343–385) | 42 (33–51) | 147 (146–147) | 9 |
+| `web-vanilla` | 52 (48–52) | 76 (64–88) | 103 (93–109) | 41 (34–45) | 0 | 12 |
+| `web-svelte` | 44 (40–52) | 88 (84–104) | 117 (106–123) | 40 (34–58) | 0 (0–6) | 9 |
+| `web-solid` | 60 (60–64) | 80 (80–112) | 113 (108–123) | 42 (34–45) | 0 | 8 |
+| `web-leptos` | 28 (24–56) | 84 (84–96) | 115 (109–123) | 43 (41–45) | 0 | 12 |
+| `web-phoenix` | 84 (56–92) | 88 (84–92) | 116 (107–128) | 48 (45–50) | 0 | 28 |
+| `web-next` | 68 (64–80) | 80 (68–88) | 142 (134–157) | 40 (34–50) | 0 | 9 |
+| `web-react` | 100 (100–108) | 152 (148–168) | 213 (183–230) | 40 (33–42) | 0 | 9 |
+| `web-react` again (A/A) | 100 (100–104) | 156 (152–168) | 216 (186–220) | 41 (39–42) | 0 | 9 |
 
 What survives overlap:
 
-| Metric | Ordering (`<` separates, `≈` cannot tell) |
+| Metric | Pairs that separate (`<` holds for every run; unlisted pairs do not) |
 | --- | --- |
-| FCP | leptos < svelte ≈ phoenix ≈ vanilla ≈ solid ≈ next < react |
+| FCP | svelte, vanilla, leptos < solid, next < react; svelte, vanilla < phoenix < react |
 | LCP | everything else < react |
-| Products painted | vanilla ≈ solid ≈ leptos ≈ svelte ≈ phoenix < next < react |
-| Click until DOM settled | no ordering separates the apps |
-| TBT | everything else < react |
-| INP | no app separates (Chrome reports it in 8 ms steps here) |
+| Products painted | vanilla, solid, leptos, svelte, phoenix < next < react |
+| Click until DOM settled | react, leptos, vanilla < phoenix |
+| TBT | none |
+| INP | phoenix < leptos, by one of Chrome's 8 ms steps |
 
 Overhead over the baseline (ms, ≈ = ranges overlap):
 
 | App | FCP | LCP | Products painted | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `web-react` | +188 | +232 | +266 | ≈ | +146 |
-| `web-next` | +8 | ≈ | +44 | ≈ | ≈ |
-| `web-phoenix` | ≈ | ≈ | +18 | +10 | ≈ |
-| `web-leptos` | −28 | ≈ | +14 | ≈ | ≈ |
-| `web-solid` | ≈ | ≈ | +12 | ≈ | ≈ |
+| `web-react` | +48 | +76 | +110 | ≈ | ≈ |
+| `web-next` | +16 | ≈ | +38 | ≈ | ≈ |
+| `web-phoenix` | +32 | ≈ | ≈ | +8 | ≈ |
+| `web-leptos` | ≈ | ≈ | ≈ | ≈ | ≈ |
+| `web-solid` | +8 | ≈ | ≈ | ≈ | ≈ |
 | `web-svelte` | ≈ | ≈ | ≈ | ≈ | ≈ |
 
 What this run supports, and what it does not:
 
-- **On this page, click cost barely differs.** Every app settles a click in 30–51 ms, and
-  React benched twice moved 0.5 ms between medians. Only Phoenix separates from the
-  baseline, by about 10 ms: its click is a server round trip.
-- **Loading is where frameworks cost something.** React adds about 190 ms to first paint,
-  270 ms to painted products and a 146 ms startup task (inflated: see the note above).
-  Next.js adds 44 ms to painted products; Phoenix, Leptos and Solid 12–18 ms; Svelte's cost
-  is within the noise. Leptos paints its empty shell before the baseline does.
+- **On this page, click cost barely differs.** Every app settles a click in 33–58 ms, and
+  React benched twice moved 1.3 ms between medians. Only Phoenix separates from the
+  baseline, by about 8 ms: its click is a server round trip.
+- **Loading is where frameworks cost something.** React adds about 48 ms to first paint
+  and 110 ms to painted products. Next.js adds 38 ms to painted products;
+  for Solid, Svelte, Leptos and Phoenix that gap is within the noise.
 - **The mutation count measures records, not work.** One `MutationObserver` record can
   be a whole inserted subtree or one changed text node. The baseline patches three text
   nodes where React swaps a block, so it shows 12 records to React's 9 while doing less.
@@ -345,7 +339,7 @@ What this run supports, and what it does not:
   ([#24](https://github.com/JFinchy/playground/issues/24)).
 
 **What production buys each app** (dev server, then production build, same day, 2026-12-09;
-React's row predates the single-store cart):
+React's row re-measured 2026-12-29):
 
 | App | LCP | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: |
@@ -354,16 +348,17 @@ React's row predates the single-store cart):
 | `web-next` | 96 → 68 ms | 32 → 32 ms | 30 → 0 ms |
 | `web-phoenix` | 84 → 68 ms | 45 → 47 ms | 0 → 0 ms |
 | `web-leptos` | 168 → 84 ms | 52 → 42 ms | 14 → 0 ms |
-| `web-react` | 396 → 320 ms | 58 → 39 ms | 161 → 147 ms |
+| `web-react` | 244 → 152 ms | 42 → 40 ms | 7 → 0 ms |
 
-What the numbers say (the 2026-12-09 table is medians only, so treat small gaps as noise):
+What the numbers say (this table is medians only, so treat small gaps as noise):
 
 - **Production mostly fixes loading, not clicks.** Bundling cuts Solid's and Svelte's LCP
   by about 3x, because their dev servers serve every module unbundled. Click cost barely
-  moves, except for React (StrictMode and dev-only checks are gone) and Leptos (release WASM).
-- **React's blocking time was mostly a bug.** A lab demo's 150 ms busy loop ran on every
-  page load. The 1 MB entry chunk (316 KB gzip, no route splitting) is real, but on its own
-  it did not block the main thread long enough to count.
+  moves, except for Leptos (release WASM).
+- **React's blocking time was a bug.** A lab demo's 150 ms busy loop ran on every page
+  load, and an earlier fix did not get it out of the entry chunk. With the demo loaded only
+  by its own route, blocking time is 0. The 1 MB entry chunk (316 KB gzip, no route
+  splitting) is still there, and on its own does not block long enough to count.
 - **Leptos was slow because of its setup, not WASM.** It loaded the Tailwind Play CDN,
   which compiles CSS in the browser before the first paint, and rendered fake data after
   a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
@@ -393,16 +388,16 @@ that ran; a tick is one second of the reservation countdown.
 
 | Store | Renders per Add | Renders per tick | Store + library, gzip | Lines | Click until DOM settled, ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `useSyncExternalStore` (no library) | 5 | 1 | 0.9 KB | 49 | 41 (33–48) |
-| React Context | 6 | **6** | 1.0 KB | 84 | 42 (29–45) |
-| TanStack Query | 7, in 3 commits | 1 | 1.1 KB ¹ | 67 | 43 (40–46) |
-| Zustand | 5 | 1 | 1.9 KB | 52 | 42 (33–78) |
-| Valtio | 5 | 1 | 3.0 KB | 49 | 34 (31–42) |
-| Signals (`@preact/signals-react`) | 5 | 1 | 3.4 KB | 71 | 41 (33–49) |
-| Jotai | 5 | 1 | 4.5 KB | 55 | 41 (33–50) |
-| Redux Toolkit | 5 | 1 | 10.6 KB ² | 65 | 42 (33–82) |
-| XState | 5 | 1 | 14.3 KB | 117 | 36 (33–60) |
-| MobX | 5 | 1 | 14.4 KB | 74 | 38 (32–44) |
+| `useSyncExternalStore` (no library) | 5 | 1 | 0.9 KB | 49 | 40 (33–42) |
+| React Context | 6 | **6** | 1.0 KB | 84 | 41 (36–42) |
+| TanStack Query | 7, in 3 commits | 1 | 1.2 KB ¹ | 67 | 43 (39–47) |
+| Zustand | 5 | 1 | 1.9 KB | 52 | 35 (34–42) |
+| Valtio | 5 | 1 | 3.1 KB | 49 | 40 (34–43) |
+| Signals (`@preact/signals-react`) | 5 | 1 | 3.4 KB | 71 | 37 (34–42) |
+| Jotai | 5 | 1 | 4.5 KB | 57 | 37 (31–42) |
+| Redux Toolkit | 5 | 1 | 10.6 KB ² | 65 | 41 (33–49) |
+| XState | 5 | 1 | 14.3 KB | 117 | 41 (33–42) |
+| MobX | 5 | 1 | 14.5 KB | 74 | 35 (33–41) |
 
 ¹ Excluding TanStack Query itself, which the app already uses for data.
 ² Adds almost nothing to this app: Recharts already bundles Redux Toolkit.
@@ -427,19 +422,19 @@ compared as painted sRGB, within 2 in 255, because Vite's minifier rewrites some
 `oklch()` as hex.
 
 Production build, localhost, unthrottled, 2026-12-29. Bytes are gzipped. Build and HMR are
-3 samples each; the page figures are 7 rounds, median (fastest–slowest). **The HMR column is
-wrong:** the dev server ran in production mode. To be re-measured.
+3 samples each; the page figures are 7 rounds, median (fastest–slowest). HMR is from saving a
+style edit to seeing it, without a page reload (`pnpm style-lab` fails if the page reloads).
 
 | Engine | CSS KB | JS KB | Total KB | Build, ms | HMR, ms | Rules added at runtime |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tailwind 4 | 3.7 | 61.6 | 65.3 | 1,266 | 180 (91–202) | 0 |
-| UnoCSS (`presetWind4`) | 3.8 | 61.6 | 65.4 | 1,700 | 235 (215–305) | 0 |
-| Panda | 3.2 | 68.2 | 71.4 | 1,706 | 113 (103–227) | 0 |
-| vanilla-extract | 2.7 | 60.9 | 63.6 | 1,469 | 237 (235–268) | 0 |
-| StyleX | 3.4 | 61.9 | 65.3 | 1,387 | 268 (255–376) | 0 |
-| CSS Modules | 3.0 | 61.3 | 64.3 | 1,163 | 178 (117–225) | 0 |
-| Plain CSS | 2.8 | 62.6 | 65.4 | 1,085 | 87 (31–144) | 0 |
-| Emotion (`@emotion/css`) | 1.3 ¹ | 68.3 | 69.6 | 1,121 | 101 (95–211) | 8 |
+| Tailwind 4 | 3.7 | 61.7 | 65.4 | 1,172 | 59 (56–131) | 0 |
+| UnoCSS (`presetWind4`) | 3.8 | 61.7 | 65.5 | 1,426 | 148 (34–154) | 0 |
+| Panda | 3.2 | 68.3 | 71.5 | 1,554 | 123 (70–161) | 0 |
+| vanilla-extract | 2.7 | 61.0 | 63.7 | 1,406 | 164 (96–188) | 0 |
+| StyleX | 3.4 | 62.0 | 65.4 | 1,340 | 175 (159–272) | 0 |
+| CSS Modules | 3.0 | 61.4 | 64.4 | 1,087 | 137 (74–182) | 0 |
+| Plain CSS | 2.8 | 62.7 | 65.5 | 1,042 | 133 (128–138) | 0 |
+| Emotion (`@emotion/css`) | 1.3 ¹ | 68.4 | 69.7 | 1,084 | 54 (48–152) | 8 |
 
 ¹ The shared reset only; Emotion's own styles are in the JS.
 
@@ -447,27 +442,30 @@ At 5,000 cards:
 
 | Engine | Products painted, ms | Blocking time, ms | Style recalc on first Add, ms | on first cart open, ms |
 | --- | ---: | ---: | ---: | ---: |
-| Tailwind 4 | 624 (615–629) | 346 (341–349) | 0.2 | 1.5 |
-| UnoCSS | 626 (607–635) | 351 (334–359) | 0.2 | 1.3 |
-| Panda | 647 (639–664) | 351 (349–360) | 0.1 | 0.8 |
-| vanilla-extract | 609 (595–619) | 333 (321–338) | 0.1 | 0.8 |
-| StyleX | 642 (618–648) | 365 (347–370) | 0.1 | 0.7 |
-| CSS Modules | 603 (600–610) | 327 (325–333) | 0.1 | 0.8 |
-| Plain CSS | 611 (601–628) | 335 (327–346) | 0.1 | 0.8 |
-| Emotion | **719** (712–730) | **441** (434–450) | **9.5** (9.3–9.5) | **10.7** (9.9–10.8) |
+| Tailwind 4 | 612 (594–620) | 335 (323–346) | 0.2 | 1.6 |
+| UnoCSS | 602 (589–620) | 329 (320–344) | 0.2 | 1.0 |
+| Panda | 624 (608–632) | 336 (325–343) | 0.1 | 0.6 |
+| vanilla-extract | 590 (577–614) | 317 (307–333) | 0.1 | 0.8 |
+| StyleX | 619 (614–672) | 349 (341–375) | 0.1 | 0.8 |
+| CSS Modules | 600 (586–630) | 324 (310–341) | 0.1 | 1.4 |
+| Plain CSS | 612 (581–628) | 333 (312–344) | 0.1 | 1.5 |
+| Emotion | **720** (703–745) | **440** (429–446) | **9.5** | **10.8** |
 
 - **Only runtime CSS-in-JS costs anything you could notice.** Emotion's first Add inserts
   the badge's rules, and the browser recalculates styles for the whole page: 9.4 ms and 6
   rules in a one-off check, then 0 ms and no rules on the second Add. It also paints later
   and blocks longer. This is `css()` called during render, which styles that depend on
   props need; static styles hoisted to module scope were not measured.
-- **At 50 cards nothing separates** except Emotion's recalc on Add (0.3 ms against 0.1–0.2).
-- **Among the other seven, the choice is not a speed decision.** Panda and StyleX paint
-  5,000 cards a little after CSS Modules, by about 40 ms in 600.
+- **At 50 cards the differences are tiny.** Emotion's recalc on Add is above every engine but
+  Tailwind (0.3 ms against 0.1–0.2), and it paints about 9 ms after CSS Modules.
+- **Among the other seven, the choice is not a speed decision.** Their medians for painting
+  5,000 cards are within 34 ms of each other, around 600, and the ranges overlap.
 - **Panda is not free of runtime JavaScript:** `css()` turns style objects into class names
   in the browser, so it ships about 7 KB more than the others.
-- **HMR is too noisy to rank**, and Tailwind and UnoCSS are edited in a TypeScript class
-  list where the others are edited in a style file.
+- **Every engine's median hot update is under 200 ms** (StyleX's slowest sample was 272).
+  Three samples are too few to rank them,
+  and Tailwind and UnoCSS are edited in a TypeScript class list where the others are edited
+  in a style file.
 - **UnoCSS's Tailwind mode is close, not identical:** `transition-colors` has a different
   property list and a longer duration, so the shared class list spells both out.
 
@@ -493,16 +491,17 @@ Production build, localhost, images stubbed, headless Chromium with WebGPU, 2026
 
 | App | Products on screen, ms | Press to badge on screen, ms |
 | --- | ---: | ---: |
-| `web-vanilla` | 59 (55–62) | 16 (9–23) |
-| `web-phoenix` | 60 (59–92) | 24 (23–27) |
-| `web-leptos` | 69 (66–83) | 19 (18–22) |
-| `web-solid` | 69 (68–71) | 15 (10–23) |
-| `web-svelte` | 75 (73–82) | 17 (14–20) |
-| `web-next` | 82 (76–88) | 21 (11–25) |
-| `web-gpui` | 182 (180–192) | 19 (12–30) |
-| `web-react` | 300 (298–311) | 23 (11–30) |
+| `web-vanilla` | 58 (54–61) | 15 (10–23) |
+| `web-phoenix` | 61 (60–63) | 23 (20–26) |
+| `web-leptos` | 70 (67–85) | 18 (16–26) |
+| `web-svelte` | 73 (69–83) | 16 (10–18) |
+| `web-solid` | 74 (65–90) | 17 (11–21) |
+| `web-next` | 77 (71–86) | 16 (10–23) |
+| `web-react` | 148 (148–150) | 20 (17–26) |
+| `web-gpui` | 186 (165–299) | 19 (12–22) |
 
-- **No app answers a press measurably faster than another**, canvas or DOM.
+- **Only one pair separates on a press:** Svelte's badge appears sooner than Phoenix's, whose
+  click is a server round trip. No other pair does, canvas or DOM.
 - **GPUI's cost is the start**: it compiles 8.7 MB of WASM (3.4 MB gzip, which localhost
   hides) and sets up the GPU before it can draw. Without WebGPU it takes about 1.4 s.
 - **The press is fired from inside the page.** An automated mouse click makes headless
@@ -533,15 +532,15 @@ These are medians rather than five-sample ranges, so do not rank small gaps.
 
 | App | Response (TTFB) | Products painted | Click to last DOM mutation |
 | --- | ---: | ---: | ---: |
-| `web-react` | 4.5 / 4.2 / 2.7 | 317 / 389 / 1,113 | 34.9 / 33.8 / 70 |
-| `web-solid` | 4.2 / 4.1 / 4.3 | 75.5 / 143 / 739 | 28.4 / 34.6 / 64.2 |
-| `web-svelte` | 7.5 / 4.9 / 4.5 | 96.2 / 134 / 581 | 35.9 / 34.8 / 54.4 |
-| `web-next` | 24.5 / 38.9 / 241 | 144 / 216 / 918 | 28.7 / 34.1 / 66.2 |
-| `web-leptos` | 2.7 / 2.7 / 2.6 | 95.7 / 157 / 841 | 29.3 / 34.6 / 68.9 |
-| `web-phoenix` | 6.3 / 12.1 / 70 | 107 / 227 / 841 | 43.3 / 66.1 / 363 |
-| `web-vanilla` | 3.7 / 4 / 3.1 | 87.9 / 120 / 616 | 30.1 / 35.1 / 57.9 |
+| `web-react` | 4.2 / 3.8 / 3.3 | 160 / 228 / 964 | 29.3 / 35.2 / 66.4 |
+| `web-solid` | 4.1 / 2.9 / 2.9 | 84 / 139 / 736 | 33.6 / 34 / 62.4 |
+| `web-svelte` | 4.9 / 3.8 / 5.8 | 95.2 / 133 / 582 | 36.2 / 28.5 / 52.6 |
+| `web-next` | 14.8 / 37 / 244 | 134 / 212 / 928 | 29 / 34.7 / 70.9 |
+| `web-leptos` | 2.8 / 2.5 / 2.5 | 90.4 / 154 / 825 | 29.2 / 34.6 / 61.8 |
+| `web-phoenix` | 5.4 / 11.8 / 67.1 | 105 / 218 / 843 | 44.4 / 66.6 / 359 |
+| `web-vanilla` | 3.2 / 3.3 / 3 | 78.1 / 120 / 594 | 29.7 / 27.5 / 56.5 |
 
-React's click at 5,000 cards was 225 ms on 2026-12-11 and is 70 ms now. The framework did
+React's click at 5,000 cards was 225 ms on 2026-12-11 and is 66.4 ms now. The framework did
 not change: the old cart was one React Context that the product grid also read, so every Add
 re-rendered all 5,000 cards. Adding now goes through a context that never changes.
 
@@ -557,20 +556,21 @@ The empirical slope `b` is shown below as **median (range across the five rounds
 
 | App | Response exponent | Products-painted exponent | Click exponent |
 | --- | ---: | ---: | ---: |
-| `web-react` | -0.09 (-0.14–-0.01); 0.84 | 0.27 (0.27–0.28); 0.87 | 0.15 (0.13–0.19); 0.72 |
-| `web-solid` | 0.01 (-0.11–0.09); 0.44 | 0.49 (0.45–0.51); 0.94 | 0.17 (0.12–0.22); 0.88 |
-| `web-svelte` | -0.03 (-0.13–0.14); 0.79 | 0.39 (0.35–0.43); 0.88 | 0.10 (0.05–0.15); 0.67 |
-| `web-next` | 0.50 (0.48–0.62); 0.89 | 0.41 (0.37–0.42); 0.89 | 0.17 (0.14–0.19); 0.89 |
-| `web-leptos` | -0.02 (-0.03–0.01); 0.26 | 0.47 (0.45–0.51); 0.91 | 0.17 (0.10–0.20); 0.88 |
-| `web-phoenix` | 0.52 (0.49–0.61); 0.95 | 0.45 (0.38–0.46); 0.97 | 0.46 (0.45–0.47); 0.89 |
-| `web-vanilla` | -0.02 (-0.13–0.08); 0.46 | 0.42 (0.40–0.50); 0.87 | 0.14 (0.09–0.17); 0.65 |
+| `web-react` | -0.05 (-0.13–0.01); 0.25 | 0.39 (0.38–0.41); 0.89 | 0.18 (0.07–0.19); 0.86 |
+| `web-solid` | -0.01 (-0.17–0.10); 0.70 | 0.47 (0.43–0.49); 0.91 | 0.13 (0.09–0.17); 0.67 |
+| `web-svelte` | -0.00 (-0.04–0.18); 0.08 | 0.39 (0.38–0.40); 0.87 | 0.09 (-0.00–0.12); 0.39 |
+| `web-next` | 0.61 (0.54–0.63); 0.96 | 0.42 (0.41–0.42); 0.91 | 0.19 (0.16–0.20); 0.89 |
+| `web-leptos` | -0.02 (-0.06–0.03); 0.75 | 0.48 (0.47–0.53); 0.92 | 0.14 (0.11–0.21); 0.69 |
+| `web-phoenix` | 0.54 (0.52–0.64); 0.95 | 0.45 (0.45–0.46); 0.97 | 0.45 (0.43–0.47); 0.90 |
+| `web-vanilla` | 0.01 (-0.14–0.13); 0.75 | 0.44 (0.42–0.48); 0.90 | 0.12 (0.07–0.15); 0.63 |
 
 **No framework grew faster than linear in this run:** every fitted slope, including the ends
-of the per-round ranges, is below 1. The steepest median slopes are Phoenix response (0.52),
-Next.js response (0.50), Leptos products-painted (0.47), and Phoenix click cost (0.46). At
-5,000 cards the largest medians are Next.js response (241 ms), React products-painted
-(1,113 ms), and Phoenix click (363 ms). A slope below 1 does not mean large pages are cheap: fixed startup costs at 50 cards
-lower the fitted slope, while absolute costs still rise substantially.
+of the per-round ranges, is below 1. The steepest median slopes are Next.js response (0.61),
+Phoenix response (0.54), Leptos products-painted (0.48), and Solid products-painted (0.47). At
+5,000 cards the largest medians are Next.js response (244 ms), React products-painted
+(964 ms), and Phoenix click (359 ms). A slope below 1 does not mean large pages are
+cheap: fixed startup costs at 50 cards lower the fitted slope, while absolute costs still rise
+substantially.
 
 These are three-point empirical fits, not asymptotic complexity claims or predictions beyond
 5,000 cards. In particular, small response timings are noisy and some negative TTFB slopes have
