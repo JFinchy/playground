@@ -9,6 +9,16 @@
     <!-- Shared DOM-update overlay; built by `pnpm --filter @techstore/devtools build`. -->
     <link data-trunk rel="copy-file" href="../../packages/devtools/dist/auto.global.js" />
     <script src="/auto.global.js" data-framework="leptos" defer></script>
+    <!-- The storefront's actions as browser tools, fetched only where the browser has WebMCP;
+         built by `pnpm --filter @techstore/webmcp build:auto`. -->
+    <link data-trunk rel="copy-file" href="../../packages/webmcp/dist/auto/webmcp.global.js" />
+    <script>
+      if (document.modelContext || window.toolManager) {
+        const script = document.createElement("script");
+        script.src = "/webmcp.global.js";
+        document.head.append(script);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

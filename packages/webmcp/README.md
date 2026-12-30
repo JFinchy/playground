@@ -40,9 +40,9 @@ A deployed site needs an origin trial token.
 | What | How |
 | --- | --- |
 | Registering, discovery, execution, unregistering on `document.modelContext` | **Real implementation**: Chromium 151 (Playwright's) and Google Chrome 159, both started with `--enable-blink-features=WebMCP`, driven through `getTools()` / `executeTool()` |
-| DOM adapter on the web-vanilla, web-react, web-solid and web-svelte markup | **Real implementation** and the real apps, with a stand-in API (`pnpm test:storefronts`) |
+| All seven storefronts registering their own tools, and the five tools on their markup | **Real implementation** and the real apps: Playwright's Chromium with the flag, a stand-in catalogue (`pnpm test:storefronts`). web-leptos and web-phoenix as production builds; they are opt-in |
+| The same apps without the API: no error, "Add" still works, tools never fetched | Same run. web-phoenix downloads them (see below) |
 | `window.toolManager` (the draft's shape) | **Test double only**. Written from the spec text; nothing implements it here |
-| web-next, web-phoenix, web-leptos | **Not run**. Their markup was read, not tested |
 | The launch switch a user would set (`chrome://flags`), and an origin trial token | **Not tested** |
 | An actual agent (Gemini in Chrome, an extension) choosing and calling the tools | **Not tested** |
 
@@ -57,43 +57,43 @@ those behaviors.
 
 ## Use
 
-```ts
-import { registerStorefrontTools } from '@techstore/webmcp'
+The storefronts import only the check for the API, which fetches the rest where there is one:
 
-void registerStorefrontTools()
+```ts
+import { initWebMcp } from '@techstore/webmcp/lazy'
+
+void initWebMcp()
 ```
 
-It returns `{ surface, toolNames, errors, unregister }` and never rejects. In a component, pass a
-signal and abort it on unmount:
+It takes the options of `registerStorefrontTools` and resolves its result, or `null` without the
+API. Neither rejects. `registerStorefrontTools` from `@techstore/webmcp` is the eager form; it
+returns `{ surface, toolNames, errors, unregister }`. In a component, pass a signal and abort it on
+unmount:
 
 ```ts
 useEffect(() => {
   const controller = new AbortController()
-  void registerStorefrontTools({ signal: controller.signal })
+  void initWebMcp({ signal: controller.signal })
   return () => controller.abort()
 }, [])
 ```
 
-### Wiring each app (not done yet)
+### Where each app opts in
 
-Add `"@techstore/webmcp": "workspace:*"` to the app's `dependencies`, run `pnpm install`, then:
+| App | Where |
+| --- | --- |
+| web-vanilla | `src/main.ts`, next to `initDevtools` |
+| web-react | `src/main.tsx`, next to `initDevtools` |
+| web-solid | `src/index.tsx` |
+| web-svelte | `src/routes/+layout.svelte`, inside `onMount` |
+| web-next | `src/components/PerformanceTracker.tsx`, aborted on unmount |
+| web-phoenix | `assets/js/app.js`, imported by path as devtools is |
+| web-leptos | `index.html`: a script that loads `webmcp.global.js` only where the API is |
 
-| App | Where | What |
-| --- | --- | --- |
-| web-vanilla | `src/main.ts`, next to `initDevtools` | import and call |
-| web-react | `src/main.tsx`, next to `initDevtools` | import and call |
-| web-solid | `src/index.tsx` | import and call |
-| web-svelte | `src/routes/+layout.svelte`, inside `onMount` | call |
-| web-next | a `'use client'` component in `app/layout.tsx`, like `PerformanceTracker` | the `useEffect` above |
-| web-phoenix | `assets/js/app.js`, imported by path as devtools is | `registerStorefrontTools()` |
-| web-leptos | `index.html`, after `pnpm --filter @techstore/webmcp build:auto` | copy and load `dist/auto/auto.global.js`, as for devtools |
-
-For web-next, if it does not compile the package's TypeScript as it is, add it to
-`transpilePackages`. web-gpui draws on a canvas, so the DOM adapter cannot work there.
-
-Check `apply_promo` by hand when wiring web-phoenix. Its promo field reports typing on `keyup` and
-also carries a `phx-value-value` attribute holding the server's previous value; if that wins over
-the field's own value, the server will not see the typed code.
+web-leptos needs `pnpm --filter @techstore/webmcp build:auto` before trunk builds; its `dev` script
+and `e2e/apps.ts` do that. web-phoenix's esbuild makes one file without code splitting, so there
+every shopper downloads the tools, which then do nothing without the API. web-gpui draws on a
+canvas, so the DOM adapter cannot work there.
 
 ### Adapters
 
@@ -135,6 +135,7 @@ An adapter should still drive the visible page, so the user sees what happened.
 | `pnpm --filter @techstore/webmcp dev` | Demo storefront and tool harness on http://localhost:3900 (`?api=chrome`, `draft` or `none`; `?confirm=add_to_cart`) |
 | `pnpm --filter @techstore/webmcp test` | Unit tests, then browser tests on 3901 (double and Chromium's own API) |
 | `pnpm --filter @techstore/webmcp test:chrome` | Also in the installed Google Chrome |
-| `pnpm --filter @techstore/webmcp test:storefronts` | The four real apps on 3910-3913, stand-in API on 3960 |
+| `pnpm --filter @techstore/webmcp test:storefronts` | vanilla, React, Solid, Svelte and Next on 3910-3914, stand-in API on 3960 |
+| `WEBMCP_APPS=web-leptos,web-phoenix pnpm --filter @techstore/webmcp test:storefronts` | The other two, on 3915 and 3916. Needs Rust and trunk, and Elixir with `mix deps.get` already run |
 
 The browser tests need Playwright's Chromium: `pnpm exec playwright install chromium`.

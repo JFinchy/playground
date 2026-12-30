@@ -15,6 +15,9 @@ export interface Schema {
 
 export type SchemaType = 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null'
 
+// Not `Object.hasOwn`: web-react compiles this file with an ES2020 library.
+const hasOwn = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key)
+
 /**
  * `null` when the value matches, otherwise why it does not. Browsers hand a tool whatever the
  * agent sent without checking it against `inputSchema`, so this is the only check there is.
@@ -51,11 +54,11 @@ export function matchesSchema(schema: Schema, value: unknown, path = 'input'): s
     const object = value as Record<string, unknown>
     const properties = schema.properties ?? {}
     for (const name of schema.required ?? []) {
-      if (!Object.hasOwn(object, name)) return `${path}.${name} is required.`
+      if (!hasOwn(object, name)) return `${path}.${name} is required.`
     }
     for (const [name, property] of Object.entries(object)) {
       // hasOwn, so that "__proto__" or "constructor" never passes as a declared property.
-      if (Object.hasOwn(properties, name)) {
+      if (hasOwn(properties, name)) {
         const error = matchesSchema(properties[name], property, `${path}.${name}`)
         if (error) return error
       } else if (schema.additionalProperties === false) {
