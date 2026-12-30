@@ -26,6 +26,8 @@ pub struct CartContext {
     pub set_promo_status: WriteSignal<PromoStatus>,
     pub seconds_remaining: ReadSignal<Option<u32>>,
     pub set_seconds_remaining: WriteSignal<Option<u32>>,
+    /// Whether the countdown loop is running; there is only ever one.
+    ticking: StoredValue<bool>,
 }
 
 impl CartContext {
@@ -72,26 +74,19 @@ impl CartContext {
             }
         });
 
-        // Timer Logic
-        // In Leptos, effects run on client. 
-        // We can use create_effect dependent on seconds_remaining to check expiry?
-        // Or just a separate setup.
-        // Let's create a non-tracking interval setup.
-        
-        // Actually, we need to handle the interval handle.
-        // Since signals are Copy, we can just spawn a loop?
-        // Or use `Interval` from gloo-timers.
-        
-        // We'll expose a `start_timer` function via a Context Action or just helper methods?
-        // Ideally, we pass this Context struct around.
-        
-        Self {
+        let context = Self {
             items, set_items,
             promo_code, set_promo_code,
             discount, set_discount,
             promo_status, set_promo_status,
-            seconds_remaining, set_seconds_remaining
+            seconds_remaining, set_seconds_remaining,
+            ticking: store_value(false),
+        };
+        // A reload mid-countdown carries on counting.
+        if seconds_remaining.get_untracked().is_some() {
+            context.start_ticker();
         }
+        context
     }
 
     pub fn add_item(&self, product: Product) {
@@ -123,74 +118,27 @@ impl CartContext {
         self.set_items.set(new_items);
     }
 
+    /// Counts the reservation down and empties the cart when it runs out.
     fn start_ticker(&self) {
-        let set_seconds = self.set_seconds_remaining;
-        let set_items = self.set_items;
-        let set_promo = self.set_promo_code;
-        let set_discount = self.set_discount;
-        let set_status = self.set_promo_status;
-
-        // Interval that runs every second
-        // We need to be careful not to create multiple intervals.
-        // In a real app, store the handle.
-        // For this demo, check if timer is running?
-        // We check inside the interval if we should stop.
-        
-        gloo_timers::callback::Interval::new(1000, move || {
-            set_seconds.update(|s| {
-                if let Some(sec) = s {
-                    if *sec > 0 {
-                        *sec -= 1;
-                    } else {
-                        *s = None;
-                        // Expired!
-                        set_items.set(vec![]);
-                        set_promo.set(None);
-                        set_discount.set(0.0);
-                        set_status.set(PromoStatus::Idle);
-                    }
-                }
-            });
-        }).forget(); // Leak the interval? It will run forever. 
-        // Better: Check if `seconds_remaining` is None, if so, stop?
-        // `Interval::new` runs once? No, repeated.
-        // `forget` means we can't cancel it.
-        // If we clear cart, `seconds` becomes None.
-        // The interval continues to fire, checks `s`, sees None, does nothing.
-        // If we start timer again, we start a NEW interval.
-        // We will have multiple intervals checking `None`. 
-        // This is a memory leak.
-        
-        // Correct way: Store the handle in a signal or mutable ref?
-        // Or recursively call `Timeout`?
-        // Recursive `Timeout` allows stopping.
-        
+        if self.ticking.get_value() {
+            return;
+        }
+        self.ticking.set_value(true);
+        let cart = *self;
         spawn_local(async move {
             loop {
                 gloo_timers::future::TimeoutFuture::new(1000).await;
-                // Check if we should continue
-                let mut active = false;
-                set_seconds.update(|s| {
-                    if let Some(sec) = s {
-                        if *sec > 0 {
-                            *sec -= 1;
-                            active = true;
-                        } else {
-                            // Expired
-                            *s = None;
-                        }
-                    }
-                });
-                
-                if !active {
-                    // Cleanup
-                    set_items.set(vec![]);
-                    set_promo.set(None);
-                    set_discount.set(0.0);
-                    set_status.set(PromoStatus::Idle);
-                    break;
+                match cart.seconds_remaining.get_untracked() {
+                    Some(seconds) if seconds > 0 => cart.set_seconds_remaining.set(Some(seconds - 1)),
+                    _ => break,
                 }
             }
+            cart.ticking.set_value(false);
+            cart.set_seconds_remaining.set(None);
+            cart.set_items.set(vec![]);
+            cart.set_promo_code.set(None);
+            cart.set_discount.set(0.0);
+            cart.set_promo_status.set(PromoStatus::Idle);
         });
     }
 }

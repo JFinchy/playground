@@ -101,6 +101,8 @@ export async function applyPromo(code: string) {
   cart.promoStatus = "validating";
   emit("promo");
   await new Promise((r) => setTimeout(r, 1000));
+  // The reservation may have expired meanwhile, which resets the promo.
+  if ((cart.promoStatus as PromoStatus) !== "validating") return;
   const upper = code.trim().toUpperCase();
   if (upper === "SAVE10") Object.assign(cart, { promoCode: upper, discount: subtotal() * 0.1, promoStatus: "valid" });
   else if (upper === "MINUS20") Object.assign(cart, { promoCode: upper, discount: Math.min(20, subtotal()), promoStatus: "valid" });

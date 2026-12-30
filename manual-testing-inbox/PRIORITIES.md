@@ -5,6 +5,7 @@
 
 ## Important
 
+- [ ] Storefront cart, promo and timer fixes from the audit - see `audit-storefront-fixes.md`
 - [ ] Product detail parity, Phoenix shop/product LiveView, CI parity gate - see `product-detail-parity.md`
 - [ ] Layout parity: one cart drawer, internals behind a toggle - see `layout-parity.md`
 - [ ] Storefront styling parity across all six apps - see `storefront-parity.md`

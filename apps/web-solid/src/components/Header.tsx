@@ -41,9 +41,6 @@ export const Header: Component<HeaderProps> = (props) => {
             <A href="/" class="text-sm font-medium text-gray-600 hover:text-blue-600">
               Shop
             </A>
-            <A href="/lab" class="text-sm font-medium text-gray-600 hover:text-blue-600">
-              The Lab
-            </A>
           </nav>
         </div>
 

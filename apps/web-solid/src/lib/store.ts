@@ -1,4 +1,4 @@
-import { createStore, unwrap } from "solid-js/store";
+import { createStore } from "solid-js/store";
 import { createEffect } from "solid-js";
 import { Product, CartItem } from "@techstore/types";
 
@@ -18,7 +18,11 @@ const INITIAL_TIMER = 300; // 5 minutes
 const getInitialState = (): CartState => {
   if (typeof localStorage !== 'undefined') {
     const stored = localStorage.getItem('cart-solid');
-    if (stored) return JSON.parse(stored);
+    if (stored) {
+      const saved: CartState = JSON.parse(stored);
+      // A check that was running when the page closed never comes back.
+      return saved.promoStatus === 'validating' ? { ...saved, promoStatus: 'idle' } : saved;
+    }
   }
   return {
     items: [],
@@ -34,7 +38,8 @@ const [state, setState] = createStore<CartState>(getInitialState());
 // Persistence Effect
 createEffect(() => {
   if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('cart-solid', JSON.stringify(unwrap(state)));
+    // Stringifying the store itself reads every field, so any change runs this again.
+    localStorage.setItem('cart-solid', JSON.stringify(state));
   }
 });
 
@@ -42,9 +47,12 @@ createEffect(() => {
 let timerInterval: any;
 
 function startTimer() {
-  if (timerInterval) clearInterval(timerInterval);
   setState("secondsRemaining", INITIAL_TIMER);
-  
+  runTimer();
+}
+
+function runTimer() {
+  if (timerInterval) clearInterval(timerInterval);
   timerInterval = setInterval(() => {
     // In Solid Store, reading state inside an interval (non-reactive root) is fine
     // because we just want the value, we don't need to track it here.
@@ -56,6 +64,9 @@ function startTimer() {
     }
   }, 1000);
 }
+
+// A reload mid-countdown carries on counting.
+if (state.secondsRemaining !== null) runTimer();
 
 export const cartStore = state;
 
@@ -103,18 +114,21 @@ export async function applyPromo(code: string) {
     // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1000));
 
+    // The reservation may have expired meanwhile, which resets the promo.
+    if (state.promoStatus !== 'validating') return;
     const total = getCartTotal();
+    const entered = code.trim().toUpperCase();
 
-    if (code.toUpperCase() === 'SAVE10') {
+    if (entered === 'SAVE10') {
         setState({
             promoCode: 'SAVE10',
             discount: total * 0.1,
             promoStatus: 'valid'
         });
-    } else if (code.toUpperCase() === 'MINUS20') {
+    } else if (entered === 'MINUS20') {
         setState({
             promoCode: 'MINUS20',
-            discount: 20,
+            discount: Math.min(20, total),
             promoStatus: 'valid'
         });
     } else {
