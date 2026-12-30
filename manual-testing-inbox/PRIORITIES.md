@@ -5,6 +5,7 @@
 
 ## Important
 
+- [ ] MCP server on spec 2026-07-28: cart panel in a real host - see `mcp-2026-07-28.md`
 - [ ] Product detail parity, Phoenix shop/product LiveView, CI parity gate - see `product-detail-parity.md`
 - [ ] Layout parity: one cart drawer, internals behind a toggle - see `layout-parity.md`
 - [ ] Storefront styling parity across all six apps - see `storefront-parity.md`

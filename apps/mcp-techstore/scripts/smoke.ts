@@ -1,12 +1,12 @@
 /**
  * End-to-end smoke test: drives the MCP server with a real MCP client over
- * Streamable HTTP. Requires the server and the three backends to be running
+ * Streamable HTTP, once as a 2025 client (initialize handshake) and once pinned
+ * to protocol 2026-07-28, so neither era can break unnoticed. Requires the server and the three backends to be running
  * (`pnpm dev:mcp` from the repo root).
  *
  *   npx tsx scripts/smoke.ts
  */
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 const URL_ = process.env.MCP_URL ?? "http://localhost:3005/mcp";
 
@@ -39,9 +39,17 @@ function bodyOf(entry: ResourceEntry | undefined): string {
   return entry && "text" in entry ? String(entry.text) : "";
 }
 
-async function main(): Promise<void> {
-  const client = new Client({ name: "smoke", version: "0.1.0" });
+const ERAS = [
+  { era: "legacy", mode: "legacy" },
+  { era: "modern", mode: { pin: "2026-07-28" } },
+] as const;
+
+async function suite({ era, mode }: (typeof ERAS)[number]): Promise<void> {
+  console.log(`\n=== ${era} client ===`);
+  await fetch(new URL("/trace", URL_), { method: "DELETE" });
+  const client = new Client({ name: "smoke", version: "0.1.0" }, { versionNegotiation: { mode } });
   await client.connect(new StreamableHTTPClientTransport(new URL(URL_)));
+  check(`negotiated the ${era} era`, client.getProtocolEra() === era, String(client.getProtocolEra()));
 
   console.log("\n# discovery");
   const { tools } = await client.listTools();
@@ -164,8 +172,17 @@ async function main(): Promise<void> {
   await client.close();
 
   console.log("\n# protocol trace");
-  const trace = (await (await fetch("http://localhost:3005/trace")).json()) as { total: number };
-  check("trace captured frames in both directions", trace.total > 0, `total=${trace.total}`);
+  const trace = (await (await fetch(new URL("/trace", URL_))).json()) as {
+    frames: { direction: "in" | "out"; kind: string; method?: string }[];
+  };
+  const seen = (direction: "in" | "out", kind: string) =>
+    trace.frames.some((f) => f.direction === direction && f.kind === kind);
+  check("trace captured requests coming in", seen("in", "request"), `${trace.frames.length} frames`);
+  check("trace captured responses going out", seen("out", "response"), `${trace.frames.length} frames`);
+}
+
+async function main(): Promise<void> {
+  for (const era of ERAS) await suite(era);
 
   console.log(`\n${passed} passed, ${failed} failed\n`);
   process.exit(failed === 0 ? 0 : 1);

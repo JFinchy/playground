@@ -26,12 +26,12 @@ pnpm dev:mcp          # from the repo root — starts the three APIs + this serv
 | Endpoint | What |
 | --- | --- |
 | `GET /` | Start here — lists the routes. HTML in a browser, JSON to `Accept: application/json`. |
-| `POST /mcp` | The MCP endpoint (Streamable HTTP, stateless). **POST only** — opening it in a browser gives you nothing. |
+| `POST /mcp` | The MCP endpoint (Streamable HTTP, stateless): protocol 2026-07-28, plus 2025 clients. Opening it in a browser gives you a `405`. |
 | `GET /trace?format=text` | Raw JSON-RPC frames, both directions |
 | `GET /healthz` | Service + backend reachability |
 
 ```sh
-npm run smoke      # 38-check end-to-end test against a running stack
+npm run smoke      # end-to-end test against a running stack, as a 2025 client and as a 2026-07-28 one
 npm run build:ui   # rebuild the cart panel only
 ```
 
@@ -95,7 +95,7 @@ model calls — back through the host over `postMessage`.
 - The panel holds **no authoritative state**. Every mutation round-trips to the server and
   it re-renders from the returned `structuredContent`.
 - `_meta.ui.csp.resourceDomains` allows `picsum.photos` so seeded product images load.
-- ~347 kB unbundled / ~83 kB gzipped, most of which is the ext-apps SDK inlined.
+- ~203 kB unbundled / ~52 kB gzipped, most of which is the ext-apps SDK inlined.
 
 ## Four things worth reading the source for
 
@@ -111,10 +111,9 @@ errors back to the model so it can self-correct; a thrown error becomes a protoc
 it cannot act on. Hence error strings written to be actionable — `Basket bsk_… not found
 or expired. Call create_basket to start a new one.` goes straight into a model's context.
 
-**3. `/trace` taps frames the SDK doesn't expose.** Inbound uses `transport.onmessage`,
-which *chains* rather than replaces — the SDK's doc comment claims otherwise, but
-`protocol.js` calls the prior handler first. Outbound has no hook at all, so `send` is
-wrapped. See `tapProtocol` in `src/index.ts`.
+**3. `/trace` taps frames the SDK doesn't expose.** The v2 SDK has no send or receive
+hook, so the tap sits at the HTTP layer: the parsed request body going in, and the response
+body as it streams out (`tapResponse` in `src/trace.ts`).
 
 **4. `ontoolresult` is a one-shot event.** It must be assigned *before* `app.connect()`.
 Register it after the initialize handshake and the SDK warns and drops the payload — the
@@ -135,8 +134,10 @@ the six requested fields, while REST and tRPC return the whole Prisma row with
 
 ## Notes
 
-- **Stateless transport.** `sessionIdGenerator: undefined` means a fresh server per POST.
-  Nothing leaks between callers; cart state is behind handles instead.
+- **One entry point, two protocol eras.** `createMcpHandler` builds a fresh server per
+  request. Protocol 2026-07-28 clients are served natively (no `initialize`, discovery through
+  `server/discover`); 2025 clients go through the SDK's stateless fallback. Nothing leaks
+  between callers; cart state is behind handles instead.
 - **In-memory carts.** 30-minute TTL, swept lazily. Redis in anything real.
 - **`.js` import specifiers.** Unlike the other apps, local imports here carry explicit
   `.js` extensions. That is what `moduleResolution: NodeNext` actually requires — the

@@ -1,59 +1,33 @@
 import cors from "cors";
 import express from "express";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import { BACKENDS, getAdapter } from "./adapters.js";
 import { basketCount } from "./cart.js";
-import { clearFrames, frameCount, getFrames, record } from "./trace.js";
+import { clearFrames, frameCount, getFrames, recordAll, tapResponse } from "./trace.js";
 import { createServer } from "./server.js";
 
 const port = Number(process.env.PORT ?? 3005);
-
-/**
- * Taps raw JSON-RPC frames in both directions for the /trace endpoint.
- *
- * Inbound: `Protocol.connect()` chains onto an existing `onmessage` rather than
- * replacing it — the SDK's doc comment claims otherwise, but protocol.js calls
- * the prior handler first. So assigning here, before connect(), is safe.
- *
- * Outbound: the SDK exposes no send hook, so `send` has to be wrapped.
- */
-function tapProtocol(transport: StreamableHTTPServerTransport): void {
-  transport.onmessage = (message) => record("in", message);
-
-  const send = transport.send.bind(transport);
-  transport.send = async (message, options) => {
-    record("out", message);
-    return send(message, options);
-  };
-}
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Stateless MCP: a fresh server + transport per request, so nothing leaks
-// between callers. Cart state lives behind explicit handles instead (see cart.ts).
-app.post("/mcp", async (req, res) => {
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  });
-  res.on("close", () => void transport.close());
+// Stateless MCP: the factory builds a fresh server for every request, so nothing
+// leaks between callers. Cart state lives behind explicit handles instead (see
+// cart.ts). One entry point serves protocol 2026-07-28 and, through the SDK's
+// stateless fallback, 2025 clients that still send `initialize`.
+const handler = createMcpHandler(() => createServer(), {
+  onerror: (err) => console.error("MCP request failed:", err),
+});
 
-  try {
-    tapProtocol(transport);
-    await createServer().connect(transport);
-    await transport.handleRequest(req, res, req.body);
-  } catch (err) {
-    console.error("MCP request failed:", err);
-    if (!res.headersSent) {
-      res.status(500).json({
-        jsonrpc: "2.0",
-        error: { code: -32603, message: "Internal server error" },
-        id: null,
-      });
-    }
-  }
+const mcp = toNodeHandler({
+  fetch: async (request, options) => tapResponse(await handler.fetch(request, options)),
+});
+
+app.all("/mcp", (req, res) => {
+  if (req.body !== undefined) recordAll("in", req.body);
+  void mcp(req, res, req.body);
 });
 
 app.get("/healthz", async (_req, res) => {
@@ -69,8 +43,8 @@ app.get("/healthz", async (_req, res) => {
   });
 });
 
-// The protocol tap. This is a learning tool: it exists so you can watch the
-// initialize handshake, tools/list, and tools/call envelopes on the wire.
+// The protocol tap. This is a learning tool: it exists so you can watch
+// server/discover (or a 2025 client's initialize), tools/list and tools/call on the wire.
 app.get("/trace", (req, res) => {
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
   const frames = getFrames(Number.isFinite(limit) ? limit : undefined);
@@ -155,7 +129,7 @@ MCP host's conversation, not as a page on this server.</p>
 
 app.listen(port, () => {
   console.log(`MCP TechStore  http://localhost:${port}/  (start here)`);
-  console.log(`  mcp endpoint    http://localhost:${port}/mcp  (POST only)`);
+  console.log(`  mcp endpoint    http://localhost:${port}/mcp  (2026-07-28 and 2025 clients)`);
   console.log(`  protocol trace  http://localhost:${port}/trace?format=text`);
   console.log(`  health          http://localhost:${port}/healthz`);
 });
