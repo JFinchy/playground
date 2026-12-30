@@ -1,7 +1,7 @@
 /**
  * Replays a recorded stream into one renderer.
  *
- *   ?renderer=react|vanilla  ?fixture=<name>  ?speed=0.25|…|max  ?autoplay=0
+ *   ?renderer=react|vanilla|solid|svelte  ?fixture=<name>  ?speed=0.25|…|max  ?autoplay=0
  */
 import { createStreamUi, replay, type Playback, type Recording, type StreamUi } from '@techstore/stream-ui'
 import '@techstore/stream-ui/styles.css'
@@ -13,6 +13,8 @@ type Mount = (container: Element, ui: StreamUi) => () => void
 const renderers: Record<string, () => Promise<{ mountStreamUi: Mount }>> = {
   react: () => import('@techstore/stream-ui-react'),
   vanilla: () => import('@techstore/stream-ui-vanilla'),
+  solid: () => import('@techstore/stream-ui-solid'),
+  svelte: () => import('@techstore/stream-ui-svelte'),
 }
 
 const fixtures: Record<string, () => Promise<{ default: Recording }>> = {

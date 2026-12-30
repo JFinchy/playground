@@ -40,9 +40,23 @@ export function range(values: readonly number[]): { min: number; median: number;
   }
 }
 
-export function verdict({ react, vanilla }: { react: readonly number[]; vanilla: readonly number[] }): string {
-  if (!react.length || !vanilla.length) return 'not measured'
-  if (Math.max(...react) < Math.min(...vanilla)) return 'react lower'
-  if (Math.max(...vanilla) < Math.min(...react)) return 'vanilla lower'
-  return 'no difference shown (ranges overlap)'
+/** Every pair whose ranges do not overlap, as "lower < higher, …". */
+export function verdict(values: Readonly<Record<string, readonly number[]>>): string {
+  const entries = Object.entries(values)
+  if (entries.some(([, list]) => !list.length)) return 'not measured'
+  const calls = entries.flatMap(([name, list]) => {
+    const higher = entries.filter(([, other]) => Math.max(...list) < Math.min(...other)).map(([other]) => other)
+    return higher.length ? [`${name} < ${higher.join(', ')}`] : []
+  })
+  return calls.join('; ') || 'no difference shown (ranges overlap)'
+}
+
+/**
+ * The order to run the renderers in for one round: a Williams square, so that with an even number
+ * of renderers none always runs first or always follows the same one.
+ */
+export function order<T>(names: readonly T[], round: number): T[] {
+  const n = names.length
+  // 0, 1, n-1, 2, n-2, …: every step between neighbours is a different distance.
+  return names.map((_, i) => names[((i % 2 ? (i + 1) / 2 : n - i / 2) + round) % n]!)
 }

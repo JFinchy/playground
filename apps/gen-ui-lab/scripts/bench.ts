@@ -1,9 +1,10 @@
 /**
- * Measures both renderers on a production build.
+ * Measures the renderers on a production build.
  *
- *   pnpm --filter gen-ui-lab bench [-- --rounds 6 --throttle 1 --fixtures product-advisor,stress-catalog --port 3610]
+ *   pnpm --filter gen-ui-lab bench [-- --rounds 8 --throttle 1 --fixtures product-advisor,stress-catalog
+ *     --renderers react,vanilla,solid,svelte --port 3610]
  *
- * Each round runs each renderer twice, in alternating order, in a fresh browser context:
+ * Each round runs each renderer twice, in a balanced order, in a fresh browser context:
  * once left alone (load, layout shift, long tasks, DOM mutations) and once with keys pressed
  * throughout the stream (latency). They are separate because Chrome does not count a layout
  * shift within 500 ms of input, which would hide most of them.
@@ -14,23 +15,25 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
-import { cls, percentile, range, verdict, type Shift } from './stats'
+import { cls, order, percentile, range, verdict, type Shift } from './stats'
 
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
   options: {
-    rounds: { type: 'string', default: '6' },
+    rounds: { type: 'string', default: '8' },
     throttle: { type: 'string', default: '1' },
     fixtures: { type: 'string', default: 'product-advisor,stress-catalog' },
     port: { type: 'string', default: '3610' },
+    renderers: { type: 'string', default: 'react,vanilla,solid,svelte' },
   },
 })
 const rounds = Number(args.rounds)
 const throttle = Number(args.throttle)
 const fixtures = args.fixtures.split(',')
 const port = Number(args.port)
+const renderers = args.renderers.split(',')
 
-type Renderer = 'react' | 'vanilla'
+type Renderer = string
 
 interface Probe {
   firstControl: number | null
@@ -113,6 +116,9 @@ async function run(browser: Browser, renderer: Renderer, fixture: string, withIn
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle })
     await page.goto(`http://127.0.0.1:${port}/?renderer=${renderer}&fixture=${fixture}&speed=1`)
     await page.waitForFunction(() => window.lab !== undefined)
+    // The lab falls back to React for a name it does not know.
+    const shown = await page.locator('#status').textContent()
+    if (!shown?.startsWith(`${renderer} ·`)) throw new Error(`asked for ${renderer}, the lab shows "${shown}"`)
     if (withInput) await interact(page)
     await page.waitForFunction(() => window.lab!.ui.getSnapshot().status === 'done', undefined, { timeout: 180_000 })
     // Let the last frame and the observers that follow it arrive.
@@ -177,11 +183,10 @@ const results: Record<string, Record<Renderer, Record<Metric, number>[]>> = {}
 
 try {
   for (const fixture of fixtures) {
-    const samples: Record<Renderer, Record<Metric, number>[]> = { react: [], vanilla: [] }
+    const samples: Record<Renderer, Record<Metric, number>[]> = Object.fromEntries(renderers.map((renderer) => [renderer, []]))
     results[fixture] = samples
     for (let round = 0; round < rounds; round++) {
-      const order: Renderer[] = round % 2 ? ['vanilla', 'react'] : ['react', 'vanilla']
-      for (const renderer of order) samples[renderer].push(await measure(browser, renderer, fixture))
+      for (const renderer of order(renderers, round)) samples[renderer]!.push(await measure(browser, renderer, fixture))
       console.error(`${fixture}: round ${round + 1}/${rounds} done`)
     }
   }
@@ -193,19 +198,21 @@ try {
 const machine = `${cpus()[0]!.model}, ${cpus().length} cores, load average ${loadBefore.toFixed(1)} at start and ${loadavg()[0]!.toFixed(1)} at end`
 const lines = [
   `INDICATIVE ONLY: a shared, busy machine (${machine}).`,
-  `${rounds} rounds, alternating order, CPU throttle ${throttle}x, headless Chromium ${browser.version()}, production build.`,
+  `${rounds} rounds, balanced order, CPU throttle ${throttle}x, headless Chromium ${browser.version()}, production build.`,
 ]
+const title = (name: string) => name[0]!.toUpperCase() + name.slice(1)
 for (const [fixture, samples] of Object.entries(results)) {
-  lines.push('', `## ${fixture}`, '', '| Metric | React: median (min–max) | Vanilla: median (min–max) | Verdict |', '| --- | --- | --- | --- |')
+  const columns = renderers.map((renderer) => `${title(renderer)}: median (min–max)`)
+  lines.push('', `## ${fixture}`, '', `| Metric | ${columns.join(' | ')} | Verdict |`, `| --- |${' --- |'.repeat(renderers.length + 1)}`)
   for (const [metric, digits] of Object.entries(METRICS) as [Metric, number][]) {
-    const values = { react: samples.react.map((s) => s[metric]), vanilla: samples.vanilla.map((s) => s[metric]) }
-    const show = (list: number[]) => {
-      const { min, median, max } = range(list)
+    const values = Object.fromEntries(renderers.map((renderer) => [renderer, samples[renderer]!.map((s) => s[metric])]))
+    const shown = renderers.map((renderer) => {
+      const { min, median, max } = range(values[renderer]!)
       return `${median.toFixed(digits)} (${min.toFixed(digits)}–${max.toFixed(digits)})`
-    }
+    })
     // A count of what was measured is context, not a result to rank.
     const call = metric === 'interactions measured' ? '' : verdict(values)
-    lines.push(`| ${metric} | ${show(values.react)} | ${show(values.vanilla)} | ${call} |`)
+    lines.push(`| ${metric} | ${shown.join(' | ')} | ${call} |`)
   }
 }
 const report = lines.join('\n') + '\n'

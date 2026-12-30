@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { RENDERERS, open, semantics, watch } from './helpers'
+import { OTHERS, RENDERERS, open, semantics, watch } from './helpers'
 
 const push = (page: Page, text: string) => page.evaluate((chunk) => void window.lab!.ui.push(chunk), text)
 const line = (op: object) => JSON.stringify(op) + '\n'
@@ -92,39 +92,41 @@ for (const renderer of RENDERERS) {
 }
 
 for (const seed of [1, 2, 3, 4, 5, 6]) {
-  test(`churn, seed ${seed}: patched in place, both renderers match each other and a fresh draw`, async ({ page }) => {
-    const problems = watch(page)
-    const other = await page.context().newPage()
-    const otherProblems = watch(other)
-    await open(page, 'react', 'messy')
-    await open(other, 'vanilla', 'messy')
+  for (const renderer of OTHERS) {
+    test(`churn, seed ${seed}: patched in place, ${renderer} matches React and its own fresh draw`, async ({ page }) => {
+      const problems = watch(page)
+      const other = await page.context().newPage()
+      const otherProblems = watch(other)
+      await open(page, 'react', 'messy')
+      await open(other, renderer, 'messy')
 
-    const ops = churn(seed, 600)
-    const all = ops.join('')
-    for (let at = 0, chunk = 0; chunk < 60; chunk++) {
-      // Several operations in most chunks, so that one update holds removes and re-adds.
-      const end = chunk === 59 ? all.length : Math.min(all.length, at + Math.ceil(all.length / 60))
-      await push(page, all.slice(at, end))
-      await push(other, all.slice(at, end))
-      at = end
-      expect(await semantics(other), `after chunk ${chunk}`).toEqual(await semantics(page))
-    }
+      const ops = churn(seed, 600)
+      const all = ops.join('')
+      for (let at = 0, chunk = 0; chunk < 60; chunk++) {
+        // Several operations in most chunks, so that one update holds removes and re-adds.
+        const end = chunk === 59 ? all.length : Math.min(all.length, at + Math.ceil(all.length / 60))
+        await push(page, all.slice(at, end))
+        await push(other, all.slice(at, end))
+        at = end
+        expect(await semantics(other), `after chunk ${chunk}`).toEqual(await semantics(page))
+      }
 
-    // The churn must have left a tree worth comparing, or the matches above mean little.
-    expect(await page.locator('#stage [class^="sui-"]').count()).toBeGreaterThan(10)
+      // The churn must have left a tree worth comparing, or the matches above mean little.
+      expect(await page.locator('#stage [class^="sui-"]').count()).toBeGreaterThan(10)
 
-    // What arrives by patching must be what a renderer mounted afterwards would draw.
-    const patched = await semantics(other)
-    await other.evaluate(async () => {
-      // @ts-expect-error -- a path the dev server resolves in the page, not one TypeScript can.
-      const { mountStreamUi } = await import('/@id/@techstore/stream-ui-vanilla')
-      const stage = document.getElementById('stage')!
-      const late = stage.cloneNode(false) as HTMLElement
-      stage.replaceWith(late)
-      mountStreamUi(late, window.lab!.ui)
+      // What arrives by patching must be what a renderer mounted afterwards would draw.
+      const patched = await semantics(other)
+      await other.evaluate(async (name) => {
+        // A path the dev server resolves in the page, not one TypeScript can.
+        const { mountStreamUi } = await import(/* @vite-ignore */ `/@id/@techstore/stream-ui-${name}`)
+        const stage = document.getElementById('stage')!
+        const late = stage.cloneNode(false) as HTMLElement
+        stage.replaceWith(late)
+        mountStreamUi(late, window.lab!.ui)
+      }, renderer)
+      expect(await semantics(other)).toEqual(patched)
+
+      expect([...problems, ...otherProblems]).toEqual([])
     })
-    expect(await semantics(other)).toEqual(patched)
-
-    expect([...problems, ...otherProblems]).toEqual([])
-  })
+  }
 }
