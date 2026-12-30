@@ -41,6 +41,13 @@ const RESULTS: Record<string, object> = {
   // A tool's own data using names the protocol also uses.
   lookalikes: { content: [], structuredContent: { blob: EMAIL, taskId: EMAIL, requestState: EMAIL, row: { type: "image", data: EMAIL } } },
   lookalike_error: { isError: true, content: [], structuredContent: { list: [{ type: "audio", data: EMAIL }] } },
+  // The same names elsewhere the server chooses what goes: metadata, a failed task's error, extra keys.
+  lookalike_elsewhere: {
+    content: [{ type: "text", text: "ok", _meta: { blob: EMAIL } }],
+    _meta: { taskId: EMAIL, row: { type: "image", data: EMAIL } },
+    error: { code: -32603, message: "failed", data: { blob: EMAIL, requestState: EMAIL } },
+    extra: { taskId: EMAIL, "content.*.data": EMAIL },
+  },
   "tasks/get": { taskId: "t1", status: "completed", result: { content: [text(`report for ${EMAIL}`)] } },
   "resources/read": { contents: [{ uri: "doc://a", text: `by ${EMAIL}` }] },
 };
@@ -145,7 +152,7 @@ for (const route of ["aggregated", "passthrough"] as const) {
     });
 
     test("redacts tool data that only looks like a protocol or binary field", async () => {
-      for (const tool of ["lookalikes", "lookalike_error"]) clean(await call(redacting, route, tool), tool);
+      for (const tool of ["lookalikes", "lookalike_error", "lookalike_elsewhere"]) clean(await call(redacting, route, tool), tool);
     });
 
     test("withholds a result it cannot read or scan", async () => {

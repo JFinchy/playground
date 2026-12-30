@@ -206,9 +206,53 @@ test("turbo cannot answer a typecheck or lint from before a dependency changed",
   }
   assert.ok(task("api-rest#transit").dependencies.includes("@techstore/types#transit"));
   assert.ok("tsconfig.json" in run.globalCacheInputs.files, "the shared tsconfig is not hashed");
-  // These read another app by relative path, which no package dependency describes.
-  assert.equal(task("e2e#typecheck").resolvedTaskDefinition.cache, false);
-  assert.ok(Object.keys(task("web-react#build").inputs).some((file) => file.includes("api-trpc/src/")));
+});
+
+test("a tsc task that reads another package without depending on it is never cached", async () => {
+  const exec = promisify(execFile);
+  const options = { cwd: ROOT, maxBuffer: 50 * 1024 * 1024 };
+  const tracked = (await exec("git", ["ls-files"], options)).stdout.split("\n");
+  const run = JSON.parse((await exec("pnpm", ["exec", "turbo", "run", "typecheck", "build", "--dry=json"], options)).stdout);
+
+  const packages = await Promise.all(
+    (await packageDirs()).map(async (dir) => ({
+      dir: path.relative(ROOT, dir),
+      manifest: JSON.parse(await readFile(path.join(dir, "package.json"), "utf8")),
+    })),
+  );
+  const owner = (file: string) => packages.find(({ dir }) => file.startsWith(`${dir}/`));
+  /** What a package's hash covers: itself and its workspace dependencies, all the way down. */
+  const covered = (name: string, seen = new Set<string>()) => {
+    if (seen.has(name)) return seen;
+    seen.add(name);
+    const manifest = packages.find((p) => p.manifest.name === name)?.manifest;
+    for (const [dep, version] of Object.entries({ ...manifest?.dependencies, ...manifest?.devDependencies })) {
+      if (String(version).startsWith("workspace:")) covered(dep, seen);
+    }
+    return seen;
+  };
+
+  const reaching = new Set<(typeof packages)[number]>();
+  for (const file of tracked.filter((f) => /\.([cm]?[jt]sx?|svelte)$/.test(f))) {
+    const from = owner(file);
+    if (!from) continue;
+    const source = await readFile(path.join(ROOT, file), "utf8");
+    for (const [, specifier] of source.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*|^\s*import\s+)['"](\.\.?\/[^'"]+)['"]/gm)) {
+      const to = owner(path.posix.join(path.posix.dirname(file), specifier));
+      if (to && !covered(from.manifest.name).has(to.manifest.name)) reaching.add(from);
+    }
+  }
+  assert.ok(reaching.size > 0, "the import walk found nothing");
+
+  const stale = [];
+  for (const { manifest } of reaching) {
+    for (const name of ["typecheck", "build"]) {
+      if (!manifest.scripts?.[name]?.includes("tsc")) continue;
+      const task = run.tasks.find((t: { taskId: string }) => t.taskId === `${manifest.name}#${name}`);
+      if (task.resolvedTaskDefinition.cache !== false) stale.push(task.taskId);
+    }
+  }
+  assert.deepEqual(stale.sort(), []);
 });
 
 test("every package with Rust tests has a test script, so a CI job runs them", async () => {

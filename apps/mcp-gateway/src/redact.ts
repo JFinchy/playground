@@ -13,9 +13,6 @@ export type Redact = (message: any, method: unknown) => unknown;
 /** Methods whose response is a tool's output. A task's result is fetched with tasks/get. */
 const TOOL_METHODS = /^(tools\/call$|tasks\/)/;
 
-/** Values a client sends back to the server. Rewriting one breaks the next request. */
-const OPAQUE = new Set(["requestState", "taskId"]);
-
 /**
  * All-digit UUIDs can pass as card numbers. One that is part of an email address is
  * left for the scanner, which would otherwise no longer see the address.
@@ -25,28 +22,40 @@ const UUID =
 
 const KEPT = /\u0000(\d+)\u0000/g;
 
-const isBinary = (holder: any, key: string): boolean =>
-  (key === "data" && (holder.type === "image" || holder.type === "audio")) || key === "blob";
+/** An array step in a path. No object key can be mistaken for it. */
+const ITEM = null;
+type Path = (string | typeof ITEM)[];
+
+const at = (...paths: Path[]) => new Set(paths.map((path) => JSON.stringify(path)));
 
 /**
- * Swaps what must survive for placeholders no pattern matches. In a tool's own data the
- * protocol and binary field names mean nothing, so nothing there is exempt by name.
+ * The only places a string is kept unscanned, as paths into `{ result, error }`. These names
+ * anywhere else are the server's own data, so an exemption by name alone would leak it.
  */
-function hide(value: unknown, kept: string[], depth = 0, toolData = false): unknown {
+const OPAQUE = at(["result", "taskId"], ["result", "requestState"], ["result", "task", "taskId"]);
+/** A content block, in a tool result or in the result of a task. */
+const BLOCKS: Path[] = [["result", "content", ITEM], ["result", "result", "content", ITEM]];
+const MEDIA = at(...BLOCKS.map((block) => [...block, "data"]));
+const BLOBS = at(...BLOCKS.map((block) => [...block, "resource", "blob"]));
+
+const isExempt = (path: Path, holder: any): boolean => {
+  const where = JSON.stringify(path);
+  return OPAQUE.has(where) || BLOBS.has(where) || (MEDIA.has(where) && (holder.type === "image" || holder.type === "audio"));
+};
+
+/** Swaps what must survive for placeholders no pattern matches. */
+function hide(value: unknown, kept: string[], path: Path = []): unknown {
   const keep = (original: string) => `\u0000${kept.push(original) - 1}\u0000`;
   // The scanner refuses past 32 levels; this only has to not recurse further than that.
-  if (depth > 40) throw new Error("result nested too deeply to scan");
+  if (path.length > 40) throw new Error("result nested too deeply to scan");
   if (typeof value === "string") return value.replace(UUID, keep);
-  if (Array.isArray(value)) return value.map((item) => hide(item, kept, depth + 1, toolData));
+  if (Array.isArray(value)) return value.map((item) => hide(item, kept, [...path, ITEM]));
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [
-      key.replace(UUID, keep),
-      !toolData && typeof child === "string" && (OPAQUE.has(key) || isBinary(value, key))
-        ? keep(child)
-        : // `error` at the top is the JSON-RPC error, whose `data` is the server's own.
-          hide(child, kept, depth + 1, toolData || key === "structuredContent" || (depth === 0 && key === "error")),
-    ]),
+    Object.entries(value).map(([key, child]) => {
+      const here = [...path, key];
+      return [key.replace(UUID, keep), typeof child === "string" && isExempt(here, value) ? keep(child) : hide(child, kept, here)];
+    }),
   );
 }
 

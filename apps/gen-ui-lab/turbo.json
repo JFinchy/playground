@@ -2,6 +2,12 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
+    "build": {
+      "cache": false
+    },
+    "typecheck": {
+      "cache": false
+    },
     "test:native": {
       "dependsOn": ["^build"],
       "cache": false
