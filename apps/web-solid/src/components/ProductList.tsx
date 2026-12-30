@@ -11,7 +11,7 @@ export const ProductList: Component = () => {
   // Create a resource that re-fetches when apiStrategy changes
   const [catalogue] = createResource(apiStrategy, (strategy) => getApi(strategy).getProducts());
   const count = new URLSearchParams(window.location.search).get('count');
-  const products = createMemo(() => scaleProducts(catalogue() ?? [], count));
+  const products = createMemo(() => scaleProducts(catalogue.error ? [] : catalogue() ?? [], count));
 
   return (
     <Show 

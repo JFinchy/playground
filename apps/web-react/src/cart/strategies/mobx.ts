@@ -4,7 +4,7 @@ import { observer } from "mobx-react-lite";
 import type { FunctionComponent } from "react";
 import type { Product } from "@techstore/types";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, emptyCart, noPromo, subtotalOf,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, emptyCart, noPromo, subtotalOf,
   without,
 } from "../model";
 import { createTicker, loadCart, saveCart } from "../storage";
@@ -54,7 +54,7 @@ class CartStore {
     this.promo.status = "validating";
     await delay(PROMO_DELAY_MS);
     runInAction(() => {
-      this.promo = checkPromo(code, this.subtotal);
+      this.promo = settlePromo(this.promo, code, this.subtotal);
     });
   }
 

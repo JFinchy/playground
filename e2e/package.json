@@ -12,6 +12,7 @@
     "bench:frames": "tsx scripts/frames.ts",
     "parity": "tsx scripts/parity.ts",
     "strategies": "tsx scripts/strategies.ts",
+    "behaviour": "tsx scripts/behaviour.ts",
     "style-lab": "tsx scripts/style-lab.ts",
     "report": "playwright show-report playwright-report",
     "install:browsers": "playwright install chromium",

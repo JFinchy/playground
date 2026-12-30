@@ -79,12 +79,12 @@ defmodule TechstoreWeb.ShopLive do
     {:noreply, assign(socket, :cart_open, false)}
   end
 
-  def handle_event("set_promo_input", %{"value" => value}, socket) do
+  def handle_event("set_promo_input", %{"code" => value}, socket) do
     {:noreply, assign(socket, :promo_input, value)}
   end
 
   def handle_event("apply_promo", _params, socket) do
-    code = String.upcase(socket.assigns.promo_input)
+    code = socket.assigns.promo_input |> String.trim() |> String.upcase()
     me = self()
     total = cart_total(socket.assigns.cart_items)
 
@@ -110,6 +110,13 @@ defmodule TechstoreWeb.ShopLive do
      |> assign(:promo_input, "")
      |> assign(:promo_status, :idle)
      |> assign(:discount, 0.0)}
+  end
+
+  # The reservation may expire while a code is being checked, which resets the
+  # promo: an answer that arrives then is for a cart that no longer exists.
+  def handle_info({:promo_result, _result}, %{assigns: %{promo_status: status}} = socket)
+      when status != :validating do
+    {:noreply, socket}
   end
 
   def handle_info({:promo_result, {:ok, code, discount}}, socket) do
@@ -409,23 +416,22 @@ defmodule TechstoreWeb.ShopLive do
               <span class="text-green-600 font-medium">Code {String.upcase(@promo_code)} applied!</span>
               <button phx-click="reset_promo" class="text-red-500 text-xs underline">Remove</button>
             </div>
-            <div :if={!@promo_code} class="flex gap-2">
+            <form :if={!@promo_code} phx-change="set_promo_input" phx-submit="apply_promo" class="flex gap-2">
               <input
                 type="text"
+                name="code"
                 value={@promo_input}
-                phx-keyup="set_promo_input"
-                phx-value-value={@promo_input}
                 placeholder="Promo Code"
                 class="flex-1 border rounded px-2 py-1 text-sm"
               />
               <button
-                phx-click="apply_promo"
+                type="submit"
                 disabled={@promo_status == :validating}
                 class="bg-gray-800 text-white px-3 py-1 rounded text-sm disabled:opacity-50"
               >
                 {if @promo_status == :validating, do: "...", else: "Apply"}
               </button>
-            </div>
+            </form>
             <p :if={@promo_status == :invalid} class="text-red-500 text-xs mt-1">Invalid code</p>
           </div>
 

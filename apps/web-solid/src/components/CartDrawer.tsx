@@ -80,7 +80,7 @@ export const CartDrawer: Component<CartDrawerProps> = (props) => {
 
       <div class="p-4 border-t bg-gray-50 space-y-4">
         {/* Promo Code Section */}
-        <Show when={cartStore.items.length > 0 && strategy() !== 'query'}>
+        <Show when={cartStore.items.length > 0}>
            <div class="bg-white p-3 rounded border border-gray-200">
              <Show when={cartStore.promoCode} fallback={
                <div class="flex gap-2">
@@ -123,7 +123,7 @@ export const CartDrawer: Component<CartDrawerProps> = (props) => {
           </Show>
           <div class="flex justify-between items-center mt-2 pt-2 border-t">
             <span class="font-bold text-lg">Total:</span>
-            <span class="font-bold text-xl text-green-600">${(getCartTotal() - cartStore.discount).toFixed(2)}</span>
+            <span class="font-bold text-xl text-green-600">${Math.max(getCartTotal() - cartStore.discount, 0).toFixed(2)}</span>
           </div>
         </div>
         

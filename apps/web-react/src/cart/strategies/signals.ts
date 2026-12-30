@@ -6,7 +6,7 @@ import { batch, computed, effect, signal } from "@preact/signals-react";
 import { useSignals } from "@preact/signals-react/runtime";
 import type { FunctionComponent } from "react";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, noPromo, subtotalOf, withAdded,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, noPromo, subtotalOf, withAdded,
   without,
 } from "../model";
 import { createTicker, loadCart, saveCart } from "../storage";
@@ -52,7 +52,7 @@ const actions: CartActions = {
   applyPromo: async (code) => {
     promo.value = { ...promo.peek(), status: "validating" };
     await delay(PROMO_DELAY_MS);
-    promo.value = checkPromo(code, subtotal.peek());
+    promo.value = settlePromo(promo.peek(), code, subtotal.peek());
   },
   resetPromo: () => {
     promo.value = noPromo();

@@ -88,6 +88,21 @@ async function check(browser: Browser, strategy: Strategy, products: { price: nu
   await openCart();
   await expect(drawer.getByText("Code MINUS20 applied!")).toBeVisible();
 
+  // A second tab on the same cart must not make the reservation run any faster.
+  const other = await context.newPage();
+  await stubRemoteImages(other);
+  await other.route("**/telemetry", (route) => route.abort());
+  await other.goto(`${baseUrl(app)}/?strategy=${strategy}`);
+  await other.getByRole("button", { name: "Add", exact: true }).first().waitFor();
+  const seconds = async () => {
+    const [m, s] = (await timer.innerText()).split(" ").pop()!.split(":").map(Number);
+    return m * 60 + s;
+  };
+  const left = await seconds();
+  await run(30_000);
+  expect(left - (await seconds()), "seconds counted in 30, with two tabs open").toBeLessThanOrEqual(32);
+  await other.close();
+
   // Expiry empties everything, and the next add starts a fresh five minutes.
   await run(301_000);
   await expect(timer).toHaveCount(0);
@@ -107,6 +122,23 @@ async function check(browser: Browser, strategy: Strategy, products: { price: nu
   await expect(badge).toHaveText("2");
   await page.reload();
   await expect(badge).toHaveText("2");
+
+  // A promo check still running when the reservation expires must not land on the empty cart.
+  await page.goto(`${baseUrl(app)}/?strategy=${strategy}`);
+  await page.getByRole("button", { name: "Add", exact: true }).first().waitFor();
+  await run(((await seconds()) - 3) * 1000);
+  await openCart();
+  for (let i = 0; i < 100 && !/ 0:00$/.test(await timer.innerText()); i++) await run(100);
+  await drawer.getByPlaceholder("Promo Code").fill("SAVE10");
+  await drawer.getByRole("button", { name: "Apply" }).click();
+  await run(3_000);
+  await expect(timer).toHaveCount(0);
+  await closeCart();
+  await add(0);
+  await run(300);
+  await openCart();
+  await expect(drawer.getByPlaceholder("Promo Code")).toBeVisible();
+  await expect(drawer.getByText("Code SAVE10 applied!")).toHaveCount(0);
 
   // Only the selected store was downloaded.
   if (PROD) {

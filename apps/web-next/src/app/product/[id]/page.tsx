@@ -4,7 +4,7 @@ import Link from "next/link";
 
 // Server Component: fetched on the server from api-rest, like the home page.
 async function getProduct(id: string): Promise<Product | null> {
-  const res = await fetch(`http://localhost:3001/products/${encodeURIComponent(id)}`, { cache: "no-store" });
+  const res = await fetch(`${process.env.API_URL ?? "http://localhost:3001"}/products/${encodeURIComponent(id)}`, { cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error("Failed to fetch product");
   return res.json();

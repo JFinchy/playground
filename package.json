@@ -20,6 +20,7 @@
     "bench:frames": "pnpm --filter e2e bench:frames",
     "parity": "pnpm --filter e2e parity",
     "strategies": "pnpm --filter e2e strategies",
+    "behaviour": "pnpm --filter e2e behaviour",
     "style-lab": "pnpm --filter e2e style-lab",
     "bench": "pnpm --filter e2e bench",
     "bench:prod": "pnpm --filter e2e bench:prod",

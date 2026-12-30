@@ -30,7 +30,7 @@ defmodule TechstoreWeb.LabLive do
     {:ok, socket}
   end
 
-  def handle_event("search", %{"q" => q}, socket) do
+  def handle_event("search", %{"value" => q}, socket) do
     lower = String.downcase(q)
     filtered = Enum.filter(socket.assigns.all_products, &String.contains?(String.downcase(&1.name), lower))
     {:noreply,
@@ -75,7 +75,6 @@ defmodule TechstoreWeb.LabLive do
             <input
               type="text"
               phx-keyup="search"
-              phx-value-q=""
               name="q"
               value={@query}
               placeholder="Filter products by name..."

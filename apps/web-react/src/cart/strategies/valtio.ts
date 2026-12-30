@@ -1,7 +1,7 @@
 /** Valtio: a proxy mutated in place; snapshots re-render on the properties read. */
 import { proxy, subscribe, useSnapshot } from "valtio";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, emptyCart, noPromo, subtotalOf,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, emptyCart, noPromo, subtotalOf,
   without, type CartState, type Line, type Promo,
 } from "../model";
 import { createTicker, loadCart, saveCart } from "../storage";
@@ -37,7 +37,7 @@ const actions: CartActions = {
   applyPromo: async (code) => {
     state.promo.status = "validating";
     await delay(PROMO_DELAY_MS);
-    state.promo = checkPromo(code, subtotalOf(state.items));
+    state.promo = settlePromo(state.promo, code, subtotalOf(state.items));
   },
   resetPromo: () => {
     state.promo = noPromo();

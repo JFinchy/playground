@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Provider as ReduxProvider, useSelector } from "react-redux";
 import type { Product } from "@techstore/types";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, noPromo, subtotalOf, ticked,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, noPromo, subtotalOf, ticked,
   withAdded, without, type CartState,
 } from "../model";
 import { createTicker, loadCart, saveCart } from "../storage";
@@ -28,7 +28,7 @@ const slice = createSlice({
       state.promo.status = "validating";
     },
     promoChecked(state, { payload }: PayloadAction<string>) {
-      state.promo = checkPromo(payload, subtotalOf(state.items));
+      state.promo = settlePromo(state.promo, payload, subtotalOf(state.items));
     },
     promoReset(state) {
       state.promo = noPromo();
