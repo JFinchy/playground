@@ -69,7 +69,7 @@ flowchart LR
 
     R & S & V & N & L --> API
     P -->|Ecto, same SQLite file| DB
-    MCP --> API
+    MCP --> API & GRPC
     REST & TRPC & GQL & GRPC --> DB
 
     R & S & V & N -. "Web Vitals<br/>POST /telemetry" .-> REST
@@ -84,7 +84,7 @@ flowchart LR
     GW --> MCP["mcp-techstore :3005"]
     GW --> RAG["mcp-rag :3010<br/>(docs + catalogue search)"]
     GW --> DUM["mcp-dummies :3300-3304"]
-    MCP --> API["api-rest, api-trpc, api-graphql"]
+    MCP --> API["api-rest, api-trpc, api-graphql, api-grpc"]
 ```
 
 `a2a-playground` starts its own gateway and `mcp-techstore` on ports of its own.
@@ -158,8 +158,8 @@ Then open <http://localhost:4000>.
 | --- | --- |
 | `pnpm dev` | `web-react` + `api-rest`, `api-trpc`, `api-graphql` and `api-grpc` |
 | `pnpm dev:all` | The same, plus Solid, Svelte, Next, Leptos, vanilla, the compare page and `mcp-techstore` (not Phoenix, GPUI, the style lab or the experiments) |
-| `pnpm dev:mcp` | `mcp-techstore` + the REST, tRPC and GraphQL APIs |
-| `pnpm dev:gateway` | `mcp-gateway`, its upstreams (`mcp-dummies`, `mcp-rag`, `mcp-techstore`) and those three APIs |
+| `pnpm dev:mcp` | `mcp-techstore` + the REST, tRPC, GraphQL and gRPC APIs |
+| `pnpm dev:gateway` | `mcp-gateway`, its upstreams (`mcp-dummies`, `mcp-rag`, `mcp-techstore`) and the four APIs |
 | `pnpm dev:dummies` / `pnpm dev:rag` | `mcp-dummies` / `mcp-rag` alone |
 | `pnpm test` | The tests of every package that needs only Node or Chromium (`pnpm --filter e2e install:browsers` once). Seed the database first |
 | `pnpm test:node` / `test:browser` / `test:native` | One of those groups; `native` is the Rust renderer (Rust, trunk and Chromium) |
@@ -256,9 +256,9 @@ has its own server and router.
 ![The compare page after an Open cart run: a ranked bar chart of how long each app took to open its cart drawer, above six identical storefronts in a 3x2 grid, each card showing that app's live INP, LCP and TBT](docs/images/compare-page.jpg)
 
 ### MCP TechStore server
-`apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 12 tools
+`apps/mcp-techstore` is an agent-facing consumer of the four APIs. It offers 12 tools
 (including `compare_backends`, which compares latency, payload size and agreement
-across REST/tRPC/GraphQL), schema resources, a `/trace` view of raw JSON-RPC frames,
+across REST/tRPC/GraphQL/gRPC), schema resources, a `/trace` view of raw JSON-RPC frames,
 and an interactive cart panel (`show_cart`). Details in its
 [README](apps/mcp-techstore/README.md).
 

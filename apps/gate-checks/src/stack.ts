@@ -65,6 +65,8 @@ export async function startStack(): Promise<Stack> {
         REST_URL: backendUrl("/rest"),
         TRPC_URL: backendUrl("/trpc"),
         GRAPHQL_URL: backendUrl("/graphql"),
+        // Nothing answers gRPC on the stub; unset, this would reach a real api-grpc on 3004.
+        GRPC_URL: backendUrl("/grpc"),
       },
       ready: /MCP TechStore/,
     });

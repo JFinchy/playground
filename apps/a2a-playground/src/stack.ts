@@ -62,7 +62,7 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
         restUrl = api.url;
       }
       // Every backend is pointed here, so nothing can reach a server on the default ports.
-      stops.push(await startApp("mcp-techstore", basePort + 2, { REST_URL: restUrl, TRPC_URL: restUrl, GRAPHQL_URL: restUrl }));
+      stops.push(await startApp("mcp-techstore", basePort + 2, { REST_URL: restUrl, TRPC_URL: restUrl, GRAPHQL_URL: restUrl, GRPC_URL: restUrl }));
       urls.techstore = url(2);
 
       const directory = await mkdtemp(join(tmpdir(), "a2a-playground-"));

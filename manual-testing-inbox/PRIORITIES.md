@@ -6,6 +6,7 @@
 
 ## Important
 
+- [ ] gRPC in the mcp-techstore comparison - see `mcp-techstore-grpc.md`
 - [ ] Generative UI lab: Solid and Svelte renderers - see `stream-ui-solid-svelte.md`
 - [ ] Streamed UI renderer in Phoenix LiveView - see `stream-ui-phoenix.md`
 - [ ] mcp-techstore hardening - see `mcp-techstore-hardening.md`

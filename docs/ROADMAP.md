@@ -19,7 +19,7 @@
     -   Implement Resolvers.
 - [ ] **Seeding:** Create a robust seed script to populate the DB with 100+ mock products.
 - [x] **gRPC / Connect-RPC API (`apps/api-grpc`, 2026-12-29):** Connect-RPC on port 3004, speaking Connect, gRPC and gRPC-Web; `ListProducts`, `GetProduct`, `AddToCart`, `SubmitTelemetry` and a simulated price stream over SQLite/Prisma. No frontend calls it.
-- [ ] **Compare gRPC with the other APIs:** a `compare_backends`-style latency, payload size and agreement check.
+- [x] **Compare gRPC with the other APIs (2026-12-30):** a `compare_backends`-style latency, payload size and agreement check.
 
 ## Phase 3: The Core Frontend (React Playground)
 - [x] **Scaffold:** Vite + React + Tailwind.

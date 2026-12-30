@@ -9,10 +9,10 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --parallel --filter web-react --filter api-rest --filter api-trpc --filter api-graphql --filter api-grpc",
-    "dev:mcp": "turbo run dev --parallel --filter mcp-techstore --filter api-rest --filter api-trpc --filter api-graphql",
+    "dev:mcp": "turbo run dev --parallel --filter mcp-techstore --filter api-rest --filter api-trpc --filter api-graphql --filter api-grpc",
     "dev:dummies": "pnpm --filter mcp-dummies dev",
     "dev:rag": "pnpm --filter mcp-rag dev",
-    "dev:gateway": "turbo run dev --parallel --filter mcp-gateway --filter mcp-dummies --filter mcp-rag --filter mcp-techstore --filter api-rest --filter api-trpc --filter api-graphql",
+    "dev:gateway": "turbo run dev --parallel --filter mcp-gateway --filter mcp-dummies --filter mcp-rag --filter mcp-techstore --filter api-rest --filter api-trpc --filter api-graphql --filter api-grpc",
     "dev:all": "turbo run dev --parallel --filter web-react --filter web-solid --filter web-svelte --filter web-next --filter web-leptos --filter web-vanilla --filter web-compare --filter mcp-techstore --filter api-rest --filter api-trpc --filter api-graphql --filter api-grpc",
     "lint": "turbo run lint",
     "test": "pnpm --filter e2e run test:groups node browser",
