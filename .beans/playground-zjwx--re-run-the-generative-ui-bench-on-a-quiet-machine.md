@@ -1,10 +1,11 @@
 ---
 # playground-zjwx
 title: Re-run the generative UI bench on a quiet machine
-status: todo
+status: in-progress
 type: task
+priority: normal
 created_at: 2026-12-30T03:22:55Z
-updated_at: 2026-12-30T03:22:55Z
+updated_at: 2026-12-30T10:23:54Z
 parent: playground-n6at
 ---
 
