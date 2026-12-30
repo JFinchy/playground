@@ -130,7 +130,7 @@ Tests listen on ports of their own, so most can run beside the servers above:
 3601 and 3610 (`gen-ui-lab` tests and bench), 3660 (Leptos renderer, the same as its harness), 3701 (`adaptive-ui`),
 3751 (Phoenix renderer),
 3800-3849 (`stream-ui-agui`, which takes any free one), 3860-3899 (`a2a-playground`),
-3901, 3910-3913 and 3960 (`webmcp`). `pnpm test` runs one package at a time because some of
+3901, 3910-3916 and 3960 (`webmcp`). `pnpm test` runs one package at a time because some of
 these overlap.
 
 ## Quick start
@@ -289,8 +289,8 @@ needs a key; each README says what was and was not tested.
 - **Adaptive layout.** [`adaptive-ui`](packages/adaptive-ui/README.md) changes a page's
   density from how it is read, by hand-tuned rules. Its accuracy has not been measured.
 - **WebMCP.** [`webmcp`](packages/webmcp/README.md) offers the storefront's actions as
-  browser tools. It is tested against Chromium's flagged implementation, is not yet wired
-  into any storefront, and no agent has been tried on it.
+  browser tools, wired into every DOM storefront and loaded only where the browser has the
+  API. It is tested against Chromium's flagged implementation; no agent has been tried on it.
 
 ### Visual regression and parity
 `e2e/` holds a Playwright harness that diffs each app against its own stored
@@ -717,7 +717,7 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [x] Style lab: eight styling engines held to identical output
 - [x] CI: builds, lints, type checks and tests on each pull request and push to `main`
 - [x] Connect-RPC API, MCP gateway and retrieval, A2A agents, streamed-UI renderers
-- [ ] WebMCP wired into the storefronts; the Leptos and Phoenix renderers in `gen-ui-lab`
+- [x] WebMCP wired into the storefronts; the Leptos and Phoenix renderers in `gen-ui-lab`
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
 - [ ] `web-leptos` on real API data instead of mock products
 - [x] Automated benchmark runner (`pnpm bench`)

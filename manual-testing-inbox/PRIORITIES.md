@@ -33,6 +33,7 @@
 
 ## Minor
 
+- [ ] WebMCP tools wired into the storefronts - see `webmcp-storefront-wiring.md`
 - [ ] Leptos and Phoenix renderers in gen-ui-lab - see `gen-ui-lab-leptos-phoenix.md`
 - [ ] Leptos streamed UI renderer - see `stream-ui-leptos.md`
 - [ ] WebMCP storefront tools with a real agent - see `webmcp-tools.md`
