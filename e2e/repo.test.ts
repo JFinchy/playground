@@ -123,6 +123,16 @@ test("turbo restores every directory a vite build writes", async () => {
   assert.deepEqual(missed, []);
 });
 
+test("turbo restores what a SvelteKit build writes", async () => {
+  const { tasks } = JSON.parse(await readFile(path.join(ROOT, "turbo.json"), "utf8"));
+  for (const dir of await packageDirs()) {
+    const manifest = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8"));
+    if (!manifest.devDependencies?.["@sveltejs/kit"]) continue;
+    const outputs = tasks[`${manifest.name}#build`]?.outputs ?? tasks.build.outputs;
+    assert.ok(outputs.includes(".svelte-kit/**"), `${manifest.name}: a cache hit would not restore .svelte-kit`);
+  }
+});
+
 test("pnpm dev and dev:all start every API", async () => {
   const { scripts } = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
   const apis = (await readdir(path.join(ROOT, "apps"))).filter((name) => name.startsWith("api-"));

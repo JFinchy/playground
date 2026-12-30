@@ -68,14 +68,17 @@ pnpm --filter mcp-rag test          # no model
 
 29 questions with expected sources (`eval/questions.json`), scored over the top 5 results.
 Semantic search is compared with BM25, plain and with filler words and plurals stripped
-("stopped"). Measured 2026-12-29 on 223 passages:
+("stopped"). Measured 2026-12-29 on 287 passages:
 
 | Metric | Semantic | Keyword | Keyword, stopped |
 | --- | ---: | ---: | ---: |
-| recall@5 | **0.879** | 0.638 | 0.724 |
-| MRR@5 | **0.805** | 0.610 | 0.565 |
-| hit rate@5 | 0.897 | 0.655 | 0.759 |
-| nDCG@5 | 0.812 | 0.608 | 0.594 |
+| recall@5 | **0.845** | 0.603 | 0.672 |
+| MRR@5 | **0.759** | 0.569 | 0.533 |
+| hit rate@5 | 0.862 | 0.621 | 0.724 |
+| nDCG@5 | 0.767 | 0.564 | 0.555 |
+
+On 223 passages, before the apps and docs added later that day, semantic recall@5 was 0.879
+and MRR@5 0.805. The questions did not change; there is more to confuse them with.
 
 `eval` exits 1 if semantic recall@5 drops under 0.82 or MRR@5 under 0.72 (`--min-recall`,
 `--min-mrr`), and 2 if an expected source no longer exists, usually a renamed heading.
@@ -92,8 +95,8 @@ How far to trust it:
 - **Labels are strict.** At least one question counted as a miss retrieved another section
   that does answer it. The questions were written before the first run and not edited after.
 - **29 questions is small.** One question moves recall by about 0.03.
-- **The floors were set from these results.** They catch a regression; they are not a
-  target that was met.
+- **The floors were set from the 223-passage run.** They catch a regression; they are not a
+  target that was met. The margin is now small: one more lost question would fail recall.
 
 The eval indexes the live docs, so editing them moves the numbers. It uses a fixed copy of
 the seeded catalogue (the real seed draws prices at random) and leaves this README out.

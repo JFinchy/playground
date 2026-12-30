@@ -12,6 +12,14 @@
         "!.next/cache/**"
       ]
     },
+    "web-svelte#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".svelte-kit/**"
+      ]
+    },
     "gate-checks#build": {
       "dependsOn": [
         "^build"

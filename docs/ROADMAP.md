@@ -18,12 +18,8 @@
     -   Define Schema (Pothos).
     -   Implement Resolvers.
 - [ ] **Seeding:** Create a robust seed script to populate the DB with 100+ mock products.
-- [ ] **gRPC / Connect-RPC API (`apps/api-grpc`):**
-    -   Define `techstore.proto` mirroring the Prisma models (`Product`, `Cart`, `CartItem`, `PerformanceMetric`).
-    -   Implement RPCs: `ListProducts`, `GetProduct`, `AddToCart`, `SubmitTelemetry` over SQLite/Prisma.
-    -   Decide raw gRPC (+ grpc-web proxy for browsers) vs Connect-RPC (plain HTTP/1.1, no proxy, browser-friendly); document the choice.
-    -   Run on its own port alongside `api-rest`; register in `pnpm dev` / `e2e/apps.ts` if frontends exercise it.
-    -   Add a `compare_backends`-style latency/payload-size/agreement check so gRPC can be benchmarked against REST, tRPC and GraphQL.
+- [x] **gRPC / Connect-RPC API (`apps/api-grpc`, 2026-12-29):** Connect-RPC on port 3004, speaking Connect, gRPC and gRPC-Web; `ListProducts`, `GetProduct`, `AddToCart`, `SubmitTelemetry` and a simulated price stream over SQLite/Prisma. No frontend calls it.
+- [ ] **Compare gRPC with the other APIs:** a `compare_backends`-style latency, payload size and agreement check.
 
 ## Phase 3: The Core Frontend (React Playground)
 - [x] **Scaffold:** Vite + React + Tailwind.
@@ -102,7 +98,7 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
 A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM.
 
 - [x] **Phase 1 — Tools:**
-    -   11 tools over Streamable HTTP (stateless transport, fresh server per request).
+    -   12 tools over Streamable HTTP (stateless transport, fresh server per request).
     -   The REST/tRPC/GraphQL adapter switch as a `backend` tool argument.
     -   `compare_backends` — fetches over all three, reports latency, payload size, and agreement.
     -   Cart as an opaque `bsk_<uuid>` handle, since MCP has no session.
@@ -185,8 +181,37 @@ Full specs: [`docs/CHALLENGES.md`](CHALLENGES.md).
 
 ## Phase 8: Documentation & Polish
 - [x] **Usage Guide:** How to run/switch apps (root `README.md`).
+- [x] **Tests in CI (2026-12-29):** every package's `test` script runs in a Node, Chromium or Rust job.
 - [x] **Repo health pass (2026-12-08):** every package builds and lints; `"latest"` dependency ranges pinned to what was installed; TypeScript unified on 5.9; `web-solid` no longer emits `.jsx` next to its sources; GitHub Actions CI added.
 - [ ] **Comparison Report:** bundle sizes are in the README's *Metrics* section; the dev-experience write-up is still to do.
+
+## Phase 9: Agents and generated UI (2026-12-29)
+Experiments beside the storefronts; each package's README says what was and was not tested.
+
+### MCP
+- [x] `apps/mcp-dummies`: fake servers for every capability of protocol 2026-07-28, with a conformance suite.
+- [x] `apps/mcp-gateway`: hand-built gateway with a namespaced endpoint, passthrough routes, tool allow lists, traces and optional PII redaction.
+- [x] `apps/mcp-rag`: retrieval over the docs and catalogue with local embeddings, scored against BM25.
+- [x] `apps/gate-checks`: contract, fuzz and protocol checks of the four.
+- [ ] Gateway and `mcp-rag` should refuse to start when another process holds their port on a wildcard address, as `mcp-techstore` does.
+- [ ] Authentication for any of them; all listen on loopback without it.
+
+### Agents
+- [x] `apps/a2a-playground`: three scripted agents over A2A 1.0, acting on the store through the gateway.
+- [ ] A model behind `src/brain.ts`.
+
+### Streamed UI (`packages/stream-ui*`, `apps/gen-ui-lab`)
+- [x] Wire format, tolerant parser and recorded streams; React and vanilla renderers; lab and bench.
+- [x] AG-UI 1.0 transport (`stream-ui-agui`); Leptos renderer (`stream-ui-leptos`).
+- [ ] Solid, Svelte and Phoenix renderers.
+- [ ] The Leptos renderer in `gen-ui-lab`.
+- [ ] Have a real model write a stream.
+
+### Adaptive UI and WebMCP
+- [x] `packages/adaptive-ui`: rules that change layout density from reading behaviour. Weights are hand-tuned.
+- [ ] Measure whether it is right: its accuracy is unmeasured and no user has been studied.
+- [x] `packages/webmcp`: storefront actions as WebMCP tools, tested against Chromium's flagged implementation.
+- [ ] Wire it into the storefronts; try it with an agent.
 
 ## Library comparisons (state and styling)
 Reviewed 2026-12-10. The framework comparison holds the page constant; these hold the framework
@@ -206,6 +231,6 @@ Not scheduled. Pick up when the phases above leave room.
 - [ ] **Next.js Go route handlers.** Next.js 16.5 (2026-12-02) added experimental `route.go` files compiled by Turbopack into native executables, behind `experimental.goRoutes` (Go 1.24+). Add a Go route to `web-next` beside a TypeScript one and compare latency and cold start. Needs `web-next` upgraded from 16.1 first. See the [Next.js blog post](https://nextjs.org/blog/native-languages-in-nextjs).
 - [ ] **TypeScript 7 (native Go compiler).** Pinned to 5.9 for now because `typescript-eslint` 8.x does not support TS 7. Revisit once the lint tooling does, and compare typecheck times.
 - [ ] **Commit visual baselines and run them in CI.** `e2e/tests/__screenshots__` is not committed, so `pnpm test:visual` has nothing to diff on a fresh clone.
-- [ ] **Leptos 0.6 → 0.8** and lift the `getrandom =0.2.15` pin.
+- [ ] **Leptos 0.6 → 0.8** (`web-leptos` and `stream-ui-leptos`) and lift the `getrandom =0.2.15` pin.
 - [ ] **Seed 100+ products** (Phase 2 item; the seed currently creates 50).
-- [ ] **PRD apps never built:** `api-grpc` and `web-vue`. Build them or drop them from the PRD.
+- [ ] **PRD app never built:** `web-vue`. Build it or drop it from the PRD.

@@ -63,8 +63,10 @@ state and watch for the change.
 `pnpm test` runs the suite through a byte-level passthrough proxy and all checks
 pass. A gateway that terminates MCP is different: it is a server downstream and
 a client upstream. The notes below (also on each check, and printed by
-`--notes`) are predictions from the protocol; no such gateway exists yet to
-confirm them.
+`--notes`) are predictions from the protocol, written before
+[mcp-gateway](../mcp-gateway/README.md) was built. That README says what it does
+about each; the suite itself runs only against its passthrough routes, not against
+its aggregated endpoint.
 
 | Checks | Why |
 | --- | --- |

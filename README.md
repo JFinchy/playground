@@ -22,10 +22,11 @@
 
 A Turborepo monorepo that pits **React, SolidJS, Svelte, Next.js, Leptos (Rust/WASM)
 and Phoenix LiveView** against the *same* TechStore backend, exposed three ways:
-**REST, tRPC and GraphQL**. On top of that sit live **Web Vitals telemetry**
+**REST, tRPC and GraphQL**, with a fourth API (**Connect-RPC**) for comparing protocols. On top of that sit live **Web Vitals telemetry**
 collected from the frontends, a comparison **performance dashboard**, and a set of
 **interactive demos** that make rendering, streaming and loading trade-offs visible.
-It also ships an **MCP server** so an LLM can use the store as a tool.
+It also ships an **MCP server** so an LLM can use the store as a tool, and a set of
+[agent and streamed-UI experiments](#agents-and-generated-ui).
 
 ![Performance Dashboard: one benchmark session comparing leptos, next, phoenix, react, solid and svelte across TTFB, FCP, LCP, CLS, INP, DCL, Load, DOM mutations per click, click-until-settled, Total Blocking Time and JS heap](docs/images/performance-dashboard.png)
 
@@ -36,7 +37,7 @@ It also ships an **MCP server** so an LLM can use the store as a tool.
 | | |
 | --- | --- |
 | **Six frontends, one domain** | Same catalogue and cart in React, Solid, SvelteKit, Next.js, Leptos and Phoenix LiveView, each with its own styling engine. |
-| **Three backends, one schema** | `api-rest`, `api-trpc` and `api-graphql` all sit on one shared Prisma/SQLite package. |
+| **Four backends, one schema** | `api-rest`, `api-trpc`, `api-graphql` and `api-grpc` all sit on one shared Prisma/SQLite package. |
 | **Live Web Vitals** | Frontends report TTFB, FCP, LCP, CLS, INP, DCL and Load to `POST /telemetry`; the dashboard charts them per framework. |
 | **The Lab** | Interactive demos: concurrent rendering, tearing, paint timing, streaming, lazy loading and memory. |
 | **Agent interface** | `mcp-techstore` exposes the store as MCP tools, resources and an in-chat cart panel. |
@@ -61,6 +62,7 @@ flowchart LR
         GQL[api-graphql]
     end
 
+    GRPC["api-grpc :3004<br/>(Connect, gRPC, gRPC-Web)"]
     MCP["mcp-techstore (MCP server)"]
     DB[("packages/db<br/>Prisma + SQLite")]
     DASH["Performance Dashboard<br/>(web-react)"]
@@ -68,11 +70,24 @@ flowchart LR
     R & S & V & N & L --> API
     P -->|Ecto, same SQLite file| DB
     MCP --> API
-    REST & TRPC & GQL --> DB
+    REST & TRPC & GQL & GRPC --> DB
 
     R & S & V & N -. "Web Vitals<br/>POST /telemetry" .-> REST
     REST -. "GET /telemetry<br/>(PerformanceMetric)" .-> DASH
 ```
+
+The agent experiments sit in front of that:
+
+```mermaid
+flowchart LR
+    A2A["a2a-playground<br/>(three scripted agents)"] -->|MCP| GW["mcp-gateway :3500"]
+    GW --> MCP["mcp-techstore :3005"]
+    GW --> RAG["mcp-rag :3010<br/>(docs + catalogue search)"]
+    GW --> DUM["mcp-dummies :3300-3304"]
+    MCP --> API["api-rest, api-trpc, api-graphql"]
+```
+
+`a2a-playground` starts its own gateway and `mcp-techstore` on ports of its own.
 
 ## Apps & ports
 
@@ -91,7 +106,30 @@ flowchart LR
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |
 | `api-graphql` | [3003/graphql](http://localhost:3003/graphql) | GraphQL (Pothos) |
+| `api-grpc` | 3004 | Connect-RPC: Connect, gRPC and gRPC-Web on one port, listening on every interface. No storefront uses it ([README](apps/api-grpc/README.md)) |
 | `mcp-techstore` | [3005](http://localhost:3005) | MCP server, Streamable HTTP at `POST /mcp` |
+
+Agent and UI experiments ([what they are](#agents-and-generated-ui)):
+
+| What | Port | Start it with |
+| --- | --- | --- |
+| `mcp-dummies`: fake MCP servers | 3300-3304 | `pnpm dev:dummies` |
+| `mcp-rag`: MCP search over the docs and catalogue | 3010 | `pnpm dev:rag` (first run downloads a model, about 35 MB) |
+| `mcp-gateway`: one address for the MCP servers | 3500 | `pnpm dev:gateway` (also starts its upstreams and the APIs they call) |
+| `a2a-playground`: agents over A2A | 3850-3856 | `pnpm --filter a2a-playground dev` (page on 3850) |
+| `gen-ui-lab`: streamed UI, React or vanilla | [3600](http://localhost:3600) | `pnpm --filter gen-ui-lab dev` |
+| `stream-ui-leptos`: the Leptos renderer's harness | 3660 | `pnpm --filter @techstore/stream-ui-leptos dev` (needs Rust) |
+| `stream-ui-agui`: streamed UI over AG-UI | 3800 | `pnpm --filter @techstore/stream-ui-agui serve` |
+| `adaptive-ui` demo | [3700](http://localhost:3700) | `pnpm --filter @techstore/adaptive-ui dev` |
+| `webmcp` demo | [3900](http://localhost:3900) | `pnpm --filter @techstore/webmcp dev` |
+
+Tests listen on ports of their own, so most can run beside the servers above:
+3310-3349 (`mcp-dummies`, gateway), 3400-3449 (`gate-checks`, `mcp-rag`, `mcp-techstore`),
+3500-3599 (gateway, which therefore cannot run beside a gateway already on 3500),
+3601 and 3610 (`gen-ui-lab` tests and bench), 3660 (Leptos renderer, the same as its harness), 3701 (`adaptive-ui`),
+3800-3849 (`stream-ui-agui`, which takes any free one), 3860-3899 (`a2a-playground`),
+3901, 3910-3913 and 3960 (`webmcp`). `pnpm test` runs one package at a time because some of
+these overlap.
 
 ## Quick start
 
@@ -106,7 +144,7 @@ pnpm install
 pnpm --filter @techstore/db generate   # generate the Prisma client
 pnpm --filter @techstore/db db:push    # create the SQLite database
 pnpm --filter @techstore/db seed       # optional: seed sample products
-pnpm dev                               # web-react + all three APIs
+pnpm dev                               # web-react + the four APIs
 ```
 
 Then open <http://localhost:4000>.
@@ -116,9 +154,13 @@ Then open <http://localhost:4000>.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` | `web-react` + `api-rest` + `api-trpc` + `api-graphql` |
-| `pnpm dev:all` | Every app above, plus Solid, Svelte, Next, Leptos, the compare page and the MCP server (not Phoenix) |
-| `pnpm dev:mcp` | `mcp-techstore` + the three APIs |
+| `pnpm dev` | `web-react` + `api-rest`, `api-trpc`, `api-graphql` and `api-grpc` |
+| `pnpm dev:all` | The same, plus Solid, Svelte, Next, Leptos, vanilla, the compare page and `mcp-techstore` (not Phoenix, GPUI, the style lab or the experiments) |
+| `pnpm dev:mcp` | `mcp-techstore` + the REST, tRPC and GraphQL APIs |
+| `pnpm dev:gateway` | `mcp-gateway`, its upstreams (`mcp-dummies`, `mcp-rag`, `mcp-techstore`) and those three APIs |
+| `pnpm dev:dummies` / `pnpm dev:rag` | `mcp-dummies` / `mcp-rag` alone |
+| `pnpm test` | The tests of every package that needs only Node or Chromium (`pnpm --filter e2e install:browsers` once). Seed the database first |
+| `pnpm test:node` / `test:browser` / `test:native` | One of those groups; `native` is the Rust renderer (Rust, trunk and Chromium) |
 | `pnpm build` / `pnpm lint` / `pnpm typecheck` / `pnpm clean` | Turbo pipelines across the workspace |
 | `pnpm test:visual` | Playwright visual-regression run |
 | `pnpm test:visual:update` | Re-record baseline screenshots |
@@ -212,11 +254,37 @@ has its own server and router.
 ![The compare page after an Open cart run: a ranked bar chart of how long each app took to open its cart drawer, above six identical storefronts in a 3x2 grid, each card showing that app's live INP, LCP and TBT](docs/images/compare-page.jpg)
 
 ### MCP TechStore server
-`apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 11 tools
+`apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 12 tools
 (including `compare_backends`, which compares latency, payload size and agreement
 across REST/tRPC/GraphQL), schema resources, a `/trace` view of raw JSON-RPC frames,
 and an interactive cart panel (`show_cart`). Details in its
 [README](apps/mcp-techstore/README.md).
+
+### Agents and generated UI
+
+Experiments beside the storefronts. None of them changes a storefront, calls a paid API or
+needs a key; each README says what was and was not tested.
+
+- **MCP servers and a gateway.** [`mcp-dummies`](apps/mcp-dummies/README.md) exercises the
+  2026-07-28 protocol with a conformance suite; [`mcp-gateway`](apps/mcp-gateway/README.md),
+  written by hand, puts them, `mcp-techstore` and `mcp-rag` behind one address with tool
+  allow lists, traces and optional PII redaction of tool results;
+  [`gate-checks`](apps/gate-checks/README.md) runs contract, fuzz and protocol checks on them.
+- **Retrieval.** [`mcp-rag`](apps/mcp-rag/README.md) searches this repository's docs and
+  catalogue with a local embedding model, scored against a keyword baseline.
+- **Agent to agent.** [`a2a-playground`](apps/a2a-playground/README.md) is three *scripted*
+  agents (no model) that shop over A2A 1.0 and MCP. Nothing gets bought.
+- **Streamed UI.** [`stream-ui`](packages/stream-ui/README.md) turns a stream of JSON
+  operations into an interface as it arrives. It is drawn by
+  [React](packages/stream-ui-react/README.md), [vanilla](packages/stream-ui-vanilla/README.md)
+  and [Leptos](packages/stream-ui-leptos/README.md) renderers, compared in
+  [`gen-ui-lab`](apps/gen-ui-lab/README.md) (React and vanilla only) and carried over
+  [AG-UI](packages/stream-ui-agui/README.md). The streams are recorded; no model has written one.
+- **Adaptive layout.** [`adaptive-ui`](packages/adaptive-ui/README.md) changes a page's
+  density from how it is read, by hand-tuned rules. Its accuracy has not been measured.
+- **WebMCP.** [`webmcp`](packages/webmcp/README.md) offers the storefront's actions as
+  browser tools. It is tested against Chromium's flagged implementation, is not yet wired
+  into any storefront, and no agent has been tried on it.
 
 ### Visual regression and parity
 `e2e/` holds a Playwright harness that diffs each app against its own stored
@@ -253,7 +321,8 @@ parity work in Phase 4 is what will make the comparison fair.
 
 ### Codebase
 
-Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockfiles and vendored assets:
+Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockfiles and vendored
+assets, counted 2026-12-08. Packages added since are not in it:
 
 | Package | Lines | | Package | Lines |
 | --- | ---: | --- | --- | ---: |
@@ -265,7 +334,7 @@ Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockf
 | `web-next` | 509 | | `api-trpc` | 50 |
 | | | | `packages/db` | 37 |
 
-About 11,400 lines in total, across 13 packages and 6 languages. The three APIs are tiny
+About 11,400 lines in total, across 13 packages and 6 languages at that count. The three APIs listed are tiny
 by design: they are thin layers over one shared Prisma package.
 
 ### Benchmarks (`pnpm bench`, `pnpm bench:prod`)
@@ -600,18 +669,31 @@ Live numbers from your own browsing land in the same Dashboard under their own s
 ```text
 apps/
   api-rest/  api-trpc/  api-graphql/    # three APIs over one schema
+  api-grpc/                              # the same data over Connect, gRPC and gRPC-Web
   mcp-techstore/                         # MCP server for LLM clients
+  mcp-dummies/  mcp-gateway/  mcp-rag/   # fake MCP servers, a gateway, retrieval
+  gate-checks/                           # contract, fuzz and protocol checks of those
+  a2a-playground/                        # scripted agents over A2A and MCP
+  gen-ui-lab/                            # replays streamed UIs into two renderers
   web-react/  web-solid/  web-svelte/    # Vite / SvelteKit frontends
   web-next/  web-leptos/  web-phoenix/   # Next.js, Rust/WASM, Elixir
-  web-compare/                           # all six side by side, driven together
+  web-vanilla/  web-gpui/                # no-framework baseline; canvas-only Rust
+  web-compare/                           # six storefronts side by side, driven together
   style-lab/                             # one storefront, eight styling engines
 packages/
   db/                                    # Prisma schema (SQLite) + seed
   devtools/                              # shared DOM-update overlay + metrics HUD
   types/                                 # Zod schemas + Web Vitals tracker
-e2e/                                     # Playwright visual regression
+  stream-ui/                             # streamed UI format, parser and store
+  stream-ui-react/  stream-ui-vanilla/   # its renderers
+  stream-ui-leptos/                      # parser, store and renderer ported to Rust
+  stream-ui-agui/                        # streamed UI over AG-UI
+  adaptive-ui/                           # layout density from reading behaviour
+  webmcp/                                # storefront actions as WebMCP tools
+e2e/                                     # visual, parity, behaviour and bench harness
 docs/                                    # ROADMAP.md, CHALLENGES.md, PRD.md
 manual-testing-inbox/                    # what still needs a human click-through
+vendor/                                  # gate, installed from tarballs
 ```
 
 ## Roadmap
@@ -625,7 +707,9 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [x] Phoenix LiveView app and MCP tools/resources
 - [x] Playwright visual-regression harness
 - [x] Style lab: eight styling engines held to identical output
-- [x] CI: every package builds and lints on each push and pull request
+- [x] CI: builds, lints, type checks and tests on each pull request and push to `main`
+- [x] Connect-RPC API, MCP gateway and retrieval, A2A agents, streamed-UI renderers
+- [ ] WebMCP wired into the storefronts; the Leptos renderer in `gen-ui-lab`
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
 - [ ] `web-leptos` on real API data instead of mock products
 - [x] Automated benchmark runner (`pnpm bench`)
