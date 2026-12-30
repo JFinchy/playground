@@ -192,19 +192,23 @@ test("CI fails on an accessibility violation in any DOM storefront", async () =>
   assert.deepEqual([...new Set(steps.flatMap(appsIn))].sort(), APPS.map((app) => app.name).sort());
 });
 
-test("turbo cannot answer a typecheck or lint from before a dependency changed", async () => {
+test("turbo never answers a typecheck or lint from cache", async () => {
   const { stdout } = await promisify(execFile)("pnpm", ["exec", "turbo", "run", "typecheck", "lint", "build", "--dry=json"], {
     cwd: ROOT,
     maxBuffer: 50 * 1024 * 1024,
   });
   const run = JSON.parse(stdout);
-  const task = (id: string) => run.tasks.find((t: { taskId: string }) => t.taskId === id);
+  type Task = { taskId: string; task: string; command: string; resolvedTaskDefinition: { cache: boolean } };
+  const tasks: Task[] = run.tasks.filter((t: Task) => t.command !== "<NONEXISTENT>");
 
-  // `@techstore/types` is imported from source, so its files must be part of the hash.
-  for (const id of ["api-rest#typecheck", "api-rest#lint"]) {
-    assert.ok(task(id).dependencies.includes("api-rest#transit"), `${id} does not depend on transit`);
-  }
-  assert.ok(task("api-rest#transit").dependencies.includes("@techstore/types#transit"));
+  // They read dependencies' sources, files imported by relative path and generated clients,
+  // none of which a task's hash can be relied on to cover.
+  const checks = tasks.filter((t) => t.task === "typecheck" || t.task === "lint");
+  assert.ok(checks.length > 10, "the dry run listed no checks");
+  assert.deepEqual(checks.filter((t) => t.resolvedTaskDefinition.cache !== false).map((t) => t.taskId), []);
+  // Its `tsc` reads the styled-system that panda generates.
+  assert.equal(tasks.find((t) => t.taskId === "style-lab#build")?.resolvedTaskDefinition.cache, false);
+  // Builds are still cached, and most extend the root config.
   assert.ok("tsconfig.json" in run.globalCacheInputs.files, "the shared tsconfig is not hashed");
 });
 

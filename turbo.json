@@ -43,24 +43,23 @@
       "cache": false,
       "outputs": []
     },
-    "gate-checks#typecheck": {
-      "cache": false
-    },
     "test": {
       "dependsOn": [
         "^build"
       ],
       "cache": false
     },
-    "transit": {
+    "style-lab#build": {
       "dependsOn": [
-        "^transit"
+        "^build"
+      ],
+      "cache": false,
+      "outputs": [
+        "dist/**"
       ]
     },
     "lint": {
-      "dependsOn": [
-        "transit"
-      ]
+      "cache": false
     },
     "dev": {
       "cache": false,
@@ -70,11 +69,6 @@
       "cache": false
     },
     "typecheck": {
-      "dependsOn": [
-        "transit"
-      ]
-    },
-    "e2e#typecheck": {
       "cache": false
     }
   }
