@@ -1,0 +1,11 @@
+version: v2
+clean: true
+plugins:
+  # Resolved from node_modules/.bin (pnpm puts it on PATH for `pnpm generate`).
+  - local: protoc-gen-es
+    out: src/gen
+    opt:
+      - target=ts
+      - import_extension=js
+inputs:
+  - directory: proto
