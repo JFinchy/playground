@@ -27,8 +27,94 @@ jobs:
       - run: pnpm --filter @techstore/db generate
       # web-leptos and web-gpui need Rust + trunk; they are checked in the jobs below.
       - run: pnpm turbo run build lint typecheck --filter='!web-leptos' --filter='!web-gpui'
-      # Unit tests for the measurement harness and for how the repo is wired.
-      - run: pnpm --filter e2e test
+
+  # Every package's `test` script, grouped by what it needs (e2e/test-groups.ts). A new package
+  # lands in the right job by itself.
+  test-node:
+    name: Tests (Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      # api-grpc's tests read and write a seeded development database.
+      - run: |
+          pnpm --filter @techstore/db generate
+          pnpm --filter @techstore/db db:push
+          pnpm --filter @techstore/db seed
+      # Includes the harness and repo-wiring tests in e2e/. mcp-rag's run without its model.
+      - run: pnpm test:node
+      # Every RPC over every protocol, against a server the script starts itself.
+      - run: pnpm --filter api-grpc smoke
+
+  test-browser:
+    name: Tests (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      # One Playwright version across the workspace, so one install serves every package.
+      - run: pnpm --filter e2e exec playwright install --with-deps chromium
+      - run: pnpm test:browser
+      # The WebMCP DOM adapter against the real storefronts' markup, with a stand-in API.
+      - run: |
+          pnpm turbo run build --filter=@techstore/devtools
+          pnpm --filter @techstore/webmcp test:storefronts
+
+  # Renderers written outside TypeScript. The `js` job passes without these toolchains by
+  # skipping their Rust steps; this job does not allow a skip.
+  test-native:
+    name: Renderer tests (Rust, Elixir)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REQUIRE_RUST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/stream-ui-leptos
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.20.3
+      # Only once a package is written in Elixir. Versions as in the parity job.
+      - if: hashFiles('packages/*/mix.exs') != ''
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29"
+          elixir-version: "1.20"
+      - if: hashFiles('packages/*/mix.exs') != ''
+        run: for project in packages/*/mix.exs; do (cd "$(dirname "$project")" && mix deps.get); done
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter e2e exec playwright install --with-deps chromium
+      # cargo check, rustfmt and clippy; the tests below build it, debug and release.
+      - run: |
+          pnpm --filter @techstore/stream-ui-leptos typecheck
+          pnpm --filter @techstore/stream-ui-leptos lint
+      - run: pnpm test:native
 
   rust:
     name: Check web-leptos (Rust/WASM)
@@ -107,8 +193,8 @@ jobs:
           pnpm --filter @techstore/db generate
           pnpm --filter @techstore/db db:push
           pnpm --filter @techstore/db seed
-      # Workspace packages the apps import (devtools, types, ...).
-      - run: pnpm turbo run build --filter='./packages/*'
+      # Workspace packages the storefronts import (devtools, types, ...), and nothing else.
+      - run: pnpm turbo run build --filter='web-*^...'
       - run: pnpm --filter e2e exec playwright install --with-deps chromium
       - name: Start the REST API
         run: |

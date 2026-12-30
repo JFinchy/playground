@@ -7,9 +7,30 @@
       ],
       "outputs": [
         "dist/**",
+        "dist-ui/**",
         ".next/**",
         "!.next/cache/**"
       ]
+    },
+    "web-svelte#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".svelte-kit/**"
+      ]
+    },
+    "gate-checks#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
     },
     "lint": {},
     "dev": {
