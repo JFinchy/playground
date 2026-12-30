@@ -107,4 +107,6 @@ the seeded catalogue (the real seed draws prices at random) and leaves this READ
 - The corpus is read at startup; there is no file watching.
 - Semantic search always returns `limit` results, however poor. There is no score cutoff.
 - A renamed heading changes its `sourceId`.
-- No authentication. It listens on loopback only unless `HOST` says otherwise.
+- No authentication. It listens on loopback only unless `HOST` says otherwise, and refuses
+  a request whose `Origin` is not loopback.
+- A request body is 4 MiB at most.

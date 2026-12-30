@@ -11,6 +11,7 @@
     "test": "pnpm --filter mcp-dummies build:ui && tsx --test --test-concurrency=1 test/*.test.ts"
   },
   "dependencies": {
+    "@gate/mcp": "0.1.0",
     "@modelcontextprotocol/server": "^2.6.0"
   },
   "devDependencies": {

@@ -13,7 +13,7 @@
     "start": "node dist/start.js",
     "typecheck": "tsc",
     "conformance": "tsx src/conformance/cli.ts",
-    "test": "pnpm build:ui && tsx scripts/test.ts"
+    "test": "pnpm build:ui && tsx scripts/test.ts && tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.6.0",

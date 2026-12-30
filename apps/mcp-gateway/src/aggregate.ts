@@ -12,6 +12,7 @@ import type { GatewayConfig, UpstreamConfig } from "./config.js";
 import { cancellation, rpcError, rpcResult, sendJson, write } from "./http.js";
 import { qualifyListItem, qualifyResult, qualifyUri, resolveName, resolveUri, type Target, type Upstreams } from "./namespace.js";
 import { blockedMessage, filterTools, isBlockedCall } from "./policy.js";
+import type { Redact } from "./redact.js";
 import { encodeEvent } from "./sse.js";
 import { listen } from "./subscriptions.js";
 import type { Tracer } from "./trace.js";
@@ -86,6 +87,7 @@ export class Aggregator {
     private readonly pool: UpstreamPool,
     private readonly tracer: Tracer,
     private readonly timeoutMs: number,
+    private readonly redact?: Redact,
   ) {
     this.upstreams = new Map(config.upstreams.map((upstream) => [upstream.name, upstream]));
   }
@@ -310,7 +312,9 @@ export class Aggregator {
     try {
       const replies = this.pool.send(upstream, request, modernHeaders(incoming, method, routed.name), signal);
       let answered = false;
+      let failed: number | undefined;
       for await (const { message: reply, raw, status } of replies) {
+        if (status >= 400) failed = status;
         if (!reply) {
           if (res.headersSent && raw?.startsWith(":")) await write(res, raw);
         } else if (reply.method) {
@@ -323,11 +327,19 @@ export class Aggregator {
           if (typeof reply.error?.data?.uri === "string") {
             out.error = { ...reply.error, data: { ...reply.error.data, uri: qualifyUri(upstream, reply.error.data.uri) } };
           }
-          if (res.headersSent) await write(res, encodeEvent(out));
-          else sendJson(res, status, out);
+          let safe: unknown = out;
+          try {
+            if (this.redact) safe = this.redact(out, method);
+          } catch {
+            fail("The gateway withheld a result it could not redact");
+            continue;
+          }
+          if (res.headersSent) await write(res, encodeEvent(safe));
+          else sendJson(res, status, safe);
         }
       }
-      if (!answered) fail(`Upstream "${upstream.name}" gave no answer`);
+      const what = failed ? `answered HTTP ${failed}` : "gave no answer";
+      if (!answered) fail(`Upstream "${upstream.name}" ${what}`);
       else if (!res.writableEnded) res.end();
     } catch {
       if (!signal.aborted) fail(`Upstream "${upstream.name}" is unavailable`);

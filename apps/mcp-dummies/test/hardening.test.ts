@@ -1,0 +1,67 @@
+/** Found by apps/gate-checks. Kept out of the conformance suite, which also runs against gateways. */
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { listen, type Listening } from "../src/http.js";
+import { coreEndpoint } from "../src/servers/core.js";
+import { interactiveEndpoint } from "../src/servers/interactive.js";
+
+// Two ports, in the 3310-3349 block this app's tests own.
+const PORT = Number(process.env.DUMMY_HARDENING_PORT ?? 3322);
+let core: Listening;
+let interactive: Listening;
+
+before(async () => {
+  core = await listen(coreEndpoint(), PORT);
+  interactive = await listen(interactiveEndpoint(), PORT + 1);
+});
+after(async () => {
+  await core.close();
+  await interactive.close();
+});
+
+async function connect(server: Listening, action?: "decline" | "cancel") {
+  const client = new Client(
+    { name: "hardening", version: "0" },
+    { versionNegotiation: { mode: { pin: "2026-07-28" } }, capabilities: { elicitation: { form: {} } } },
+  );
+  if (action) client.setRequestHandler("elicitation/create", () => ({ action }));
+  await client.connect(new StreamableHTTPClientTransport(new URL(server.url)));
+  return client;
+}
+
+const text = (result: { content: any[] }) => result.content.map((block) => block.text ?? "").join("");
+
+for (const action of ["decline", "cancel"] as const) {
+  test(`a ${action}d question is not asked again`, async () => {
+    const client = await connect(interactive, action);
+    assert.equal(text(await client.callTool({ name: "wizard", arguments: {} })), `nothing ordered: ${action}`);
+    await assert.rejects(client.getPrompt({ name: "ask_topic" }), { code: -32602 });
+    await assert.rejects(client.readResource({ uri: "secret://vault" }), { code: -32602 });
+    await client.close();
+  });
+}
+
+test("answers 413 to an oversized body every time, not a connection reset", async () => {
+  const body = `"${"a".repeat(5 << 20)}"`;
+  for (let i = 0; i < 8; i++) {
+    const response = await fetch(core.url, { method: "POST", headers: { "content-type": "application/json" }, body });
+    assert.equal(response.status, 413);
+    await response.text();
+  }
+});
+
+test("does not reflect a huge argument back", async () => {
+  const client = await connect(core);
+  const huge = "a".repeat(100_000);
+  for (const [name, args] of [
+    ["echo", { text: huge }],
+    ["update_note", { id: huge, text: "x" }],
+    ["update_note", { id: "alpha", text: huge }],
+  ] as const) {
+    const result = await client.callTool({ name, arguments: args });
+    assert.equal(result.isError, true, name);
+    assert.ok(text(result).length < 1_000, `${name} answered with ${text(result).length} characters`);
+  }
+  await client.close();
+});

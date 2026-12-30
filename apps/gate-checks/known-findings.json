@@ -1,0 +1,92 @@
+[
+  {
+    "check": "fuzz",
+    "status": "open",
+    "servers": ["techstore"],
+    "targets": ["list_backends", "search_products", "get_product", "compare_backends", "create_basket", "view_cart", "add_to_cart", "remove_from_cart", "apply_promo", "reset_promo", "clear_cart", "show_cart"],
+    "kind": "crash",
+    "cases": ["oversized_string_100kb"],
+    "why": "express.json() keeps its 100 KB default, so the request is refused with HTTP 413 before MCP sees it."
+  },
+  {
+    "check": "fuzz",
+    "status": "open",
+    "servers": ["techstore"],
+    "targets": ["list_backends", "search_products", "get_product", "compare_backends", "create_basket", "view_cart", "add_to_cart", "remove_from_cart", "apply_promo", "reset_promo", "clear_cart", "show_cart"],
+    "kind": "stack-trace",
+    "cases": ["oversized_string_100kb"],
+    "why": "That 413 is express's HTML error page: a stack trace with absolute file paths."
+  },
+  {
+    "check": "fuzz",
+    "status": "open",
+    "servers": ["techstore"],
+    "targets": ["view_cart", "add_to_cart", "remove_from_cart", "apply_promo", "reset_promo", "clear_cart", "show_cart"],
+    "kind": "oversized",
+    "cases": ["long_basket_id"],
+    "why": "'Basket <id> not found' quotes the whole id back."
+  },
+  {
+    "check": "fuzz",
+    "status": "open",
+    "servers": ["techstore"],
+    "targets": ["get_product"],
+    "kind": "oversized",
+    "cases": ["long_product_id"],
+    "why": "The backend's error, with the whole request path in it, is quoted back."
+  },
+  {
+    "check": "fuzz",
+    "status": "expected",
+    "servers": ["core"],
+    "targets": ["region_echo"],
+    "kind": "crash",
+    "cases": ["oversized_string_100kb", "deep_nested", "invalid_type"],
+    "why": "The argument is mirrored into an Mcp-Param-Region header (x-mcp-header). 100 KB exceeds Node's header limit (431), and a non-primitive cannot be mirrored (-32020)."
+  },
+  {
+    "check": "fuzz",
+    "status": "expected",
+    "servers": ["tasks"],
+    "targets": ["doomed_task"],
+    "kind": "crash",
+    "cases": ["stringified_number", "null_required", "null_optional", "missing_required", "empty_string", "oversized_string_100kb", "deep_nested", "extra_unknown_key", "negative_number", "invalid_type"],
+    "why": "This dummy exists to fail its task with -32603."
+  },
+  {
+    "check": "protocol",
+    "status": "open",
+    "servers": ["techstore"],
+    "targets": ["(protocol)"],
+    "kind": "stack-trace",
+    "cases": ["malformed-json", "not-an-object", "body-5mb"],
+    "why": "express.json() errors are answered with an HTML stack trace."
+  },
+  {
+    "check": "protocol",
+    "status": "open",
+    "servers": ["techstore"],
+    "targets": ["(protocol)"],
+    "kind": "server-error",
+    "cases": ["deep-nesting"],
+    "why": "A deeply nested body answers 500."
+  },
+  {
+    "check": "protocol",
+    "status": "open",
+    "servers": ["techstore"],
+    "targets": ["(protocol)"],
+    "kind": "origin-accepted",
+    "cases": ["foreign-origin"],
+    "why": "No Origin validation (the spec requires it), with cors() open to every site and the port bound on all interfaces."
+  },
+  {
+    "check": "protocol",
+    "status": "open",
+    "servers": ["core", "interactive", "tasks", "apps", "rag", "techstore"],
+    "targets": ["(protocol)"],
+    "kind": "oversized",
+    "cases": ["huge-tool-name", "huge-namespaced-tool-name", "huge-prompt-name", "huge-resource-uri", "huge-method"],
+    "why": "@modelcontextprotocol/server 2.6.0 quotes the body twice in its header-mismatch error: 100 KB in, 200 KB out."
+  }
+]

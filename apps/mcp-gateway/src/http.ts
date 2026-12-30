@@ -5,10 +5,18 @@ export function sendJson(res: ServerResponse, status: number, value: unknown, he
   res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(value));
 }
 
+const MAX_MESSAGE = 500;
+const MAX_DATA = 2_000;
+
+/** The gateway's own errors. They can quote what the client sent, so they are bounded. */
 export const rpcError = (id: unknown, code: number, message: string, data?: unknown) => ({
   jsonrpc: "2.0" as const,
   id: id ?? null,
-  error: { code, message, ...(data !== undefined && { data }) },
+  error: {
+    code,
+    message: message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE)}...` : message,
+    ...(data !== undefined && JSON.stringify(data).length <= MAX_DATA && { data }),
+  },
 });
 
 export const rpcResult = (id: unknown, result: unknown) => ({ jsonrpc: "2.0" as const, id, result });

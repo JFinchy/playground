@@ -25,6 +25,8 @@ export interface Listening {
   close(): Promise<void>;
 }
 
+/** The SDK's own limit on a request body. */
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 /** Serves one endpoint at /mcp on loopback only: these servers have no auth. */
@@ -38,6 +40,12 @@ export async function listen(endpoint: Endpoint, port: number): Promise<Listenin
     const { origin } = req.headers;
     if (origin !== undefined && !LOOPBACK_ORIGIN.test(origin)) {
       res.writeHead(403).end("Origin not allowed");
+      return;
+    }
+    // The SDK refuses an oversized body before reading it and closes the socket, so the
+    // client mostly sees a reset instead of the 413. Read it through, then answer.
+    if (Number(req.headers["content-length"]) > MAX_BODY_BYTES) {
+      req.resume().once("end", () => res.writeHead(413).end("Request body too large"));
       return;
     }
     void endpoint.handle(req, res);

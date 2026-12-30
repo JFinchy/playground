@@ -18,6 +18,9 @@ export async function* sseBlocks(stream: AsyncIterable<Buffer>, onBytes?: (n: nu
   if (buffer) yield buffer;
 }
 
+/** Whether an event carries anything a client would read as a message. */
+export const hasData = (block: string): boolean => /(^|\r|\n)data:[^\r\n]*\S/.test(block);
+
 /** The JSON message an event carries, or undefined for comments and other events. */
 export function messageOf(block: string): any {
   const data = block
