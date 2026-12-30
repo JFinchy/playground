@@ -364,49 +364,55 @@ How to read the results:
 - **`web-vanilla` is the baseline:** the same storefront with no framework. The overhead
   table subtracts its median where the ranges do not overlap.
 
-**Production builds** (2026-12-29, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
+**Production builds** (2026-12-30, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
 
 | App | FCP | LCP | Products painted | Click until DOM settled | TBT | DOM mutation records per click |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `web-vanilla` | 52 (48–52) | 76 (64–88) | 103 (93–109) | 41 (34–45) | 0 | 12 |
-| `web-svelte` | 44 (40–52) | 88 (84–104) | 117 (106–123) | 40 (34–58) | 0 (0–6) | 9 |
-| `web-solid` | 60 (60–64) | 80 (80–112) | 113 (108–123) | 42 (34–45) | 0 | 8 |
-| `web-leptos` | 28 (24–56) | 84 (84–96) | 115 (109–123) | 43 (41–45) | 0 | 12 |
-| `web-phoenix` | 84 (56–92) | 88 (84–92) | 116 (107–128) | 48 (45–50) | 0 | 28 |
-| `web-next` | 68 (64–80) | 80 (68–88) | 142 (134–157) | 40 (34–50) | 0 | 9 |
-| `web-react` | 100 (100–108) | 152 (148–168) | 213 (183–230) | 40 (33–42) | 0 | 9 |
-| `web-react` again (A/A) | 100 (100–104) | 156 (152–168) | 216 (186–220) | 41 (39–42) | 0 | 9 |
+| `web-vanilla` | 52 (52–56) | 76 (72–92) | 103 (95–119) | 26 (18–30) | 0 | 12 |
+| `web-svelte` | 56 (44–60) | 88 (88–112) | 116 (113–132) | 19 (17–35) | 0 | 9 |
+| `web-solid` | 64 | 84 (80–88) | 118 (109–129) | 26 (19–43) | 0 | 8 |
+| `web-leptos` | 32 (28–64) | 92 (88–92) | 119 (114–132) | 26 (22–32) | 0 | 12 |
+| `web-phoenix` | 56 (52–92) | 84 (84–92) | 117 (111–121) | 34 (30–38) | 0 | 28 |
+| `web-next` | 72 (60–80) | 80 (76–104) | 150 (140–172) | 26 (21–34) | 0 | 9 |
+| `web-react` | 56 (52–60) | 108 (108–116) | 143 (136–150) | 24 (18–35) | 0 | 9 |
+| `web-react` again (A/A) | 56 (56–64) | 116 (108–148) | 154 (143–169) | 24 (19–30) | 0 | 9 |
+
+The 1-minute load average on this 8-core laptop was 2.9–3.8 throughout. The page calls went to an
+api-rest on another port with a freshly seeded database (`API_URL`). An earlier run the same
+day started at a load of 5.2 and rose to 17; "both runs" below means the two agree.
 
 What survives overlap:
 
-| Metric | Pairs that separate (`<` holds for every run; unlisted pairs do not) |
-| --- | --- |
-| FCP | svelte, vanilla, leptos < solid, next < react; svelte, vanilla < phoenix < react |
-| LCP | everything else < react |
-| Products painted | vanilla, solid, leptos, svelte, phoenix < next < react |
-| Click until DOM settled | react, leptos, vanilla < phoenix |
-| TBT | none |
-| INP | phoenix < leptos, by one of Chrome's 8 ms steps |
+| Metric | Pairs that separate (`<` holds for every run; unlisted pairs do not) | Held in one run only |
+| --- | --- | --- |
+| FCP | svelte, react, vanilla < solid; vanilla < next | vanilla < next |
+| LCP | vanilla, next, phoenix, solid, leptos < react | svelte < react (earlier run) |
+| Products painted | vanilla, svelte, phoenix, solid, leptos < react, next | leptos < react, next |
+| Click until DOM settled | none | next < phoenix (earlier run) |
+| TBT | none | |
+| INP | none | |
 
 Overhead over the baseline (ms, ≈ = ranges overlap):
 
 | App | FCP | LCP | Products painted | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `web-react` | +48 | +76 | +110 | ≈ | ≈ |
-| `web-next` | +16 | ≈ | +38 | ≈ | ≈ |
-| `web-phoenix` | +32 | ≈ | ≈ | +8 | ≈ |
+| `web-react` | ≈ | +32 | +41 | ≈ | ≈ |
+| `web-next` | +20 | ≈ | +48 | ≈ | ≈ |
+| `web-phoenix` | ≈ | ≈ | ≈ | ≈ | ≈ |
 | `web-leptos` | ≈ | ≈ | ≈ | ≈ | ≈ |
-| `web-solid` | +8 | ≈ | ≈ | ≈ | ≈ |
+| `web-solid` | +12 | ≈ | ≈ | ≈ | ≈ |
 | `web-svelte` | ≈ | ≈ | ≈ | ≈ | ≈ |
 
 What this run supports, and what it does not:
 
-- **On this page, click cost barely differs.** Every app settles a click in 33–58 ms, and
-  React benched twice moved 1.3 ms between medians. Only Phoenix separates from the
-  baseline, by about 8 ms: its click is a server round trip.
-- **Loading is where frameworks cost something.** React adds about 48 ms to first paint
-  and 110 ms to painted products. Next.js adds 38 ms to painted products;
-  for Solid, Svelte, Leptos and Phoenix that gap is within the noise.
+- **On this page, click cost barely differs.** Median click times are 19–34 ms and no pair
+  separates. Phoenix is the slowest median, its click being a server round trip.
+- **Loading is where frameworks cost something.** React and Next.js paint products about 41 and
+  48 ms after the baseline, and neither separates from the other. For Solid, Svelte, Leptos and
+  Phoenix that gap is within the noise.
+- **The noise floor moves.** React benched twice differed between medians by 11 ms for painted
+  products in this run and 2 ms in the earlier one, and for a click by under 1 ms here and 5 ms
+  there.
 - **The mutation count measures records, not work.** One `MutationObserver` record can
   be a whole inserted subtree or one changed text node. The baseline patches three text
   nodes where React swaps a block, so it shows 12 records to React's 9 while doing less.
@@ -414,7 +420,7 @@ What this run supports, and what it does not:
   ([#24](https://github.com/JFinchy/playground/issues/24)).
 
 **What production buys each app** (dev server, then production build, same day, 2026-12-09;
-React's row re-measured 2026-12-29):
+React's row re-measured on 2026-12-30, after the split below):
 
 | App | LCP | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: |
@@ -423,7 +429,7 @@ React's row re-measured 2026-12-29):
 | `web-next` | 96 → 68 ms | 32 → 32 ms | 30 → 0 ms |
 | `web-phoenix` | 84 → 68 ms | 45 → 47 ms | 0 → 0 ms |
 | `web-leptos` | 168 → 84 ms | 52 → 42 ms | 14 → 0 ms |
-| `web-react` | 244 → 152 ms | 42 → 40 ms | 7 → 0 ms |
+| `web-react` | 204 → 108 ms | 29 → 24 ms | 0 → 0 ms |
 
 What the numbers say (this table is medians only, so treat small gaps as noise):
 
@@ -443,12 +449,18 @@ What the numbers say (this table is medians only, so treat small gaps as noise):
   | Full split | 72 | 148 | 188 | 0 | 408 KB |
 
   Most of the gain is the busy loop. The smaller chunk (126 KB gzip) takes about 30 ms more
-  off first paint. The cross-framework tables were measured before the split.
+  off first paint. The production, overhead and frame tables were measured again on
+  2026-12-30, with the split in and a WebMCP loader added to the entry chunk (+427 B, 177 B gzipped). There
+  React reads 56 / 108 / 143 ms for FCP, LCP and products painted, lower than the "Full split"
+  row from the day before; the two are separate sessions and the difference was not looked into.
+  The scaling table and the cart-store click times are still from before the split.
 - **Leptos was slow because of its setup, not WASM.** It loaded the Tailwind Play CDN,
   which compiles CSS in the browser before the first paint, and rendered fake data after
   a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
   LCP went from 1,548 ms to 84 ms.
-- **Next.js and Phoenix render on the server**, which is why their first paint is early.
+- **Server rendering did not buy an earlier first paint here.** Next.js and Phoenix render on the
+  server, yet on 2026-12-30 Next.js had the latest median FCP (72 ms) and Phoenix's (56 ms)
+  equalled React's.
 - **Phoenix's 28 mutation records** are 15 of LiveView's own loading-state bookkeeping
   on the clicked button (`phx-click-loading` and `data-phx-ref-*`, on every LiveView
   click) and 13 for the cart itself. It was 33 while the
@@ -572,24 +584,27 @@ The other benchmarks read the DOM, which GPUI does not have. This one reads only
 screencast frames, so all eight apps are measured the same way: how long until the first
 product's Add button is on screen, and how long from a press on it until the cart badge is.
 
-Production build, localhost, images stubbed, headless Chromium with WebGPU, 2026-12-29,
-7 rounds, median (fastest–slowest). Frames are about 8 ms apart.
+Production build, localhost, images stubbed, headless Chromium with WebGPU, 2026-12-30,
+7 rounds, median (fastest–slowest), 1-minute load average 3.7–6.9. Frames are about 8 ms apart.
 
 | App | Products on screen, ms | Press to badge on screen, ms |
 | --- | ---: | ---: |
-| `web-vanilla` | 58 (54–61) | 15 (10–23) |
-| `web-phoenix` | 61 (60–63) | 23 (20–26) |
-| `web-leptos` | 70 (67–85) | 18 (16–26) |
-| `web-svelte` | 73 (69–83) | 16 (10–18) |
-| `web-solid` | 74 (65–90) | 17 (11–21) |
-| `web-next` | 77 (71–86) | 16 (10–23) |
-| `web-react` | 148 (148–150) | 20 (17–26) |
-| `web-gpui` | 186 (165–299) | 19 (12–22) |
+| `web-vanilla` | 57 (54–69) | 18 (9–21) |
+| `web-phoenix` | 59 (56–66) | 25 (20–26) |
+| `web-next` | 67 (66–97) | 18 (12–21) |
+| `web-solid` | 67 (65–72) | 16 (15–19) |
+| `web-svelte` | 69 (67–80) | 16 (14–20) |
+| `web-leptos` | 70 (66–78) | 20 (16–24) |
+| `web-react` | 104 (101–114) | 18 (12–20) |
+| `web-gpui` | 187 (181–195) | 18 (16–23) |
 
-- **Only one pair separates on a press:** Svelte's badge appears sooner than Phoenix's, whose
-  click is a server round trip. No other pair does, canvas or DOM.
-- **GPUI's cost is the start**: it compiles 8.7 MB of WASM (3.4 MB gzip, which localhost
-  hides) and sets up the GPU before it can draw. Without WebGPU it takes about 1.4 s.
+- **On screen, React and GPUI are behind.** Every DOM storefront but React paints products before
+  React does, React before GPUI, and Phoenix also before Svelte, Next.js and Leptos.
+- **Two pairs separate on a press:** Solid's and Svelte's badges appear sooner than Phoenix's,
+  whose click is a server round trip. No other pair does, canvas or DOM.
+- **GPUI's cost is the start**: it compiles 8.7 MB of WASM (3.4 MB gzip, a download
+  localhost hides) and sets up the GPU before it can draw. Without WebGPU it took about 1.4 s
+  (2026-12-29, not measured again).
 - **The press is fired from inside the page.** An automated mouse click makes headless
   Chromium hold a DOM page's next frame for about 40 ms. GPUI cancels `pointerdown` and
   does not pay it: with real clicks web-vanilla read about 50 ms against GPUI's 15–20.
@@ -669,6 +684,56 @@ run. Product images are stubbed, each measured Add click must increase the real 
 and incomplete subjects are excluded from rankings rather than silently censored.
 
 Live numbers from your own browsing land in the same Dashboard under their own sessions.
+
+### Where each app loses, and what the numbers do not show
+
+Only measured losses are listed. "Loading run" is the production table above (2026-12-30),
+"frames" is `pnpm bench:frames` (same day), "scaling" is the 2026-12-29 table and "bundle" the
+2026-12-08 one; the last two were not measured again.
+
+| App | Where it loses | From |
+| --- | --- | --- |
+| `web-react` | Paints products 41 ms and LCP 32 ms after the no-framework baseline. On screen at 104 ms, behind every other DOM storefront. Slowest median to paint 5,000 cards (964 ms). Largest in the bundle table (309 KB gzip, with the Lab and dashboard in it). | loading run, frames, scaling, bundle |
+| `web-next` | Paints products 48 ms and FCP 20 ms after the baseline. Its first byte takes 15 ms against 2.5–6.3 ms elsewhere, a gap that held in both runs (TTFB is not in the table above), and 244 ms at 5,000 cards. 240 KB gzip. | loading run, scaling, bundle |
+| `web-solid` | First paint 12 ms after the baseline, and after React and Svelte too. | loading run |
+| `web-svelte` | Little: its first byte is later than React's (6.3 against 2.5 ms, both runs), and Phoenix gets products on screen sooner (59 against 69 ms). | loading run, frames |
+| `web-leptos` | No timing separates behind the baseline. It ships more: the WASM alone is 226 KB gzip today, against 39 KB for all of Solid in the bundle table. Phoenix gets products on screen sooner (59 against 70 ms). | loading run, frames, bundle |
+| `web-phoenix` | Every click is a server round trip. At about 50 cards that costs little on localhost (25 ms to the badge on screen, behind Solid's and Svelte's 16). At 5,000 cards a click takes 359 ms where the others take 53–71. | frames, scaling |
+| `web-vanilla` | No timing in the tables separates it behind a framework. It records more DOM mutations (12) than four of them while doing less work. What hand-written updates cost to write was not measured. | loading run |
+| `web-gpui` | Last to put products on screen (187 ms), with 8.7 MB of WASM (3.4 MB gzip). It has no accessibility tree, which is a [separate check](e2e/README.md#web-gpui-has-no-accessibility-tree), not a benchmark. | frames |
+
+Inside one framework, the choices that showed: React Context re-runs six components on every
+timer tick where the other nine stores re-run one ([cart stores](#react-cart-stores-pnpm-benchprod---strategies)),
+and Emotion is the slowest styling engine at 5,000 cards, 720 ms against 590–624
+([styling engines](#styling-engines-pnpm-style-lab)).
+
+The streamed-UI renderers are a separate measurement ([`gen-ui-lab`](apps/gen-ui-lab/README.md#results-2026-12-30)):
+React reaches a first usable control later than Solid, Svelte inserts the most DOM nodes, and
+all four shift the layout equally (CLS 0.133) on the large stream.
+
+**What the numbers do not show**
+
+- **A real network.** Everything is localhost with no throttling, so bytes and round trips cost
+  almost nothing. That flatters the large bundles and Phoenix most. By how much was not measured.
+- **Other machines and browsers.** One Apple M1 Pro, headless Chromium, and no CPU throttling for
+  the storefronts. No Safari, Firefox or phone.
+- **More than one flow.** A cold load of the home page with images stubbed, then one press on the
+  first Add button. Not navigation, the product page, typing, the cart drawer or a long session.
+- **Memory and server cost.** Chrome's heap figure is too coarse to compare (9.5 MB in every
+  app). Nothing measures what Next.js or Phoenix cost the server, or how either behaves with
+  many visitors.
+- **Small differences.** Seven runs (five for scaling) and a no-overlap rule, not confidence
+  intervals. Some separations showed in only one of the two loading runs (third column above),
+  and the frame bench ran once.
+- **Other days.** Compare within one run. The 2026-12-29 loading table that this one replaced
+  (in git history) had click medians of 40–48 ms; today's are 19–34, with Phoenix no longer
+  apart from the baseline. Why was not looked into.
+- **A fair contest.** The apps are not feature-equivalent, `web-react` carries the Lab, the
+  dashboard and ten stores, one author wrote all of them, and React's markup is the parity
+  reference.
+- **Not measured at all.** Build time, developer experience, and the Leptos and Phoenix
+  streamed-UI renderers, whose numbers would not be comparable with the other four. No stream
+  came from a model.
 
 ## Project structure
 
