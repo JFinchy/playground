@@ -5,6 +5,7 @@ import { Aggregator } from "./aggregate.js";
 import { parseConfig, type GatewayConfig } from "./config.js";
 import { rpcError, sendJson } from "./http.js";
 import { passthrough } from "./passthrough.js";
+import { assertPortFree } from "./port.js";
 import { loadRedactor } from "./redact.js";
 import { Tracer } from "./trace.js";
 import { UpstreamPool } from "./upstreams.js";
@@ -138,6 +139,7 @@ export async function startGateway(
       else sendJson(res, 500, rpcError(null, -32603, "Internal error"));
     });
   });
+  await assertPortFree(host, port);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, resolve);

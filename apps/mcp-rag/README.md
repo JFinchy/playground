@@ -112,4 +112,6 @@ the seeded catalogue (the real seed draws prices at random) and leaves this READ
 - A renamed heading changes its `sourceId`.
 - No authentication. It listens on loopback only unless `HOST` says otherwise, and refuses
   a request whose `Origin` is not loopback.
+- On a loopback bind it refuses to start if anything already answers its port on
+  `127.0.0.1` or `::1`, so `localhost` cannot mean two servers.
 - A request body is 4 MiB at most.
