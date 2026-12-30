@@ -15,6 +15,9 @@ replay(recording satisfies Recording, ui) // or, over HTTP: for await (const tex
 
 `pnpm --filter @techstore/stream-ui test` runs the tests, `pnpm record` rewrites `fixtures/`.
 
+Renderers: `packages/stream-ui-react` and `packages/stream-ui-vanilla`, both shown by
+`apps/gen-ui-lab`.
+
 ## Why line-delimited JSON, not markup
 
 The stream is one JSON operation per line. A tolerant markup (`<card><text>…`) was the other
@@ -155,6 +158,14 @@ may be in both `removed` and `added` (replaced within one chunk); the order abov
 it. `updated` means props, value or child list changed, and may now and then include a
 node that ends up looking the same.
 
+Two cases the steps above do not cover:
+
+- **Mounting late.** The store may already hold content. Draw `getSnapshot().root` and
+  everything under it first, then subscribe.
+- **A stale id.** If an earlier subscriber pushes while being told, an `Update` can name a
+  node in `added` or `updated` that `getNode` no longer returns. Skip it; the update that
+  removed it follows.
+
 ### State
 
 The stream's `value` is a slider's or select's starting point. It follows the stream until
@@ -191,6 +202,46 @@ Defaults should look finished with no props set. Gap sizes: none 0, sm 8px, md 1
 Formatting, so frameworks match: a number with no fraction has no decimal point (`3`, not
 `3.0`); booleans are "Yes"/"No"; a null cell is empty. A price is `$12.50` for USD and
 `EUR 12.50` otherwise, always two decimals.
+
+The table leaves some things open. These are settled here so that renderers agree:
+
+| Case | Draw |
+| --- | --- |
+| A layout with a `title` | The title is an `h3`, and the box is a `group` named by it. |
+| A product `name` | An `h4`. The card is an `article` named by it, and its button is described by it. |
+| A slider with an empty `label` | No visible label; the control is named "Value". |
+| A select with an empty `label` | No visible label; the control is named by `placeholder`, else "Choose". |
+| A button with an empty `label` | Named by `action`, else "Button". |
+| A product with an empty `buttonLabel` | No button. |
+| A rating | Shown as `★ 4.6`, read as "Rated 4.6 out of 5". |
+
+`formatCell` and `formatPrice` implement the formats above for TypeScript renderers. A
+value off the `step` grid is printed as it is, while a range input moves its thumb to the
+nearest step.
+
+### Shared DOM and styling
+
+`@techstore/stream-ui/styles.css` styles the DOM renderers, in light and dark, so they look
+alike. It is optional, and it relies on these class names and data attributes. A part with
+nothing to show is absent or `hidden`; `label` and `input` are tied by `for` and `id`, with
+ids unique to each mount.
+
+| Node | DOM |
+| --- | --- |
+| `root` | `div.sui.sui-root` |
+| `layout` | `div.sui-layout[data-variant][data-direction][data-gap]` > `h3.sui-layout__title` + `div.sui-layout__body` (`--sui-columns`), which holds the children |
+| `text` | `h2`, `h3`, `small` or `p` `.sui-text[data-variant][data-tone]` |
+| `list` | `ul` or `ol` `.sui-list` > `li` |
+| `table` | `div.sui-table` > `table` > `caption`, `thead th[scope=col]`, `tbody` |
+| `metric` | `div.sui-metric[data-trend]` > `p.sui-metric__label`, `p.sui-metric__figure` (`span.sui-metric__value`, a space, `span.sui-metric__unit`), `p.sui-metric__delta` |
+| `button` | `button.sui-button[data-variant]` |
+| `slider` | `div.sui-control.sui-slider` > `label.sui-label`, `span.sui-output[aria-hidden]`, `input.sui-range` |
+| `select` | `div.sui-control.sui-select` > `label.sui-label`, `select.sui-input` |
+| `image` | `div.sui-media.sui-image[data-aspect]` > `img` |
+| `product` | `article.sui-product` > `div.sui-media.sui-product__media` > `img[alt=""]`, then `span.sui-product__badge`, `h4.sui-product__name`, `span.sui-product__rating[role=img]`, `p.sui-product__description`, `div.sui-product__footer` (`span.sui-product__price`, `button.sui-button`) |
+| `unknown` | `div.sui-unknown` (`display: contents`) |
+
+Below 560px the stylesheet stacks grid columns into one, so that narrow screens reflow.
 
 **Safety.** Every string is text: use `textContent` or the framework's escaping, never
 `innerHTML`. Do not evaluate `action`; match it against names the host knows. Image URLs
