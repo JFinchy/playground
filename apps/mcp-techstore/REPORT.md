@@ -52,6 +52,14 @@ already, because the tap records any request. The compression case was checked b
 - `a2a-playground` tests: their ports (3860-3899) are outside this task's range.
 - `mcp-techstore test` on its default ports, Linux and CI.
 
+## Seen during the run
+
+- The green gate command, as given, also builds `stream-ui-leptos` (1.3 GB in `target/`) and
+  `stream-ui-phoenix` (`_build/`, `deps/`): its filter excludes only the two web apps. On a
+  nearly full disk, add `--filter='!@techstore/stream-ui-leptos'` or clean up after.
+- I removed the build output and the database I created. The data volume had 5.2 GiB free
+  afterwards.
+
 ## Changes for the coordinator
 
 - **`apps/gate-checks/src/stack.ts` needs `GRPC_URL`** (outside this task's paths). Without
