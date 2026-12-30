@@ -69,7 +69,7 @@ export function ConcurrentDemo() {
           {/* Status Indicator */}
           <div className="flex justify-between items-center mb-2">
             <span className="text-sm text-gray-500">
-              List Query: <span className="font-mono bg-gray-100 px-1">{deferredQuery || "(empty)"}</span>
+              List Query: <span className="font-mono bg-gray-100 text-gray-600 px-1">{deferredQuery || "(empty)"}</span>
             </span>
             {isStale && (
               <span className="text-xs font-bold text-amber-600 animate-pulse bg-amber-100 px-2 py-1 rounded">

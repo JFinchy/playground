@@ -13,6 +13,8 @@
   });
 </script>
 
+<svelte:head><title>TechStore Svelte</title></svelte:head>
+
 <div class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
   <Header />
   <main class="flex-1 container mx-auto px-4 py-8">

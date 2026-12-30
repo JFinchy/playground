@@ -43,6 +43,71 @@ while UnoCSS's `preset-uno` keeps Tailwind 3's (`rgb(37,99,235)`).
 into one picture for eyeballing. For a live, interactive version, use `web-compare`
 (<http://localhost:4006>).
 
+## Accessibility
+
+```sh
+pnpm a11y --prod                       # every DOM storefront (needs api-rest, like parity)
+APPS=web-react API_URL=http://localhost:3150 pnpm a11y --prod
+pnpm --filter gen-ui-lab test          # includes the four streamed-UI renderers
+```
+
+**`pnpm a11y`** (`a11y.ts`, `scripts/a11y.ts`) does two things per app:
+
+- **axe-core** on each page state: home, product, unknown product, the cart empty, with an
+  item, with a refused and an accepted promo code, the devtools overlay, the API failing
+  (apps that fetch in the browser), and web-react's lab pages, internals panel and dashboard.
+  Rules are WCAG 2.0 to 2.2 A and AA plus axe's best practices, **none disabled**. The one
+  allowance is timing: a header that flashes yellow for 300ms after a render is scanned once
+  the flash is over.
+- **A keyboard walk of the cart:** nothing off screen takes focus and everything that does is
+  outlined; an item can be added; the cart opens as a dialog with focus inside it and the page
+  behind out of reach; promo results are in a live region; Escape and Close shut it and put
+  focus back on **Open cart**.
+
+Telemetry is stubbed, so a run writes nothing. `gen-ui-lab/tests/a11y.spec.ts` scans what
+React, vanilla, Solid and Svelte draw from three recorded streams, half way and finished, in
+light and dark, and works every control with the keyboard.
+
+CI's **Visual parity** job fails on the five Node storefronts. **web-leptos and web-phoenix
+are reported but do not fail it yet**, and `pnpm a11y` has never been run on them. They were
+given the colour, badge-name and live-region edits without being built. They still lack the
+cart dialog (focus moves in, Escape, the closed drawer made `inert`) and the level-two heading
+above the products. The Leptos and Phoenix stream-UI renderers are not scanned; their own
+tests hold their DOM equal to the vanilla renderer's.
+
+### What a green run does not establish
+
+A pass means these rules found nothing and this one walk worked. It is not a claim of WCAG
+conformance, and automated rules catch only part of it. A person still has to check:
+
+- **With a screen reader** (VoiceOver, NVDA): that names make sense, that the reading order
+  follows the task, and that messages are actually spoken. The walk only checks that a live
+  region exists. Adding to the cart, the expiring timer and a price change announce nothing
+  by design or omission; nothing here judges which should.
+- **Whether text is right:** image `alt` text, headings, link and error wording are checked for
+  presence, not meaning.
+- **What axe leaves undecided** (printed at the end of a run), such as contrast over images
+  or of a single character.
+- **What axe does not measure:** contrast of placeholders, input borders and focus rings
+  against their surroundings, and whether a focus ring is visible enough rather than merely
+  present.
+- **Zoom to 400%, narrow screens, text spacing, forced colours, reduced motion.** Every scan is
+  at 1280x900. The cart drawer is a fixed 384px.
+- **Time limits:** the cart empties after five minutes with no warning and no way to extend it,
+  which WCAG 2.2.1 asks for. No rule tests this.
+- **Focus after the focused control disappears** (Apply, Remove, a cart line's ×) falls back to
+  the page body. Escape still works.
+
+### web-gpui has no accessibility tree
+
+It paints into one `<canvas>`, so neither check can run on it, and there is nothing for them to
+check: Chromium's accessibility tree holds a canvas and an unnamed textbox, with no buttons,
+products or prices, and a screen reader finds an empty page. GPUI 0.3's AccessKit adapters
+cover desktop platforms, not the web (details in `apps/web-gpui/README.md`). Its source gives a
+focus handle only to the promo box, so the buttons cannot be reached with the keyboard either.
+Fixing it means a parallel DOM or an upstream web adapter; a storefront for real shoppers
+could not ship like this.
+
 ## React cart stores
 
 web-react's cart runs on one of ten stores, chosen with `?strategy=`

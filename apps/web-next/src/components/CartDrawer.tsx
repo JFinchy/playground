@@ -1,11 +1,27 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCartDrawer, useCartStore } from '@/lib/store';
 import { useIsClient } from '@/lib/use-is-client';
 
 const formatTime = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`;
+
+/** While the cart is open: focus is inside it, the page behind is inert, Escape closes it. */
+function holdFocus(drawer: HTMLElement, close: () => void) {
+  const opener = document.activeElement as HTMLElement | null;
+  const behind = drawer.parentElement!.querySelectorAll<HTMLElement>(':scope > header, :scope > main, :scope > section');
+  behind.forEach((el) => (el.inert = true));
+  // The first button is Close. The drawer is still sliding in: do not scroll to it.
+  drawer.querySelector('button')!.focus({ preventScroll: true });
+  const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+  document.addEventListener('keydown', onKey);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    behind.forEach((el) => (el.inert = false));
+    opener?.focus({ preventScroll: true });
+  };
+}
 
 // Same drawer as web-react (storefront parity is checked by `pnpm parity`).
 export function CartDrawer() {
@@ -23,16 +39,25 @@ export function CartDrawer() {
   const resetPromo = useCartStore((s) => s.resetPromo);
   const removeFromCart = useCartStore((s) => s.removeFromCart);
   const [promoInput, setPromoInput] = useState('');
+  const drawer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isOpen) return holdFocus(drawer.current!, () => setOpen(false));
+  }, [isOpen, setOpen]);
 
   const total = items.reduce((sum, item) => sum + (item.product?.price || 0) * item.quantity, 0);
 
   return (
     <>
       <div
+        ref={drawer}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-title"
+        inert={!isOpen}
         className={`fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
         <div className="p-4 border-b flex justify-between items-center bg-gray-50">
-          <h2 className="text-xl font-bold">Shopping Cart</h2>
+          <h2 id="cart-title" className="text-xl font-bold">Shopping Cart</h2>
           <button onClick={() => setOpen(false)} className="text-gray-500 hover:text-black">
             Close
           </button>
@@ -65,7 +90,7 @@ export function CartDrawer() {
                     <span className="font-bold">${((item.product?.price || 0) * item.quantity).toFixed(2)}</span>
                     <button
                       onClick={() => removeFromCart(item.productId)}
-                      className="text-gray-400 hover:text-red-500"
+                      className="text-gray-500 hover:text-red-600"
                       aria-label={`Remove ${item.product?.name}`}
                     >
                       ×
@@ -79,16 +104,16 @@ export function CartDrawer() {
 
         <div className="p-4 border-t bg-gray-50 space-y-4">
           {items.length > 0 && (
-            <div className="bg-white p-3 rounded border border-gray-200">
+            <div aria-live="polite" className="bg-white p-3 rounded border border-gray-200">
               {promoCode ? (
                 <div className="flex justify-between items-center">
-                  <span className="text-green-600 font-medium">Code {promoCode} applied!</span>
+                  <span className="text-green-700 font-medium">Code {promoCode} applied!</span>
                   <button
                     onClick={() => {
                       resetPromo();
                       setPromoInput('');
                     }}
-                    className="text-red-500 text-xs underline"
+                    className="text-red-600 text-xs underline"
                   >
                     Remove
                   </button>
@@ -110,7 +135,7 @@ export function CartDrawer() {
                   </button>
                 </div>
               )}
-              {promoStatus === 'invalid' && <p className="text-red-500 text-xs mt-1">Invalid code</p>}
+              {promoStatus === 'invalid' && <p className="text-red-600 text-xs mt-1">Invalid code</p>}
             </div>
           )}
 
@@ -120,18 +145,18 @@ export function CartDrawer() {
               <span className="font-medium">${total.toFixed(2)}</span>
             </div>
             {mounted && discount > 0 && (
-              <div className="flex justify-between items-center mb-1 text-green-600">
+              <div className="flex justify-between items-center mb-1 text-green-700">
                 <span>Discount:</span>
                 <span>-${discount.toFixed(2)}</span>
               </div>
             )}
             <div className="flex justify-between items-center mt-2 pt-2 border-t">
               <span className="font-bold text-lg">Total:</span>
-              <span className="font-bold text-xl text-green-600">${Math.max(total - (mounted ? discount : 0), 0).toFixed(2)}</span>
+              <span className="font-bold text-xl text-green-700">${Math.max(total - (mounted ? discount : 0), 0).toFixed(2)}</span>
             </div>
           </div>
 
-          <button className="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">Checkout</button>
+          <button className="w-full bg-green-700 text-white py-3 rounded-lg font-bold hover:bg-green-800">Checkout</button>
         </div>
       </div>
       {isOpen && (

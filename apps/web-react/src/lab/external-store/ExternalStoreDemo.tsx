@@ -37,7 +37,7 @@ function SafeTicker() {
   // useSyncExternalStore ensures this component always sees a consistent snapshot
   // during rendering, preventing "tearing" (visual inconsistencies).
   const value = useSyncExternalStore(tickerStore.subscribe, tickerStore.getSnapshot);
-  return <div className="text-4xl font-mono font-bold text-green-600">{value}</div>;
+  return <div className="text-4xl font-mono font-bold text-green-700">{value}</div>;
 }
 
 function UnsafeTicker() {

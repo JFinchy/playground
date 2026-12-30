@@ -81,7 +81,7 @@ export function StreamingDemo() {
         >
           {running ? "Running…" : "Run"}
         </button>
-        {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
+        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

@@ -165,7 +165,7 @@ export function PaintBreakdownDemo() {
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
         <h3 className="font-bold text-gray-900 mb-4">Timeline</h3>
         {events.length === 0 ? (
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-gray-500">
             No data yet — click Run above.
           </p>
         ) : (
@@ -180,7 +180,7 @@ export function PaintBreakdownDemo() {
                 <span className="text-[11px] font-semibold text-gray-700 whitespace-nowrap">
                   {e.name}
                 </span>
-                <span className="text-[10px] text-gray-400 whitespace-nowrap">
+                <span className="text-[10px] text-gray-500 whitespace-nowrap">
                   {e.time}ms
                 </span>
                 <span className="w-2 h-2 rounded-full bg-blue-600 mt-1" />

@@ -36,7 +36,7 @@ const CartBadge = connected(function CartBadge({
 
   if (count === 0) return null;
   return (
-    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
+    <span id="cart-count" className="absolute -top-2 -right-2 bg-red-600 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
       {count}
     </span>
   );
@@ -52,7 +52,7 @@ export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderP
       <div className="container mx-auto px-4 h-16 flex justify-between items-center">
         <div className="flex items-center gap-8">
           <h1 className="text-xl font-black tracking-tight text-blue-600">
-            TechStore <span className="font-light text-gray-400">Playground</span>
+            TechStore <span className="font-light text-gray-500">Playground</span>
           </h1>
           
           <nav className="hidden md:flex gap-4">
@@ -74,6 +74,7 @@ export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderP
             <div className="flex items-center gap-1 bg-purple-50 text-purple-900 p-1 rounded border border-purple-100">
               <span className="font-bold px-1">API</span>
               <select 
+                aria-label="API"
                 value={apiStrategy} 
                 onChange={(e) => setApiStrategy(e.target.value as ApiStrategy)}
                 className="bg-transparent border-none focus:ring-0 text-purple-900 font-medium cursor-pointer"
@@ -112,7 +113,9 @@ export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderP
           {/* Cart Trigger */}
           <button 
             onClick={onOpenCart}
+            id="open-cart"
             aria-label="Open cart"
+            aria-labelledby="open-cart cart-count"
             className="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
           >
             <div className="relative">
@@ -123,7 +126,7 @@ export function Header({ onOpenCart, internalsOpen, onToggleInternals }: HeaderP
             </div>
           </button>
           
-          <div className="text-[10px] text-gray-300 font-mono w-12 text-right">
+          <div className="text-[10px] text-gray-500 font-mono w-12 text-right">
              Renders: <span ref={renderCountEl}>0</span>
           </div>
         </div>
