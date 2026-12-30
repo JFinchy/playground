@@ -93,22 +93,53 @@ another only when their two ranges do not overlap. Results are also written to
 - **DOM mutation records** and **DOM nodes added** count how each renderer happens to write;
   fewer is not by itself faster.
 
-### Results, 2026-12-29
+### Results, 2026-12-30
 
-Indicative only: an Apple M1 Pro (8 cores) shared with other work, headless Chromium 151.
-Eight rounds at 1x CPU throttle (load average 20 falling to 8) and four at 4x (load 8 to 9).
+`pnpm --filter gen-ui-lab bench`, and again with `--throttle 4`: eight rounds each, production
+build, headless Chromium 151, an Apple M1 Pro. The 1-minute load average was 2.2–6.6 at 1x and
+2.1–6.0 at 4x. (The script heads every report "indicative only", quiet machine or not.)
+Median (fastest–slowest), times in ms.
 
-- **Speed: no renderer is consistently faster.** Long tasks, blocking time, interaction latency
-  and INP had overlapping ranges for every pair, on both fixtures at both throttles. The few
-  timings that did not overlap (first control from navigation, CLS, one 4x time to first control
-  from data) did not repeat across fixtures and throttles, and with this many comparisons some
-  are expected by chance.
-- **DOM mutation records on `stress-catalog`: Solid makes the fewest** (4,345), then React
-  (5,385), Svelte (7,029) and vanilla (7,623). On `product-advisor`: Solid and React 48, vanilla
-  53, Svelte 91.
-- **Svelte inserts more nodes** (6,861 against 4,144 on `stress-catalog`). The elements are the
-  same as React's and Solid's; the rest are the comment and empty text nodes that mark where its
-  blocks are.
-- At 4x, none keeps up with `stress-catalog`: its 12 s of stream took 16–28 s.
-- `stress-catalog` has a CLS of about 0.13 in all four, because the table at its top keeps
-  growing.
+| `product-advisor` | React | Vanilla | Solid | Svelte |
+| --- | ---: | ---: | ---: | ---: |
+| First usable control from navigation, 1x | 1229 (1227–1289) | 1213 (1209–1236) | 1215 (1212–1217) | 1220 (1214–1222) |
+| the same, 4x | 1326 (1314–1516) | 1288 (1272–1295) | 1294 (1285–1299) | 1302 (1298–1312) |
+| First usable control from its data, 1x / 4x | 7.8 / 16 | 8.8 / 14 | 9.4 / 16 | 8.1 / 16 |
+| Key latency, median, 1x / 4x | 2.4 / 4.0 | 1.9 / 3.5 | 2.3 / 3.7 | 2.5 / 3.8 |
+| CLS | 0.016 | 0.016 | 0.016 | 0.016 |
+| DOM mutation records / nodes added | 48 / 34 | 53 / 34 | 48 / 35 | 91 / 77 |
+
+| `stress-catalog` | React | Vanilla | Solid | Svelte |
+| --- | ---: | ---: | ---: | ---: |
+| First usable control from navigation, 1x | 65 (64–68) | 52 (50–57) | 54 (52–54) | 60 (57–66) |
+| the same, 4x | 216 (197–228) | 178 (135–184) | 185 (167–190) | 189 (181–200) |
+| First usable control from its data, 1x / 4x | 6.7 / 25 | 2.8 / 26 | 4.2 / 27 | 4.1 / 26 |
+| Stream duration, s, 1x / 4x | 11.9 / 17.5 | 11.9 / 17.3 | 11.9 / 17.3 | 11.9 / 17.7 |
+| Long tasks, 4x (none at 1x) | 3.5 (1–7) | 2 (1–4) | 1 (0–6) | 4 (2–7) |
+| Blocking time over 50 ms, 4x | 11 (0–80) | 6 (2–13) | 3.5 (0–24) | 13 (2–32) |
+| Key latency, median, 1x | 5.4 | 5.9 | 5.5 | 5.6 |
+| the same, 4x | 17.5 (16.4–19.1) | 16.5 (15.6–17.2) | 17.1 (15.4–19.0) | 18.5 (17.5–20.0) |
+| Key latency, p95, 1x / 4x | 11.4 / 48 | 11.5 / 49 | 11.5 / 54 | 11.4 / 52 |
+| INP, 1x / 4x | 16 / 56 | 16 / 64 | 16 / 56 | 16 / 56 |
+| CLS, 1x / 4x | 0.133 / 0.132 | 0.134 / 0.132 | 0.133 / 0.132 | 0.134 / 0.132 |
+| DOM mutation records | 5,385 | 7,623 | 4,345 | 7,029 |
+| DOM nodes added | 4,144 | 4,144 | 4,144 | 6,861 |
+
+- **React is later to a first usable control from navigation than Solid**, on both fixtures at
+  both throttles (11–32 ms between medians). It also separates behind vanilla in three of the
+  four cases. From the data arriving, no pair separates, so drawing is not where the gap is;
+  loading the renderer's code is the likely part, and was not measured on its own.
+- **Otherwise speed does not separate**, except once: vanilla's median key latency beat Svelte's
+  on `stress-catalog` at 4x, and not at 1x.
+- **Solid makes the fewest DOM mutation records on `stress-catalog`**, then React, Svelte and
+  vanilla. That counts how each one writes, not how fast it is.
+- **Svelte inserts more nodes.** The elements are the same as React's and Solid's; the rest are
+  the comment and empty text nodes that mark where its blocks are.
+- At 4x, none keeps up with `stress-catalog`: its 12 s of stream took 17–18 s.
+
+**Why `stress-catalog` shifts.** Its stock table is the second thing on the page, above 40 aisle
+panels, and gets 12 rows after each aisle. The first 12 rows push the "Aisle 1" panel out of the
+1280x720 view in three shifts (0.069, 0.053 and 0.010 in React, of 0.133); later rows move only
+what is already off screen. Replaying the same stream with the table held in a 240 px box that
+scrolls scores 0.004 in all four renderers. So the cause is the stream's layout, a growing table
+above other content, and no renderer's. Some rounds read higher, up to 0.167; those were not traced.

@@ -11,7 +11,8 @@
  *   APPS=web-vanilla,web-gpui RUNS=3 pnpm bench:frames
  *
  * Frames come from Chrome's screencast, so both are quantised to its frame
- * interval (about 8 ms here). Needs api-rest up.
+ * interval (about 8 ms here). Needs api-rest up, on :3001 or wherever `API_URL`
+ * says. The apps' telemetry POSTs are blocked, as in `pnpm bench`.
  *
  * The press is dispatched from inside the page. An automated mouse press makes
  * headless Chromium hold a DOM page's next frame for about 40 ms, which a
@@ -21,6 +22,7 @@ import { chromium, type Browser, type CDPSession } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PNG } from "pngjs";
+import { apiArgs } from "../app-api";
 import { APPS, baseUrl, CANVAS_APPS, type TargetApp } from "../apps";
 import { busyPorts, startProd, stopProd } from "../prod-servers";
 import { FIRST_ADD, GPU_ARGS, VIEWPORT } from "../screen";
@@ -112,6 +114,9 @@ async function measure(browser: Browser, app: TargetApp): Promise<Sample> {
   try {
     const page = await context.newPage();
     await stubRemoteImages(page);
+    await page.route("**/telemetry", (route) =>
+      route.request().method() === "POST" ? route.abort() : route.continue(),
+    );
     const frames = await record(await context.newCDPSession(page));
     await page.goto(baseUrl(app), { waitUntil: "commit" });
     const painted = await firstFrame(frames, (f) => shows(f, ADD_FACE, isBlue), "the products");
@@ -161,7 +166,7 @@ async function main() {
   await mkdir(logDir, { recursive: true });
   const servers = [];
   const results: Record<string, Sample[]> = {};
-  const browser = await chromium.launch({ args: GPU_ARGS });
+  const browser = await chromium.launch({ args: [...GPU_ARGS, ...apiArgs(API_URL)] });
   try {
     for (const app of apps) {
       process.stdout.write(`  ${app.name}: building + starting...`);
