@@ -12,7 +12,9 @@
  * (losing the cart on reload is documented). Needs api-rest up.
  */
 import { chromium, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
+import { createServer } from "node:http";
 import path from "node:path";
 import { APPS, baseUrl, type TargetApp } from "../apps";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
@@ -37,6 +39,18 @@ const STYLE_LAB: TargetApp = {
 };
 
 type Product = { id: string; name: string; price: number };
+
+/**
+ * web-next fetches on its server, out of the browser's reach, so it is given
+ * this in place of the API: one that a scenario can take away.
+ */
+let apiDown = false;
+const proxy = createServer((req, res) => {
+  if (apiDown) return void res.writeHead(503).end();
+  fetch(`${API_URL}${req.url}`)
+    .then(async (r) => res.writeHead(r.status, { "content-type": "application/json" }).end(Buffer.from(await r.arrayBuffer())))
+    .catch(() => res.writeHead(502).end());
+});
 
 /** One page of one app, with the handful of things a shopper does. */
 function shop(app: TargetApp, context: BrowserContext, page: Page, products: Product[]) {
@@ -210,6 +224,22 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "api-down-then-retry",
+    // Needs the server we start ourselves, pointed at the proxy.
+    apps: (app) => PROD && app === "web-next",
+    async run(s) {
+      apiDown = true;
+      try {
+        await s.page.goto(`${baseUrl(s.app)}/`);
+        await expect(s.page.getByText(/error loading products/i)).toBeVisible();
+      } finally {
+        apiDown = false;
+      }
+      await s.page.getByRole("button", { name: "Try again" }).click();
+      await expect(s.page.getByRole("button", { name: "Add", exact: true }).first()).toBeVisible();
+    },
+  },
+  {
     name: "nav-links",
     apps: storefront,
     async run(s) {
@@ -350,6 +380,11 @@ async function main() {
       const busy = await busyPorts(apps);
       if (busy.length) throw new Error(`--prod needs these ports free: ${busy.join(", ")}`);
       await mkdir(logs, { recursive: true });
+      proxy.listen(0);
+      await once(proxy, "listening");
+      const api = `http://localhost:${(proxy.address() as { port: number }).port}`;
+      const next = apps.find((a) => a.name === "web-next");
+      if (next) apps[apps.indexOf(next)] = { ...next, prod: { ...next.prod, env: { ...next.prod.env, API_URL: api } } };
     }
     for (const app of apps) {
       if (PROD) servers.set(app, await startProd(app, logs));
@@ -369,6 +404,7 @@ async function main() {
   } finally {
     await browser.close();
     for (const [app, server] of servers) await stopProd(app, server);
+    proxy.close();
   }
   if (failed.length) throw new Error(`\n${failed.length} failing: ${failed.join(", ")}`);
 }
