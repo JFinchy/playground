@@ -61,6 +61,21 @@ still calls the hook after every commit. They are taken on untimed visits, so wa
 fiber tree never affects a timing. Store runs are saved to `bench-results/` and not posted
 to the Dashboard, which would average them all into one "react".
 
+## Style lab
+
+`apps/style-lab` is one storefront built once per styling engine (`engines.json`).
+
+```sh
+pnpm style-lab --check                              # every engine must match Tailwind (CI)
+pnpm style-lab                                      # plus bytes, build, HMR and runtime cost
+ENGINES=panda,emotion RUNS=3 COUNTS=50 pnpm style-lab
+```
+
+Both need `api-rest` on :3001. The harness builds and serves each engine on ports
+4010–4017 and uses 4009 for the HMR dev server; the HMR step edits a style source file and
+restores it. Styles are written once in `apps/style-lab/src/spec.ts`; run
+`pnpm --filter style-lab generate` after changing it (lint fails if the output is stale).
+
 ## Scaling benchmark
 
 From the repo root, with `api-rest` running:

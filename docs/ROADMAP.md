@@ -190,7 +190,7 @@ constant and vary one library, so the library is the only difference. Both reuse
 - [ ] **[#28](https://github.com/JFinchy/playground/issues/28) The same store in every framework:** one XState / nanostores cart package, used from React, Solid, Svelte and vanilla, to separate the store's cost from the framework's cost of reacting to it.
 
 **Styling** (label `styling`):
-- [ ] **[#29](https://github.com/JFinchy/playground/issues/29) Style lab:** a small Vite + React storefront per engine (Tailwind 4, UnoCSS, Panda, vanilla-extract, StyleX, CSS Modules, plain CSS, Emotion or styled-components), each held to `pnpm parity --check` against the Tailwind one. Metrics: CSS and JS bytes, build and HMR time, FCP and TBT, runtime style insertion, style recalc per click. Replaces the per-app engines the PRD planned, which parity converged on purpose.
+- [x] **[#29](https://github.com/JFinchy/playground/issues/29) Style lab (2026-12-29):** `apps/style-lab`, one storefront built with Tailwind 4, UnoCSS, Panda, vanilla-extract, StyleX, CSS Modules, plain CSS or Emotion, each held to the Tailwind build by `pnpm style-lab --check` (in CI). `pnpm style-lab` measures bytes, build and HMR time, FCP and blocking time, runtime rule insertion and style recalc. Results in the README. Replaces the per-app engines the PRD planned, which parity converged on purpose.
 
 ## Backlog
 Not scheduled. Pick up when the phases above leave room.
