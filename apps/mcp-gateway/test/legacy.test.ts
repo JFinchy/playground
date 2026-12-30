@@ -4,9 +4,9 @@
  */
 import assert from "node:assert/strict";
 import type { ServerResponse } from "node:http";
-import { after, before, test } from "node:test";
-import { startGateway, type Gateway } from "../src/server.js";
-import { connect, fakeUpstream } from "./helpers.js";
+import { before, test } from "node:test";
+import type { Gateway } from "../src/server.js";
+import { connect, fakeUpstream, startTestGateway } from "./helpers.js";
 
 let upstream: Awaited<ReturnType<typeof fakeUpstream>>;
 let gateway: Gateway;
@@ -44,11 +44,7 @@ before(async () => {
       call!.res.end();
     }
   });
-  gateway = await startGateway({ upstreams: [{ name: "old", url: upstream.url }] }, { port: 3570 });
-});
-after(async () => {
-  await gateway.close();
-  await upstream.stop();
+  gateway = await startTestGateway({ upstreams: [{ name: "old", url: upstream.url }] }, { port: 3570 });
 });
 
 test("turns a 2025 elicitation into input_required, and answers its ping", { timeout: 5_000 }, async () => {

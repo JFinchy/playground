@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
-import { startGateway, type Gateway } from "../src/server.js";
-import { connect, dummyUrl, startDummies, type Running } from "./helpers.js";
+import { before, test } from "node:test";
+import type { Gateway } from "../src/server.js";
+import { assertNothingListens, connect, dummyUrl, startDummies, startTestGateway } from "./helpers.js";
 
-let dummies: Running;
 let gateway: Gateway;
 
 before(async () => {
-  dummies = await startDummies();
-  gateway = await startGateway(
+  await startDummies();
+  await assertNothingListens(3599);
+  gateway = await startTestGateway(
     {
       upstreams: [
         { name: "core", url: dummyUrl("core"), allowTools: ["echo", "fail"] },
@@ -17,10 +17,6 @@ before(async () => {
     },
     { port: 3530 },
   );
-});
-after(async () => {
-  await gateway.close();
-  await dummies.stop();
 });
 
 const get = async (path: string) => (await fetch(gateway.url + path)).json() as Promise<any>;

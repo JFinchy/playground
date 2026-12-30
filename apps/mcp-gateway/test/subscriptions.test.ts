@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import type { ServerResponse } from "node:http";
-import { after, before, test } from "node:test";
-import { startGateway, type Gateway } from "../src/server.js";
-import { connect, fakeUpstream } from "./helpers.js";
+import { before, test } from "node:test";
+import type { Gateway } from "../src/server.js";
+import { connect, fakeUpstream, startTestGateway } from "./helpers.js";
 
 let upstream: Awaited<ReturnType<typeof fakeUpstream>>;
 let gateway: Gateway;
@@ -20,11 +20,7 @@ before(async () => {
     const result = { resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: { listChanged: true } }, ttlMs: 0, cacheScope: "private" };
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
   });
-  gateway = await startGateway({ upstreams: [{ name: "flaky", url: upstream.url }] }, { port: 3560 });
-});
-after(async () => {
-  await gateway.close();
-  await upstream.stop();
+  gateway = await startTestGateway({ upstreams: [{ name: "flaky", url: upstream.url }] }, { port: 3560 });
 });
 
 test("cuts the client's stream when an upstream stream breaks, so it listens again", { timeout: 5_000 }, async () => {

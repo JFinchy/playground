@@ -1,20 +1,15 @@
 /** The dummies' conformance suite, run through /servers/<name>/mcp. */
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { before, test } from "node:test";
 import { CHECKS, runConformance, SERVER_NAMES } from "mcp-dummies/conformance";
-import { startGateway, type Gateway } from "../src/server.js";
-import { dummyUpstreams, startDummies, type Running } from "./helpers.js";
+import type { Gateway } from "../src/server.js";
+import { dummyUpstreams, startDummies, startTestGateway } from "./helpers.js";
 
-let dummies: Running;
 let gateway: Gateway;
 
 before(async () => {
-  dummies = await startDummies();
-  gateway = await startGateway({ upstreams: dummyUpstreams() }, { port: 3500 });
-});
-after(async () => {
-  await gateway.close();
-  await dummies.stop();
+  await startDummies();
+  gateway = await startTestGateway({ upstreams: dummyUpstreams() }, { port: 3500 });
 });
 
 test("the gateway binds loopback by default", () => {

@@ -1,15 +1,14 @@
 /** A blocked tool cannot be listed or called, on either route, however the request is dressed. */
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
-import { startGateway, type Gateway } from "../src/server.js";
-import { connect, dummyUrl, modern, post, startDummies, type Running } from "./helpers.js";
+import { before, describe, test } from "node:test";
+import type { Gateway } from "../src/server.js";
+import { connect, dummyUrl, modern, post, startDummies, startTestGateway } from "./helpers.js";
 
-let dummies: Running;
 let gateway: Gateway;
 
 before(async () => {
-  dummies = await startDummies();
-  gateway = await startGateway(
+  await startDummies();
+  gateway = await startTestGateway(
     {
       upstreams: [
         { name: "core", url: dummyUrl("core"), allowTools: ["echo"] },
@@ -19,10 +18,6 @@ before(async () => {
     },
     { port: 3510 },
   );
-});
-after(async () => {
-  await gateway.close();
-  await dummies.stop();
 });
 
 /** Whether `toggle_extras` ever ran, asked of the upstream directly. */

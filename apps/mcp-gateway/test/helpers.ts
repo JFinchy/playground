@@ -1,12 +1,20 @@
 /**
  * Test fixtures. The dummies run as a child process on 3330-3334 (their own `pnpm test`
  * owns 3310-3321); gateways and fake upstreams stay inside 3500-3599.
+ *
+ * Whatever is started here is stopped here, after the file's tests. A file's own `after`
+ * cannot do it: when one start fails it has no handle on the others, and they would keep
+ * the process alive for good.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { connect as tcpConnect } from "node:net";
+import { after } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport, type ClientOptions } from "@modelcontextprotocol/client";
 import { SERVER_NAMES, type ServerName } from "mcp-dummies/conformance";
+import type { GatewayConfig } from "../src/config.js";
+import { startGateway, type Gateway } from "../src/server.js";
 
 export const DUMMY_BASE_PORT = 3330;
 
@@ -19,6 +27,31 @@ export interface Running {
   stop(): Promise<void>;
 }
 
+const running: Running["stop"][] = [];
+after(async () => {
+  for (const stop of running.splice(0).reverse()) await stop();
+});
+
+const taken = (port: number | string) =>
+  new Error(`Port ${port} is already in use; the gateway tests need 3330-3344 and 3500-3599`);
+
+/** For a port a test expects to find nobody on. */
+export function assertNothingListens(port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const socket = tcpConnect({ port, host: "127.0.0.1" });
+    socket.once("connect", () => (socket.destroy(), reject(taken(port))));
+    socket.once("error", () => resolve());
+  });
+}
+
+export async function startTestGateway(config: GatewayConfig, options: { port: number }): Promise<Gateway> {
+  const gateway = await startGateway(config, options).catch((error: NodeJS.ErrnoException) => {
+    throw error.code === "EADDRINUSE" ? taken(options.port) : error;
+  });
+  running.push(() => gateway.close());
+  return gateway;
+}
+
 /** Starts every dummy and resolves once all five have printed their URL. */
 export async function startDummies(base = DUMMY_BASE_PORT): Promise<Running> {
   const cwd = fileURLToPath(new URL("../../mcp-dummies/", import.meta.url));
@@ -27,6 +60,14 @@ export async function startDummies(base = DUMMY_BASE_PORT): Promise<Running> {
     env: { ...process.env, DUMMY_BASE_PORT: String(base) },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // Registered before the wait below: another start may fail while this one is under way.
+  const stop = () =>
+    new Promise<void>((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) return resolve();
+      child.once("exit", () => resolve());
+      child.kill("SIGTERM");
+    });
+  running.push(stop);
   let output = "";
   await new Promise<void>((resolve, reject) => {
     const read = (chunk: Buffer) => {
@@ -35,16 +76,12 @@ export async function startDummies(base = DUMMY_BASE_PORT): Promise<Running> {
     };
     child.stdout?.on("data", read);
     child.stderr?.on("data", read);
-    child.once("exit", (code) => reject(new Error(`dummies exited (${code}):\n${output}`)));
+    child.once("exit", (code) => {
+      const port = /EADDRINUSE.*:(\d+)/.exec(output)?.[1];
+      reject(port ? taken(port) : new Error(`dummies exited (${code}):\n${output}`));
+    });
   });
-  return {
-    stop: () =>
-      new Promise<void>((resolve) => {
-        if (child.exitCode !== null) return resolve();
-        child.once("exit", () => resolve());
-        child.kill("SIGTERM");
-      }),
-  };
+  return { stop };
 }
 
 export interface Seen {
@@ -63,15 +100,16 @@ export async function fakeUpstream(port: number, handle?: (req: IncomingMessage,
       handle?.(req, res, body);
     });
   });
-  await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
-  return {
-    url: `http://127.0.0.1:${port}/mcp`,
-    seen,
-    async stop() {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
-    },
+  const stop = async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
   };
+  running.push(stop);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", (error: NodeJS.ErrnoException) => reject(error.code === "EADDRINUSE" ? taken(port) : error));
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  return { url: `http://127.0.0.1:${port}/mcp`, seen, stop };
 }
 
 export async function connect(

@@ -3,22 +3,21 @@
  * port and an upstream that accepts connections and never answers.
  */
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { before, describe, test } from "node:test";
 import type { Client } from "@modelcontextprotocol/client";
 import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
-import { startGateway, type Gateway } from "../src/server.js";
-import { connect, dummyUrl, fakeUpstream, modern, post, startDummies, type Running } from "./helpers.js";
+import type { Gateway } from "../src/server.js";
+import { assertNothingListens, connect, dummyUrl, fakeUpstream, modern, post, startDummies, startTestGateway } from "./helpers.js";
 
 const SECOND = 3340;
-let first: Running;
-let second: Running;
 let hung: Awaited<ReturnType<typeof fakeUpstream>>;
 let gateway: Gateway;
 let url: string;
 
 before(async () => {
-  [first, second, hung] = await Promise.all([startDummies(), startDummies(SECOND), fakeUpstream(3581)]);
-  gateway = await startGateway(
+  await assertNothingListens(3599);
+  [, , hung] = await Promise.all([startDummies(), startDummies(SECOND), fakeUpstream(3581)]);
+  gateway = await startTestGateway(
     {
       listTimeoutMs: 400,
       upstreams: [
@@ -35,10 +34,6 @@ before(async () => {
     { port: 3540 },
   );
   url = `${gateway.url}/mcp`;
-});
-after(async () => {
-  await gateway.close();
-  await Promise.all([first.stop(), second.stop(), hung.stop()]);
 });
 
 const text = (result: { content: any[] }) => result.content.map((block) => block.text ?? "").join("");

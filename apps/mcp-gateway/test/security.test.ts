@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
-import { after, before, test } from "node:test";
+import { before, test } from "node:test";
 import type { GatewayConfig } from "../src/config.js";
 import { startGateway, type Gateway } from "../src/server.js";
-import { fakeUpstream, META, modern, post } from "./helpers.js";
+import { META, fakeUpstream, modern, post, startTestGateway } from "./helpers.js";
 
 let upstream: Awaited<ReturnType<typeof fakeUpstream>>;
 let gateway: Gateway;
@@ -14,11 +14,7 @@ before(async () => {
     const result = { resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: {} }, tools: [] };
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
   });
-  gateway = await startGateway({ upstreams: [{ name: "spy", url: upstream.url }] }, { port: 3520 });
-});
-after(async () => {
-  await gateway.close();
-  await upstream.stop();
+  gateway = await startTestGateway({ upstreams: [{ name: "spy", url: upstream.url }] }, { port: 3520 });
 });
 
 const paths = ["/mcp", "/servers/spy/mcp"];

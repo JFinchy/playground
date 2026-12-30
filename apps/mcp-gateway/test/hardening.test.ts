@@ -1,8 +1,8 @@
 /** Hostile requests and unhelpful upstreams, found by apps/gate-checks. */
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
-import { startGateway, type Gateway } from "../src/server.js";
-import { fakeUpstream, modern, post } from "./helpers.js";
+import { before, test } from "node:test";
+import type { Gateway } from "../src/server.js";
+import { fakeUpstream, modern, post, startTestGateway } from "./helpers.js";
 
 const ERROR_PAGE = "<pre>PayloadTooLargeError<br> at readStream (/srv/app/node_modules/raw-body/index.js:163:17)</pre>";
 const SESSION_GONE = '{"jsonrpc":"2.0","error":{"code":-32000,"message":"Session not found"},"id":null}';
@@ -22,11 +22,7 @@ before(async () => {
     const result = { resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: {} }, tools: [] };
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
   });
-  gateway = await startGateway({ upstreams: [{ name: "up", url: upstream.url }] }, { port: 3575 });
-});
-after(async () => {
-  await gateway.close();
-  await upstream.stop();
+  gateway = await startTestGateway({ upstreams: [{ name: "up", url: upstream.url }] }, { port: 3575 });
 });
 
 const ROUTES = [

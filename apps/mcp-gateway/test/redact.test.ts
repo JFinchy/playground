@@ -1,8 +1,8 @@
 /** `redactPii`: PII is taken out of tool results, on both routes, and only there. */
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { before, describe, test } from "node:test";
 import { startGateway, type Gateway } from "../src/server.js";
-import { fakeUpstream, modern, post } from "./helpers.js";
+import { fakeUpstream, modern, post, startTestGateway } from "./helpers.js";
 
 const EMAIL = "jane.doe@example.com";
 const SSN = "123-45-6789";
@@ -77,13 +77,8 @@ before(async () => {
     }
   });
   const upstreams = [{ name: "crm", url: upstream.url }];
-  redacting = await startGateway({ upstreams, redactPii: true }, { port: 3576 });
-  plain = await startGateway({ upstreams }, { port: 3577 });
-});
-after(async () => {
-  await redacting.close();
-  await plain.close();
-  await upstream.stop();
+  redacting = await startTestGateway({ upstreams, redactPii: true }, { port: 3576 });
+  plain = await startTestGateway({ upstreams }, { port: 3577 });
 });
 
 async function call(gateway: Gateway, route: "aggregated" | "passthrough", tool: string) {
