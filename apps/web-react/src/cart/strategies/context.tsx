@@ -6,7 +6,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
 import type { Product } from "@techstore/types";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, noPromo, subtotalOf, ticked,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, noPromo, subtotalOf, ticked,
   withAdded, without, type CartState,
 } from "../model";
 import { loadCart, saveCart } from "../storage";
@@ -37,7 +37,7 @@ function reducer(state: CartState, action: Action): CartState {
     case "promo/validating":
       return { ...state, promo: { ...state.promo, status: "validating" } };
     case "promo/check":
-      return { ...state, promo: checkPromo(action.code, subtotalOf(state.items)) };
+      return { ...state, promo: settlePromo(state.promo, action.code, subtotalOf(state.items)) };
     case "promo/reset":
       return { ...state, promo: noPromo() };
   }

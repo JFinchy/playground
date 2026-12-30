@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, emptyCart, noPromo, subtotalOf,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, emptyCart, noPromo, subtotalOf,
   ticked, withAdded, without, type CartState,
 } from "../model";
 import { createTicker } from "../storage";
@@ -21,7 +21,7 @@ const useStore = create<CartState & CartActions>()(
       applyPromo: async (code) => {
         set((s) => ({ promo: { ...s.promo, status: "validating" } }));
         await delay(PROMO_DELAY_MS);
-        set((s) => ({ promo: checkPromo(code, subtotalOf(s.items)) }));
+        set((s) => ({ promo: settlePromo(s.promo, code, subtotalOf(s.items)) }));
       },
       resetPromo: () => set({ promo: noPromo() }),
     }),

@@ -52,6 +52,13 @@ export function checkPromo(input: string, subtotal: number): Promo {
   return { code: null, discount: 0, status: "invalid" };
 }
 
+/**
+ * The promo once a check started earlier comes back. If the cart expired in the
+ * meantime the promo was reset, and the late answer must not land on it.
+ */
+export const settlePromo = (current: Promo, input: string, subtotal: number): Promo =>
+  current.status === "validating" ? checkPromo(input, subtotal) : current;
+
 /** The state one second later. */
 export function ticked(state: CartState): CartState {
   if (state.secondsRemaining === null) return state;

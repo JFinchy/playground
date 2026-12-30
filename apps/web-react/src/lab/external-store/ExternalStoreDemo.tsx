@@ -7,16 +7,24 @@ import { useSyncExternalStore, useState, useEffect } from "react";
 let tickerValue = 0;
 const subscribers = new Set<() => void>();
 
-// Simulate updates from "outside" React
-setInterval(() => {
-  tickerValue++;
-  subscribers.forEach((callback) => callback());
-}, 50); // Updates very fast (every 50ms)
+let ticking: ReturnType<typeof setInterval> | undefined;
 
 const tickerStore = {
   subscribe(callback: () => void) {
     subscribers.add(callback);
-    return () => { subscribers.delete(callback); };
+    // Simulated updates from "outside" React, very fast (every 50ms) but only
+    // while something is listening: this module also loads with the storefront.
+    ticking ??= setInterval(() => {
+      tickerValue++;
+      subscribers.forEach((notify) => notify());
+    }, 50);
+    return () => {
+      subscribers.delete(callback);
+      if (!subscribers.size) {
+        clearInterval(ticking);
+        ticking = undefined;
+      }
+    };
   },
   getSnapshot() {
     return tickerValue;

@@ -113,6 +113,7 @@ function CartDrawer({ c, lines, open, onClose }: { c: ClassMap; lines: Line[]; o
 
 export function Storefront({ c }: { c: ClassMap }) {
   const [catalogue, setCatalogue] = useState<Product[]>();
+  const [failed, setFailed] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState(window.location.pathname);
@@ -122,8 +123,12 @@ export function Storefront({ c }: { c: ClassMap }) {
 
   useEffect(() => {
     fetch(`${API}/products`)
-      .then((res) => res.json() as Promise<Product[]>)
-      .then(setCatalogue);
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<Product[]>;
+      })
+      .then(setCatalogue)
+      .catch(() => setFailed(true));
     const onPop = () => setPath(window.location.pathname);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -166,7 +171,9 @@ export function Storefront({ c }: { c: ClassMap }) {
         </div>
       </header>
       <main className={c.main}>
-        {!catalogue ? null : id ? (
+        {failed ? (
+          <p role="alert">Error loading products. Is the API running?</p>
+        ) : !catalogue ? null : id ? (
           <ProductPage c={c} product={catalogue.find((p) => p.id === id)} onAdd={add} navigate={navigate} />
         ) : (
           <div className={c.grid}>

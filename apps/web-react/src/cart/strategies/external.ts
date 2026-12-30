@@ -1,7 +1,7 @@
 /** No library: a module-level store read with `useSyncExternalStore`. */
 import { useSyncExternalStore } from "react";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, noPromo, subtotalOf, ticked,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, noPromo, subtotalOf, ticked,
   withAdded, without, type CartState,
 } from "../model";
 import { createTicker, loadCart, saveCart } from "../storage";
@@ -43,7 +43,7 @@ const actions: CartActions = {
   applyPromo: async (code) => {
     set({ ...state, promo: { ...state.promo, status: "validating" } });
     await delay(PROMO_DELAY_MS);
-    set({ ...state, promo: checkPromo(code, subtotalOf(state.items)) });
+    set({ ...state, promo: settlePromo(state.promo, code, subtotalOf(state.items)) });
   },
   resetPromo: () => set({ ...state, promo: noPromo() }),
 };

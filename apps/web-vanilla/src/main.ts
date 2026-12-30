@@ -26,10 +26,15 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = 
 
 let catalogue: Promise<Product[]> | undefined;
 function products(): Promise<Product[]> {
-  catalogue ??= fetch(`${API}/products`).then((r) => {
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json();
-  });
+  catalogue ??= fetch(`${API}/products`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .catch((err) => {
+      catalogue = undefined; // try again on the next visit
+      throw err;
+    });
   return catalogue;
 }
 
@@ -255,10 +260,16 @@ function card(p: Product): string {
     </div>`;
 }
 
+/** Counts navigations, so a slow response cannot overwrite a newer page. */
+let visit = 0;
+
 async function home() {
+  const current = visit;
   main.innerHTML = `<div class="p-4 text-center">Loading products...</div>`;
   try {
-    const list = scaleProducts(await products(), new URLSearchParams(location.search).get("count"));
+    const all = await products();
+    if (current !== visit) return;
+    const list = scaleProducts(all, new URLSearchParams(location.search).get("count"));
     const byId = new Map(list.map((p) => [p.id, p]));
     main.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">${list.map(card).join("")}</div>`;
     // One delegated listener for every Add button.
@@ -268,13 +279,16 @@ async function home() {
       if (p) store.add(p);
     });
   } catch {
+    if (current !== visit) return;
     main.innerHTML = `<div class="p-4 text-center text-red-500">Error loading products. Is the API running?</div>`;
   }
 }
 
 async function detail(id: string) {
+  const current = visit;
   main.innerHTML = `<div class="p-8 text-center text-gray-500">Loading product details...</div>`;
   const p = await product(id).catch(() => null);
+  if (current !== visit) return;
   if (!p) {
     main.innerHTML = `<div class="p-8 text-center text-red-500">Product not found</div>`;
     return;
@@ -313,6 +327,7 @@ async function detail(id: string) {
 // ---------------------------------------------------------------- router
 
 function route() {
+  visit++;
   const m = location.pathname.match(/^\/product\/([^/]+)$/);
   if (m) void detail(decodeURIComponent(m[1]));
   else void home();

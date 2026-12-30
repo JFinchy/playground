@@ -6,16 +6,12 @@
 ## Important
 
 - [ ] Generative UI lab: React and vanilla renderers - see `gen-ui-renderers.md`
-
 - [ ] AG-UI transport for the streamed UI - see `stream-ui-agui.md`
-
 - [ ] MCP gateway with a real MCP host - see `mcp-gateway.md`
-
 - [ ] api-grpc Connect-RPC service - see `api-grpc.md`
-
 - [ ] RAG MCP server in a real MCP host - see `mcp-rag.md`
-
 - [ ] MCP server on spec 2026-07-28: cart panel in a real host - see `mcp-2026-07-28.md`
+- [ ] Storefront cart, promo and timer fixes from the audit - see `audit-storefront-fixes.md`
 - [ ] Product detail parity, Phoenix shop/product LiveView, CI parity gate - see `product-detail-parity.md`
 - [ ] Layout parity: one cart drawer, internals behind a toggle - see `layout-parity.md`
 - [ ] Storefront styling parity across all six apps - see `storefront-parity.md`
@@ -26,9 +22,7 @@
 ## Minor
 
 - [ ] Adaptive UI guesses sensibly for a real reader - see `adaptive-ui.md`
-
 - [ ] MCP dummy Apps view in a real host - see `mcp-dummies.md`
-
 - [ ] web-react split entry chunk (lazy lab, dashboard, API clients) - see `react-entry-split.md`
 - [ ] Style lab: transitions and dev server across engines (`ENGINE=… pnpm --filter style-lab dev`) - see `style-lab.md`
 - [ ] React cart stores selected by `?strategy=` - see `cart-strategies.md`

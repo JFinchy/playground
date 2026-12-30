@@ -229,6 +229,9 @@ app's production build and runs `pnpm parity --prod --check` on each PR. Each ap
 live cart store and switcher, Phoenix's server-state note) sit behind an **Under the
 hood** button in the header. Details in the [e2e README](e2e/README.md).
 
+Parity compares looks; `pnpm behaviour` compares what the storefronts do (cart, promo codes,
+the reservation across a reload, a failing API), and CI runs it too.
+
 ## Metrics
 
 ### Client bundle size

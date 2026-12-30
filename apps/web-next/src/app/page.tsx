@@ -2,7 +2,7 @@ import { scaleProducts, type Product } from '@techstore/types';
 import { ProductCard } from '../components/ProductCard';
 
 async function getProducts(): Promise<Product[]> {
-  const res = await fetch('http://localhost:3001/products', { cache: 'no-store' });
+  const res = await fetch(`${process.env.API_URL ?? 'http://localhost:3001'}/products`, { cache: 'no-store' });
   if (!res.ok) {
     // This will activate the closest `error.js` Error Boundary
     throw new Error('Failed to fetch products');

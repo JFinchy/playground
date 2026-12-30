@@ -127,7 +127,7 @@ export function CartDrawer() {
             )}
             <div className="flex justify-between items-center mt-2 pt-2 border-t">
               <span className="font-bold text-lg">Total:</span>
-              <span className="font-bold text-xl text-green-600">${(total - (mounted ? discount : 0)).toFixed(2)}</span>
+              <span className="font-bold text-xl text-green-600">${Math.max(total - (mounted ? discount : 0), 0).toFixed(2)}</span>
             </div>
           </div>
 

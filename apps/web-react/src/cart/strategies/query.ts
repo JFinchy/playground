@@ -7,7 +7,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import type { Product } from "@techstore/types";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, noPromo, subtotalOf, ticked,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, noPromo, subtotalOf, ticked,
   withAdded, without, type CartState,
 } from "../model";
 import { createTicker, loadCart, saveCart } from "../storage";
@@ -48,7 +48,7 @@ function useCartSlice<T>(select: (cart: CartState) => T): T {
 async function applyPromo(code: string) {
   update((s) => ({ ...s, promo: { ...s.promo, status: "validating" } }));
   await delay(PROMO_DELAY_MS);
-  update((s) => ({ ...s, promo: checkPromo(code, subtotalOf(s.items)) }));
+  update((s) => ({ ...s, promo: settlePromo(s.promo, code, subtotalOf(s.items)) }));
 }
 
 const remove = (productId: string) => update((s) => ({ ...s, items: without(s.items, productId) }));

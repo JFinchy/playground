@@ -49,6 +49,7 @@ web-react's cart runs on one of ten stores, chosen with `?strategy=`
 (`apps/web-react/src/cart`).
 
 ```sh
+pnpm behaviour --prod                  # same behaviour from every storefront (CI runs this)
 pnpm strategies --prod                 # same behaviour from every store (CI runs this)
 RUNS=7 pnpm bench:prod --strategies    # one subject per store, plus React render counts
 STRATEGIES=context,xstate pnpm bench:prod --strategies

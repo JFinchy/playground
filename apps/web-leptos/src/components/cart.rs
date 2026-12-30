@@ -16,19 +16,29 @@ pub fn Cart() -> impl IntoView {
         let set_status = ctx.set_promo_status;
         let set_promo = ctx.set_promo_code;
         let set_discount = ctx.set_discount;
-        let current_total = total();
+        let items = ctx.items;
+        let status = ctx.promo_status;
 
         spawn_local(async move {
             set_status.set(PromoStatus::Validating);
             gloo_timers::future::TimeoutFuture::new(1000).await;
+            // The reservation may have expired meanwhile, which resets the promo.
+            if status.get_untracked() != PromoStatus::Validating {
+                return;
+            }
+            let subtotal = items
+                .get_untracked()
+                .iter()
+                .fold(0.0, |acc, i| acc + i.product.price * i.quantity as f64);
+            let entered = code.trim().to_uppercase();
 
-            if code.to_uppercase() == "SAVE10" {
-                set_promo.set(Some("SAVE10".to_string()));
-                set_discount.set(current_total * 0.1);
+            if entered == "SAVE10" {
+                set_promo.set(Some(entered));
+                set_discount.set(subtotal * 0.1);
                 set_status.set(PromoStatus::Valid);
-            } else if code.to_uppercase() == "MINUS20" {
-                set_promo.set(Some("MINUS20".to_string()));
-                set_discount.set(20.0);
+            } else if entered == "MINUS20" {
+                set_promo.set(Some(entered));
+                set_discount.set(f64::min(20.0, subtotal));
                 set_status.set(PromoStatus::Valid);
             } else {
                 set_promo.set(None);
@@ -70,7 +80,7 @@ pub fn Cart() -> impl IntoView {
                     <div class="space-y-4">
                         <For
                             each=move || ctx.items.get()
-                            key=|item| item.id.clone()
+                            key=|item| (item.id.clone(), item.quantity)
                             children=move |item| {
                                 let pid = item.product_id.clone();
                                 let label = format!("Remove {}", item.product.name);
@@ -156,7 +166,7 @@ pub fn Cart() -> impl IntoView {
                     </Show>
                     <div class="flex justify-between items-center mt-2 pt-2 border-t">
                         <span class="font-bold text-lg">"Total:"</span>
-                        <span class="font-bold text-xl text-green-600">"$" {move || format!("{:.2}", total() - ctx.discount.get())}</span>
+                        <span class="font-bold text-xl text-green-600">"$" {move || format!("{:.2}", (total() - ctx.discount.get()).max(0.0))}</span>
                     </div>
                 </div>
 

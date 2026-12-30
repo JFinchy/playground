@@ -3,15 +3,21 @@ import { atom, getDefaultStore, useAtomValue } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { Product } from "@techstore/types";
 import {
-  PROMO_DELAY_MS, RESERVATION_SECONDS, checkPromo, countOf, delay, noPromo, subtotalOf, withAdded,
+  PROMO_DELAY_MS, RESERVATION_SECONDS, settlePromo, countOf, delay, noPromo, subtotalOf, withAdded,
   without, type Line, type Promo,
 } from "../model";
 import { createTicker } from "../storage";
 import type { CartActions, CartStrategy } from "../types";
 
-/** Read storage when the atom is created, not on first mount. */
-const persisted = <T>(key: string, initial: T) =>
-  atomWithStorage<T>(key, initial, createJSONStorage<T>(), { getOnInit: true });
+/**
+ * Read storage when the atom is created, not on first mount. Without `subscribe`:
+ * no other store follows other tabs, and here each tab would adopt the others'
+ * seconds and count them down again.
+ */
+const persisted = <T>(key: string, initial: T) => {
+  const { getItem, setItem, removeItem } = createJSONStorage<T>();
+  return atomWithStorage<T>(key, initial, { getItem, setItem, removeItem }, { getOnInit: true });
+};
 
 const itemsAtom = persisted<Line[]>("cart-jotai-items", []);
 const promoAtom = persisted<Promo>("cart-jotai-promo", noPromo());
@@ -35,7 +41,7 @@ const tickAtom = atom(null, (get, set) => {
 const applyPromoAtom = atom(null, async (get, set, code: string) => {
   set(promoAtom, { ...get(promoAtom), status: "validating" });
   await delay(PROMO_DELAY_MS);
-  set(promoAtom, checkPromo(code, get(subtotalAtom)));
+  set(promoAtom, settlePromo(get(promoAtom), code, get(subtotalAtom)));
 });
 
 const store = getDefaultStore();

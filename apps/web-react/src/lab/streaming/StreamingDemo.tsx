@@ -9,6 +9,7 @@ export function StreamingDemo() {
   const [streamedItems, setStreamedItems] = useState<ArrivedItem[]>([]);
   const [bufferedItems, setBufferedItems] = useState<ArrivedItem[]>([]);
   const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const startRef = useRef(0);
 
   async function runStreamed(start: number) {
@@ -49,8 +50,14 @@ export function StreamingDemo() {
     const start = performance.now();
     startRef.current = start;
 
-    await Promise.all([runStreamed(start), runBuffered(start)]);
-    setRunning(false);
+    setError(null);
+    try {
+      await Promise.all([runStreamed(start), runBuffered(start)]);
+    } catch {
+      setError("The request failed. Is the API running?");
+    } finally {
+      setRunning(false);
+    }
   }
 
   return (
@@ -74,6 +81,7 @@ export function StreamingDemo() {
         >
           {running ? "Running…" : "Run"}
         </button>
+        {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

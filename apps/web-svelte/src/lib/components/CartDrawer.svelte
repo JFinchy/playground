@@ -113,7 +113,7 @@
       {/if}
       <div class="flex justify-between items-center mt-2 pt-2 border-t">
         <span class="font-bold text-lg">Total:</span>
-        <span class="font-bold text-xl text-green-600">${($cartTotal - $cartDiscount).toFixed(2)}</span>
+        <span class="font-bold text-xl text-green-600">${Math.max($cartTotal - $cartDiscount, 0).toFixed(2)}</span>
       </div>
     </div>
 

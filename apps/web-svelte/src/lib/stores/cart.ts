@@ -23,7 +23,9 @@ const initialCartState: CartState = {
 };
 
 const stored = browser ? localStorage.getItem('cart-svelte') : null;
-const startState = stored ? JSON.parse(stored) : initialCartState;
+const saved: CartState = stored ? JSON.parse(stored) : initialCartState;
+// A check that was running when the page closed never comes back.
+const startState: CartState = saved.promoStatus === 'validating' ? { ...saved, promoStatus: 'idle' } : saved;
 
 // Create the writable store
 const cart = writable<CartState>(startState);
@@ -40,10 +42,12 @@ function createCartStore() {
     let timerInterval: any;
 
     const startTimer = () => {
-        if (timerInterval) clearInterval(timerInterval);
-        
         update(s => ({ ...s, secondsRemaining: INITIAL_TIMER }));
+        runTimer();
+    };
 
+    const runTimer = () => {
+        if (timerInterval) clearInterval(timerInterval);
         timerInterval = setInterval(() => {
             update((state) => {
                 if (state.secondsRemaining === null) return state;
@@ -55,6 +59,9 @@ function createCartStore() {
             });
         }, 1000);
     };
+
+    // A reload mid-countdown carries on counting.
+    if (browser && get(cart).secondsRemaining !== null) runTimer();
 
     return {
         subscribe,
@@ -102,20 +109,23 @@ function createCartStore() {
             await new Promise(resolve => setTimeout(resolve, 1000));
             
             update(state => {
+                 // The reservation may have expired meanwhile, which resets the promo.
+                 if (state.promoStatus !== 'validating') return state;
+                 const entered = code.trim().toUpperCase();
                  const total = state.items.reduce((sum, item) => sum + (item.product?.price || 0) * item.quantity, 0);
                  
-                 if (code.toUpperCase() === 'SAVE10') {
+                 if (entered === 'SAVE10') {
                      return { 
                          ...state, 
                          promoCode: 'SAVE10', 
                          discount: total * 0.1, 
                          promoStatus: 'valid' 
                      };
-                 } else if (code.toUpperCase() === 'MINUS20') {
+                 } else if (entered === 'MINUS20') {
                      return { 
                          ...state, 
                          promoCode: 'MINUS20', 
-                         discount: 20, 
+                         discount: Math.min(20, total), 
                          promoStatus: 'valid' 
                      };
                  } else {

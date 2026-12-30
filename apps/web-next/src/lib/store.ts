@@ -75,18 +75,21 @@ export const useCartStore = create<CartState>()(
         // Simulate API call
         await new Promise(resolve => setTimeout(resolve, 1000));
         
+        // The reservation may have expired meanwhile, which resets the promo.
+        if (get().promoStatus !== 'validating') return;
         const total = get().getCartTotal();
+        const entered = code.trim().toUpperCase();
 
-        if (code.toUpperCase() === 'SAVE10') {
+        if (entered === 'SAVE10') {
            set({ 
              promoCode: 'SAVE10',
              discount: total * 0.1,
              promoStatus: 'valid'
            });
-        } else if (code.toUpperCase() === 'MINUS20') {
+        } else if (entered === 'MINUS20') {
            set({ 
              promoCode: 'MINUS20',
-             discount: 20,
+             discount: Math.min(20, total),
              promoStatus: 'valid'
            });
         } else {
@@ -101,7 +104,7 @@ export const useCartStore = create<CartState>()(
       tickTimer: () => set((state) => {
         if (state.secondsRemaining === null) return {};
         if (state.secondsRemaining <= 0) {
-          return { items: [], secondsRemaining: null, promoCode: null, discount: 0 };
+          return { items: [], secondsRemaining: null, promoCode: null, discount: 0, promoStatus: 'idle' };
         }
         return { secondsRemaining: state.secondsRemaining - 1 };
       }),

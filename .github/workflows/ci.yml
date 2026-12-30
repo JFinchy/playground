@@ -120,6 +120,8 @@ jobs:
       - run: pnpm parity --prod --check
       # Every React cart store must behave the same, or benching them means nothing.
       - run: pnpm strategies --prod
+      # Every storefront must behave the same: cart, promo codes, reservation, API failures.
+      - run: pnpm behaviour --prod
       # Every styling engine must compute the same page as the Tailwind build.
       - run: pnpm style-lab --check
       - if: always()

@@ -34,6 +34,21 @@ test("nothing web-react loads eagerly runs a loop at import time", async () => {
   assert.deepEqual(blocking, []);
 });
 
+test("nothing web-react loads eagerly starts a timer at import time", async () => {
+  const src = path.join(ROOT, "apps/web-react/src");
+  const ticking = [];
+  for (const file of await eagerModules(path.join(src, "main.tsx"))) {
+    if (/^(?:(?:const|let|var)\s+\w+\s*=\s*)?set(?:Interval|Timeout)\(/m.test(await readFile(file, "utf8"))) {
+      ticking.push(path.relative(src, file));
+    }
+  }
+  assert.deepEqual(ticking, []);
+});
+
+test("web-next has an error boundary for the server components that fetch", () => {
+  assert.ok(existsSync(path.join(ROOT, "apps/web-next/src/app/error.tsx")));
+});
+
 test("every TypeScript workspace package is typechecked in CI", async () => {
   const unchecked = [];
   for (const group of ["apps", "packages"]) {
