@@ -140,3 +140,9 @@ test("pnpm dev and dev:all start every API", async () => {
     assert.deepEqual(apis.filter((api) => !scripts[script].split(" ").includes(api)), [], script);
   }
 });
+
+// Turbo drops variables it is not told about, and the check would then skip and pass.
+test("turbo passes through the variables that make a missing toolchain fail", async () => {
+  const { globalPassThroughEnv = [] } = JSON.parse(await readFile(path.join(ROOT, "turbo.json"), "utf8"));
+  for (const name of ["REQUIRE_RUST", "REQUIRE_ELIXIR"]) assert.ok(globalPassThroughEnv.includes(name), name);
+});

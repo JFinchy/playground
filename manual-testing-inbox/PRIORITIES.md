@@ -2,9 +2,12 @@
 
 ## Critical
 
+- [ ] CI and root scripts for the new packages - see `root-wiring.md`
 
 ## Important
 
+- [ ] Generative UI lab: Solid and Svelte renderers - see `stream-ui-solid-svelte.md`
+- [ ] Streamed UI renderer in Phoenix LiveView - see `stream-ui-phoenix.md`
 - [ ] mcp-techstore hardening - see `mcp-techstore-hardening.md`
 - [ ] gate checks and gateway PII redaction - see `gate-checks.md`
 - [ ] Streamed UI format gaps - see `stream-ui-format-gaps.md`

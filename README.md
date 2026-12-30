@@ -117,8 +117,9 @@ Agent and UI experiments ([what they are](#agents-and-generated-ui)):
 | `mcp-rag`: MCP search over the docs and catalogue | 3010 | `pnpm dev:rag` (first run downloads a model, about 35 MB) |
 | `mcp-gateway`: one address for the MCP servers | 3500 | `pnpm dev:gateway` (also starts its upstreams and the APIs they call) |
 | `a2a-playground`: agents over A2A | 3850-3856 | `pnpm --filter a2a-playground dev` (page on 3850) |
-| `gen-ui-lab`: streamed UI, React or vanilla | [3600](http://localhost:3600) | `pnpm --filter gen-ui-lab dev` |
+| `gen-ui-lab`: streamed UI in React, vanilla, Solid or Svelte | [3600](http://localhost:3600) | `pnpm --filter gen-ui-lab dev` |
 | `stream-ui-leptos`: the Leptos renderer's harness | 3660 | `pnpm --filter @techstore/stream-ui-leptos dev` (needs Rust) |
+| `stream-ui-phoenix`: the LiveView renderer's harness | 3750 | `pnpm --filter @techstore/stream-ui-phoenix dev` (needs Elixir) |
 | `stream-ui-agui`: streamed UI over AG-UI | 3800 | `pnpm --filter @techstore/stream-ui-agui serve` |
 | `adaptive-ui` demo | [3700](http://localhost:3700) | `pnpm --filter @techstore/adaptive-ui dev` |
 | `webmcp` demo | [3900](http://localhost:3900) | `pnpm --filter @techstore/webmcp dev` |
@@ -127,6 +128,7 @@ Tests listen on ports of their own, so most can run beside the servers above:
 3310-3349 (`mcp-dummies`, gateway), 3400-3449 (`gate-checks`, `mcp-rag`, `mcp-techstore`),
 3500-3599 (gateway, which therefore cannot run beside a gateway already on 3500),
 3601 and 3610 (`gen-ui-lab` tests and bench), 3660 (Leptos renderer, the same as its harness), 3701 (`adaptive-ui`),
+3751 (Phoenix renderer),
 3800-3849 (`stream-ui-agui`, which takes any free one), 3860-3899 (`a2a-playground`),
 3901, 3910-3913 and 3960 (`webmcp`). `pnpm test` runs one package at a time because some of
 these overlap.
@@ -276,9 +278,11 @@ needs a key; each README says what was and was not tested.
   agents (no model) that shop over A2A 1.0 and MCP. Nothing gets bought.
 - **Streamed UI.** [`stream-ui`](packages/stream-ui/README.md) turns a stream of JSON
   operations into an interface as it arrives. It is drawn by
-  [React](packages/stream-ui-react/README.md), [vanilla](packages/stream-ui-vanilla/README.md)
-  and [Leptos](packages/stream-ui-leptos/README.md) renderers, compared in
-  [`gen-ui-lab`](apps/gen-ui-lab/README.md) (React and vanilla only) and carried over
+  [React](packages/stream-ui-react/README.md), [vanilla](packages/stream-ui-vanilla/README.md),
+  [Solid](packages/stream-ui-solid/README.md) and [Svelte](packages/stream-ui-svelte/README.md)
+  renderers, compared in [`gen-ui-lab`](apps/gen-ui-lab/README.md), and by
+  [Leptos](packages/stream-ui-leptos/README.md) and [Phoenix](packages/stream-ui-phoenix/README.md)
+  ports with their own parser and store. It can be carried over
   [AG-UI](packages/stream-ui-agui/README.md). The streams are recorded; no model has written one.
 - **Adaptive layout.** [`adaptive-ui`](packages/adaptive-ui/README.md) changes a page's
   density from how it is read, by hand-tuned rules. Its accuracy has not been measured.
@@ -674,7 +678,7 @@ apps/
   mcp-dummies/  mcp-gateway/  mcp-rag/   # fake MCP servers, a gateway, retrieval
   gate-checks/                           # contract, fuzz and protocol checks of those
   a2a-playground/                        # scripted agents over A2A and MCP
-  gen-ui-lab/                            # replays streamed UIs into two renderers
+  gen-ui-lab/                            # replays streamed UIs into four renderers
   web-react/  web-solid/  web-svelte/    # Vite / SvelteKit frontends
   web-next/  web-leptos/  web-phoenix/   # Next.js, Rust/WASM, Elixir
   web-vanilla/  web-gpui/                # no-framework baseline; canvas-only Rust
@@ -686,7 +690,9 @@ packages/
   types/                                 # Zod schemas + Web Vitals tracker
   stream-ui/                             # streamed UI format, parser and store
   stream-ui-react/  stream-ui-vanilla/   # its renderers
+  stream-ui-solid/  stream-ui-svelte/    # two more
   stream-ui-leptos/                      # parser, store and renderer ported to Rust
+  stream-ui-phoenix/                     # the same in Elixir, on LiveView
   stream-ui-agui/                        # streamed UI over AG-UI
   adaptive-ui/                           # layout density from reading behaviour
   webmcp/                                # storefront actions as WebMCP tools
@@ -709,7 +715,7 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [x] Style lab: eight styling engines held to identical output
 - [x] CI: builds, lints, type checks and tests on each pull request and push to `main`
 - [x] Connect-RPC API, MCP gateway and retrieval, A2A agents, streamed-UI renderers
-- [ ] WebMCP wired into the storefronts; the Leptos renderer in `gen-ui-lab`
+- [ ] WebMCP wired into the storefronts; the Leptos and Phoenix renderers in `gen-ui-lab`
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
 - [ ] `web-leptos` on real API data instead of mock products
 - [x] Automated benchmark runner (`pnpm bench`)

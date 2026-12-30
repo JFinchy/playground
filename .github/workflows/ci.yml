@@ -82,6 +82,7 @@ jobs:
     timeout-minutes: 30
     env:
       REQUIRE_RUST: "1"
+      REQUIRE_ELIXIR: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -100,7 +101,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: trunk@0.20.3
-      # Only once a package is written in Elixir. Versions as in the parity job.
+      # For the packages written in Elixir. Versions as in the parity job.
       - if: hashFiles('packages/*/mix.exs') != ''
         uses: erlef/setup-beam@v1
         with:
@@ -114,6 +115,9 @@ jobs:
       - run: |
           pnpm --filter @techstore/stream-ui-leptos typecheck
           pnpm --filter @techstore/stream-ui-leptos lint
+      - run: |
+          pnpm --filter @techstore/stream-ui-phoenix typecheck
+          pnpm --filter @techstore/stream-ui-phoenix lint
       - run: pnpm test:native
 
   rust:

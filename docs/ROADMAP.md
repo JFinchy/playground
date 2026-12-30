@@ -203,8 +203,9 @@ Experiments beside the storefronts; each package's README says what was and was 
 ### Streamed UI (`packages/stream-ui*`, `apps/gen-ui-lab`)
 - [x] Wire format, tolerant parser and recorded streams; React and vanilla renderers; lab and bench.
 - [x] AG-UI 1.0 transport (`stream-ui-agui`); Leptos renderer (`stream-ui-leptos`).
-- [ ] Solid, Svelte and Phoenix renderers.
-- [ ] The Leptos renderer in `gen-ui-lab`.
+- [x] Solid and Svelte renderers, in the lab. Phoenix LiveView renderer (`stream-ui-phoenix`).
+- [ ] The Leptos and Phoenix renderers in `gen-ui-lab`.
+- [ ] Server CPU per push for the Phoenix renderer is unmeasured.
 - [ ] Have a real model write a stream.
 
 ### Adaptive UI and WebMCP

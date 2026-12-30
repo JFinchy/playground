@@ -1,11 +1,11 @@
 ---
 # playground-jlyn
 title: Root wiring for the new packages, after the audit PRs land
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-30T02:44:06Z
-updated_at: 2026-12-30T07:28:49Z
+updated_at: 2026-12-30T07:59:50Z
 parent: playground-25xo
 ---
 
@@ -36,3 +36,6 @@ Held because another session is changing these files.
 
 - [ ] stream-ui-leptos: README port 3660; ROADMAP; a CI Rust job (wasm target, trunk 0.20.3, REQUIRE_RUST=1). The gate skips its Rust steps where the wasm target is missing
 - [ ] Wire the Leptos renderer into gen-ui-lab (see package README)
+
+## Summary of Changes
+CI test jobs (node, browser, native), root test/dev scripts, turbo outputs and env pass-through, docs. Never run on GitHub or Linux. WebMCP storefront wiring and Leptos/Phoenix in gen-ui-lab are separate.

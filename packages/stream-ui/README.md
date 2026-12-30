@@ -18,7 +18,8 @@ replay(recording satisfies Recording, ui) // or, over HTTP: for await (const tex
 
 Renderers: `packages/stream-ui-react`, `stream-ui-vanilla`, `stream-ui-solid` and
 `stream-ui-svelte`, all shown by `apps/gen-ui-lab`. Those that need a compiler run the cases in
-`test/renderer-contract.ts`.
+`test/renderer-contract.ts`. `stream-ui-leptos` (Rust) and `stream-ui-phoenix` (Elixir, where
+controls report through a LiveView hook rather than `phx-change`) port the parser and store too.
 
 ## Why line-delimited JSON, not markup
 
