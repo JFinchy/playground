@@ -288,7 +288,8 @@ How to read the results:
 
 > **`web-react`'s load numbers below are too high.** A lab demo's deliberate 150 ms busy
 > loop was in the entry chunk of every page (fixed since). Its FCP, LCP, products painted and
-> blocking time include it, here and in the on-screen table further down. To be re-measured.
+> blocking time include it, here, in the on-screen table and in the scaling section (table,
+> fitted exponents and chart). To be re-measured.
 
 **Production builds** (2026-12-29, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
 
