@@ -1,17 +1,20 @@
-import cors from "cors";
 import express from "express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { BACKENDS, getAdapter } from "./adapters.js";
 import { basketCount } from "./cart.js";
+import { access, errorReply, jsonBody } from "./guard.js";
 import { clearFrames, frameCount, getFrames, recordAll, tapResponse } from "./trace.js";
 import { createServer } from "./server.js";
 
 const port = Number(process.env.PORT ?? 3005);
+// Loopback only unless asked: there is no authentication.
+const host = process.env.HOST ?? "127.0.0.1";
+const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.use(access(host, allowedOrigins));
+app.post("/mcp", jsonBody);
 
 // Stateless MCP: the factory builds a fresh server for every request, so nothing
 // leaks between callers. Cart state lives behind explicit handles instead (see
@@ -127,7 +130,14 @@ MCP host's conversation, not as a page on this server.</p>
 </body></html>`);
 });
 
-app.listen(port, () => {
+app.use(errorReply);
+
+app.listen(port, host, (error?: Error) => {
+  // Express passes a failed bind here; ignored, it reads as a successful start.
+  if (error) {
+    console.error(`Cannot listen on ${host}:${port}: ${error.message}`);
+    process.exit(1);
+  }
   console.log(`MCP TechStore  http://localhost:${port}/  (start here)`);
   console.log(`  mcp endpoint    http://localhost:${port}/mcp  (2026-07-28 and 2025 clients)`);
   console.log(`  protocol trace  http://localhost:${port}/trace?format=text`);

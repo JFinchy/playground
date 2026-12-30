@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url";
 
 /** The checks own base..base+9. Everything is loopback and started by them. */
-const BASE = Number(process.env.GATE_CHECKS_PORT ?? 3560);
+const BASE = Number(process.env.GATE_CHECKS_PORT ?? 3400);
 
 export const PORTS = {
   /** core, interactive, tasks, apps, legacy: base..base+4. */

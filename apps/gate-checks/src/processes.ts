@@ -21,7 +21,7 @@ export function assertPortFree(port: number): Promise<void> {
     const socket = connect({ port, host: "127.0.0.1" });
     socket.once("connect", () => {
       socket.destroy();
-      reject(new Error(`Port ${port} is already in use; set GATE_CHECKS_PORT to a free block of 20`));
+      reject(new Error(`Port ${port} is already in use; set GATE_CHECKS_PORT to a free block of 10`));
     });
     socket.once("error", () => resolve());
   });

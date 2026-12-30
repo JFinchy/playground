@@ -1,8 +1,15 @@
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { z } from "zod";
 
 export type Backend = "rest" | "trpc" | "graphql";
 
 export const BACKENDS: readonly Backend[] = ["rest", "trpc", "graphql"];
+
+/**
+ * A product id is looked up as a URL path segment, so anything but a uuid must be refused:
+ * "" asks REST for `/products/`, and the whole list comes back as one "product".
+ */
+export const productId = z.string().uuid();
 
 export interface Product {
   id: string;

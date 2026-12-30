@@ -2,6 +2,9 @@
 
 Task `task_4c7639ab1e10`, branch `JFinchy/swarm-gate`. Nothing pushed, no paid API called.
 
+A record of that run. The mcp-techstore findings below have since been fixed and the port
+block moved to 3400-3409: [README](README.md) is current.
+
 ## Built
 
 - `vendor/gate/`: packed `@gate/core` and `@gate/mcp` from commit `dd6f49bf`, `rebuild.sh`,

@@ -9,7 +9,7 @@ pnpm --filter gate-checks test          # fails on anything new, or on a listed 
 pnpm --filter gate-checks test:strict   # also fails while any open finding exists
 ```
 
-The run starts every server itself, on loopback ports 3560-3569 (`GATE_CHECKS_PORT`
+The run starts every server itself, on loopback ports 3400-3409 (`GATE_CHECKS_PORT`
 moves the block), and stops them afterwards. techstore is pointed at a stub backend and
 mcp-rag at a stand-in embedder, so it needs no running API, model or key. Server logs go
 to a `gate-checks-*` directory under the system's temporary directory.
@@ -27,38 +27,6 @@ not skip or loosen a check: everything runs, and the lists must match exactly. `
 entries are bugs nobody has fixed; `expected` entries are what the server is meant to do.
 
 ## Open findings
-
-### mcp-techstore
-
-Not fixed here: that app was out of bounds for this work. With it running on its default
-port 3005:
-
-```sh
-U=http://127.0.0.1:3005/mcp
-H='content-type: application/json'
-A='accept: application/json, text/event-stream'
-LIST='{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-
-# A page on any site is served (the spec requires 403); CORS allows every origin.
-curl -si $U -H "$H" -H "$A" -H 'origin: https://attacker.example' -d "$LIST" | head -5
-
-# An HTML error page with a stack trace and absolute file paths.
-curl -si $U -H "$H" -H "$A" -d '{"jsonrpc":"2.0",'
-
-# The same for any body over 100 KB, so for any long argument.
-python3 -c 'print("{\"x\":\"" + "a"*200000 + "\"}")' | curl -si $U -H "$H" -H "$A" -d @-
-
-# HTTP 500.
-python3 -c 'print("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":" + "["*20000 + "]"*20000 + "}")' |
-  curl -si $U -H "$H" -H "$A" -d @-
-```
-
-The server also binds every interface (`app.listen(port)`), so the first item is
-reachable from the local network. Tools that take a `basket_id` or `product_id` quote
-it back in full in their error.
-
-Suggested fixes: validate `Origin`, drop the open `cors()`, listen on `127.0.0.1`, give
-express an error handler that answers in JSON-RPC, and cap string arguments.
 
 ### @modelcontextprotocol/server 2.6.0
 
@@ -79,10 +47,11 @@ upstream said.
 
 ## Fixed while writing these checks
 
-Each has a regression test in its own app.
+Each has a regression test in its own app. The mcp-techstore ones came after the rest.
 
 | Server | Was |
 | --- | --- |
+| mcp-techstore | Served a foreign `Origin` and listened on every interface; answered a bad or over-100 KB body with a stack trace; answered deep nesting with 500; quoted long ids back |
 | mcp-rag | Served a foreign `Origin`; answered a bad body with a stack trace; answered deep nesting with 500 |
 | mcp-dummies | Asked a declined question again for ever; sent a 100 KB argument straight back |
 | mcp-rag, mcp-dummies | Usually reset the connection instead of answering 413 |

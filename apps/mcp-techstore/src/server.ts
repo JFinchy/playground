@@ -7,7 +7,7 @@ import {
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { BACKENDS, getAdapter, type Backend, type Product } from "./adapters.js";
+import { BACKENDS, getAdapter, productId, type Backend, type Product } from "./adapters.js";
 import { registerResources } from "./resources.js";
 import {
   BasketError,
@@ -45,6 +45,9 @@ const backendArg = z
   .enum(["rest", "trpc", "graphql"])
   .optional()
   .describe("Which backend protocol to fetch over. Defaults to rest.");
+
+// Errors quote these back, so each is bounded: a handle is 40 characters.
+const basketArg = z.string().max(64).describe("Handle returned by create_basket.");
 
 function resolveBackend(backend?: Backend): Backend {
   return backend ?? "rest";
@@ -185,7 +188,7 @@ export function createServer(): McpServer {
       title: "Get product",
       description: "Fetch a single product by id.",
       inputSchema: z.object({
-        product_id: z.string().describe("The product's uuid, as returned by search_products."),
+        product_id: productId.describe("The product's uuid, as returned by search_products."),
         backend: backendArg,
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
@@ -307,7 +310,7 @@ export function createServer(): McpServer {
     {
       title: "View cart",
       description: "Show the contents and totals of a basket.",
-      inputSchema: z.object({ basket_id: z.string().describe("Handle returned by create_basket.") }),
+      inputSchema: z.object({ basket_id: basketArg }),
       annotations: { readOnlyHint: true },
     },
     async ({ basket_id }) => withBasket(() => getBasket(basket_id)),
@@ -319,8 +322,8 @@ export function createServer(): McpServer {
       title: "Add to cart",
       description: "Add a product to a basket, looking it up over the chosen backend.",
       inputSchema: z.object({
-        basket_id: z.string().describe("Handle returned by create_basket."),
-        product_id: z.string().describe("The product's uuid."),
+        basket_id: basketArg,
+        product_id: productId.describe("The product's uuid."),
         quantity: z.number().int().positive().max(99).optional().describe("Defaults to 1."),
         backend: backendArg,
       }),
@@ -346,8 +349,8 @@ export function createServer(): McpServer {
       title: "Remove from cart",
       description: "Remove a product from a basket entirely.",
       inputSchema: z.object({
-        basket_id: z.string().describe("Handle returned by create_basket."),
-        product_id: z.string().describe("The product's uuid."),
+        basket_id: basketArg,
+        product_id: z.string().max(64).describe("The product's uuid."),
       }),
     },
     async ({ basket_id, product_id }) => withBasket(() => removeItem(basket_id, product_id)),
@@ -359,8 +362,8 @@ export function createServer(): McpServer {
       title: "Apply promo code",
       description: "Apply a promo code to a basket. Valid codes: SAVE10 (10% off), MINUS20 ($20 off).",
       inputSchema: z.object({
-        basket_id: z.string().describe("Handle returned by create_basket."),
-        code: z.string().describe("The promo code, case-insensitive."),
+        basket_id: basketArg,
+        code: z.string().max(32).describe("The promo code, case-insensitive."),
       }),
     },
     async ({ basket_id, code }) => withBasket(() => applyPromo(basket_id, code)),
@@ -371,7 +374,7 @@ export function createServer(): McpServer {
     {
       title: "Remove promo code",
       description: "Remove any applied promo code from a basket.",
-      inputSchema: z.object({ basket_id: z.string().describe("Handle returned by create_basket.") }),
+      inputSchema: z.object({ basket_id: basketArg }),
     },
     async ({ basket_id }) => withBasket(() => resetPromo(basket_id)),
   );
@@ -381,7 +384,7 @@ export function createServer(): McpServer {
     {
       title: "Clear cart",
       description: "Remove all items and any promo code from a basket, keeping the handle valid.",
-      inputSchema: z.object({ basket_id: z.string().describe("Handle returned by create_basket.") }),
+      inputSchema: z.object({ basket_id: basketArg }),
       annotations: { destructiveHint: true },
     },
     async ({ basket_id }) => withBasket(() => clearBasket(basket_id)),
@@ -423,7 +426,7 @@ export function createServer(): McpServer {
         "Render an interactive cart panel in the conversation. The user can remove items " +
         "and apply promo codes directly in the panel; those actions call the same tools you " +
         "would. Prefer this over view_cart when the user wants to look at or adjust the cart.",
-      inputSchema: z.object({ basket_id: z.string().describe("Handle returned by create_basket.") }),
+      inputSchema: z.object({ basket_id: basketArg }),
       _meta: { ui: { resourceUri: CART_UI_URI } },
     },
     async ({ basket_id }) => withBasket(() => getBasket(basket_id)),
