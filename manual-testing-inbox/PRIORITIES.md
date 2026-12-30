@@ -24,6 +24,7 @@
 
 ## Minor
 
+- [ ] Leptos streamed UI renderer - see `stream-ui-leptos.md`
 - [ ] WebMCP storefront tools with a real agent - see `webmcp-tools.md`
 - [ ] A2A playground demo, chat and timeline page - see `a2a-playground.md`
 - [ ] Adaptive UI guesses sensibly for a real reader - see `adaptive-ui.md`

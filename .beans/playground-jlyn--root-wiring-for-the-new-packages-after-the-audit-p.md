@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-30T02:44:06Z
-updated_at: 2026-12-30T07:21:36Z
+updated_at: 2026-12-30T07:28:26Z
 parent: playground-25xo
 ---
 
@@ -33,3 +33,6 @@ Held because another session is changing these files.
 - [ ] gateway tests (3500-3599) and gate-checks (3560-3569) share ports; when run together a gateway test hung instead of failing
 
 - [ ] mcp-techstore: README ports 3400-3409 and 3420-3429; CI test step; port overlap item is done; check whether gateway and rag also miss a wildcard holder of their port
+
+- [ ] stream-ui-leptos: README port 3660; ROADMAP; a CI Rust job (wasm target, trunk 0.20.3, REQUIRE_RUST=1). The gate skips its Rust steps where the wasm target is missing
+- [ ] Wire the Leptos renderer into gen-ui-lab (see package README)
