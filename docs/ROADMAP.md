@@ -18,6 +18,12 @@
     -   Define Schema (Pothos).
     -   Implement Resolvers.
 - [ ] **Seeding:** Create a robust seed script to populate the DB with 100+ mock products.
+- [ ] **gRPC / Connect-RPC API (`apps/api-grpc`):**
+    -   Define `techstore.proto` mirroring the Prisma models (`Product`, `Cart`, `CartItem`, `PerformanceMetric`).
+    -   Implement RPCs: `ListProducts`, `GetProduct`, `AddToCart`, `SubmitTelemetry` over SQLite/Prisma.
+    -   Decide raw gRPC (+ grpc-web proxy for browsers) vs Connect-RPC (plain HTTP/1.1, no proxy, browser-friendly); document the choice.
+    -   Run on its own port alongside `api-rest`; register in `pnpm dev` / `e2e/apps.ts` if frontends exercise it.
+    -   Add a `compare_backends`-style latency/payload-size/agreement check so gRPC can be benchmarked against REST, tRPC and GraphQL.
 
 ## Phase 3: The Core Frontend (React Playground)
 - [x] **Scaffold:** Vite + React + Tailwind.
