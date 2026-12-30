@@ -11,13 +11,13 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@prisma/client": "^5.15.0"
+    "@prisma/client": "^5.22.0"
   },
   "devDependencies": {
     "@pothos/core": "^4.12.0",
     "@pothos/plugin-prisma": "~4.12.0",
     "@types/node": "^24",
-    "prisma": "^5.15.0",
+    "prisma": "^5.22.0",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3"
   }

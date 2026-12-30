@@ -29,13 +29,10 @@ let writeQueue: Promise<unknown> = Promise.resolve();
 
 /**
  * Runs `work` in a transaction that already holds SQLite's write lock. Every
- * write goes through here, because Prisma 5 handles a busy SQLite badly: when a
- * model query times out on the lock, its engine panics, and a transaction caught
- * in that panic keeps the database locked until the process ends.
+ * write goes through here.
  *
  * - The first statement takes the lock, waiting while another process has it.
- *   It must be raw SQL: a raw query that times out just fails.
- * - Taking it first also avoids the read-then-write upgrade that SQLite refuses
+ * - Taking it first avoids the read-then-write upgrade that SQLite refuses
  *   without waiting at all.
  * - Writes in this process take turns, so they never contend with each other.
  */

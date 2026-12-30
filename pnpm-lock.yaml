@@ -63,7 +63,7 @@ importers:
         version: 4.12.0(graphql@17.0.2)
       '@pothos/plugin-prisma':
         specifier: ~4.12.0
-        version: 4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@7.1.0(prisma@5.15.0)(typescript@5.9.3))(graphql@17.0.2)(typescript@5.9.3)
+        version: 4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@7.1.0(prisma@5.22.0)(typescript@5.9.3))(graphql@17.0.2)(typescript@5.9.3)
       '@techstore/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -896,21 +896,21 @@ importers:
   packages/db:
     dependencies:
       '@prisma/client':
-        specifier: ^5.15.0
-        version: 5.15.0(prisma@5.15.0)
+        specifier: ^5.22.0
+        version: 5.22.0(prisma@5.22.0)
     devDependencies:
       '@pothos/core':
         specifier: ^4.12.0
         version: 4.12.0(graphql@17.0.2)
       '@pothos/plugin-prisma':
         specifier: ~4.12.0
-        version: 4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@5.15.0(prisma@5.15.0))(graphql@17.0.2)(typescript@5.9.3)
+        version: 4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@5.22.0(prisma@5.22.0))(graphql@17.0.2)(typescript@5.9.3)
       '@types/node':
         specifier: ^24
         version: 24.19.4
       prisma:
-        specifier: ^5.15.0
-        version: 5.15.0
+        specifier: ^5.22.0
+        version: 5.22.0
       tsx:
         specifier: ^4.21.0
         version: 4.23.1
@@ -2704,8 +2704,8 @@ packages:
   '@prisma/client-runtime-utils@7.1.0':
     resolution: {integrity: sha512-39xmeBrNTN40FzF34aJMjfX1PowVCqoT3UKUWBBSP3aXV05NRqGBC3x2wCDs96ti6ZgdiVzqnRDHtbzU8X+lPQ==}
 
-  '@prisma/client@5.15.0':
-    resolution: {integrity: sha512-wPTeTjbd2Q0abOeffN7zCDCbkp9C9cF+e9HPiI64lmpehyq2TepgXE+sY7FXr7Rhbb21prLMnhXX27/E11V09w==}
+  '@prisma/client@5.22.0':
+    resolution: {integrity: sha512-M0SVXfyHnQREBKxCgyo7sffrKttwE6R8PMq330MIUF0pTwjUhLbW84pFDlf06B27XyCR++VtjugEnIHdr07SVA==}
     engines: {node: '>=16.13'}
     peerDependencies:
       prisma: '*'
@@ -2725,8 +2725,8 @@ packages:
       typescript:
         optional: true
 
-  '@prisma/debug@5.15.0':
-    resolution: {integrity: sha512-QpEAOjieLPc/4sMny/WrWqtpIAmBYsgqwWlWwIctqZO0AbhQ9QcT6x2Ut3ojbDo/pFRCCA1Z1+xm2MUy7fAkZA==}
+  '@prisma/debug@5.22.0':
+    resolution: {integrity: sha512-AUt44v3YJeggO2ZU5BkXI7M4hu9BF2zzH2iF2V5pyXT/lRTyWiElZ7It+bRH1EshoMRxHgpYg4VB6rCM+mG5jQ==}
 
   '@prisma/debug@6.19.3':
     resolution: {integrity: sha512-ljkJ+SgpXNktLG0Q/n4JGYCkKf0f8oYLyjImS2I8e2q2WCfdRRtWER062ZV/ixaNP2M2VKlWXVJiGzZaUgbKZw==}
@@ -2734,14 +2734,14 @@ packages:
   '@prisma/dmmf@6.19.3':
     resolution: {integrity: sha512-+D6v7RIF21bJrZAXiiIdW0qR73TleYVCqTDozokdEHdGeqN997O7jJW5z+43s5CVwWTZJIwFGpoeXxDDyXDVxA==}
 
-  '@prisma/engines-version@5.15.0-29.12e25d8d06f6ea5a0252864dd9a03b1bb51f3022':
-    resolution: {integrity: sha512-3BEgZ41Qb4oWHz9kZNofToRvNeS4LZYaT9pienR1gWkjhky6t6K1NyeWNBkqSj2llgraUNbgMOCQPY4f7Qp5wA==}
+  '@prisma/engines-version@5.22.0-44.605197351a3c8bdd595af2d2a9bc3025bca48ea2':
+    resolution: {integrity: sha512-2PTmxFR2yHW/eB3uqWtcgRcgAbG1rwG9ZriSvQw+nnb7c4uCr3RAcGMb6/zfE88SKlC1Nj2ziUvc96Z379mHgQ==}
 
-  '@prisma/engines@5.15.0':
-    resolution: {integrity: sha512-hXL5Sn9hh/ZpRKWiyPA5GbvF3laqBHKt6Vo70hYqqOhh5e0ZXDzHcdmxNvOefEFeqxra2DMz2hNbFoPvqrVe1w==}
+  '@prisma/engines@5.22.0':
+    resolution: {integrity: sha512-UNjfslWhAt06kVL3CjkuYpHAWSO6L4kDCVPegV6itt7nD1kSJavd3vhgAEhjglLJJKEdJ7oIqDJ+yHk6qO8gPA==}
 
-  '@prisma/fetch-engine@5.15.0':
-    resolution: {integrity: sha512-z6AY5yyXxc20Klj7wwnfGP0iIUkVKzybqapT02zLYR/nf9ynaeN8bq73WRmi1TkLYn+DJ5Qy+JGu7hBf1pE78A==}
+  '@prisma/fetch-engine@5.22.0':
+    resolution: {integrity: sha512-bkrD/Mc2fSvkQBV5EpoFcZ87AvOgDxbG99488a5cexp5Ccny+UM6MAe/UFkUC0wLYD9+9befNOqGiIJhhq+HbA==}
 
   '@prisma/generator-helper@6.19.3':
     resolution: {integrity: sha512-13S8ngSWVKcyuRFqaK/JGMyovjQC5sOKJ9A+ufqePQWeIUbvKO2QY2CmhcV4JAa2vuN22//4Sip5mORVKwS0sw==}
@@ -2749,8 +2749,8 @@ packages:
   '@prisma/generator@6.19.3':
     resolution: {integrity: sha512-rzHJaIZEnEDUWNjjFAimsyMCS9osPxwbwiAbymwFprSHJSAglMxMDVU+xbQUCLeDsjUF09W5ag/aBPL2t3YqgA==}
 
-  '@prisma/get-platform@5.15.0':
-    resolution: {integrity: sha512-1GULDkW4+/VQb73vihxCBSc4Chc2x88MA+O40tcZFjmBzG4/fF44PaXFxUqKSFltxU9L9GIMLhh0Gfkk/pUbtg==}
+  '@prisma/get-platform@5.22.0':
+    resolution: {integrity: sha512-pHhpQdr1UPFpt+zFfnPazhulaZYCUqeIcPpJViYoq9R+D/yw4fjE+CtnsnKzPYm0ddUbeXUzjGVGIRVgPDCk4Q==}
 
   '@protobufjs/aspromise@1.1.2':
     resolution: {integrity: sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ==}
@@ -5546,8 +5546,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prisma@5.15.0:
-    resolution: {integrity: sha512-JA81ACQSCi3a7NUOgonOIkdx8PAVkO+HbUOxmd00Yb8DgIIEpr2V9+Qe/j6MLxIgWtE/OtVQ54rVjfYRbZsCfw==}
+  prisma@5.22.0:
+    resolution: {integrity: sha512-vtpjW3XuYCSnMsNVBjLMNkTj6OZbudcPPTPYHqX0CJfpcdWciI1dM8uHETwmDxxiqEwCIE6WvXucWUetJgfu/A==}
     engines: {node: '>=16.13'}
     hasBin: true
 
@@ -7746,18 +7746,18 @@ snapshots:
     dependencies:
       graphql: 17.0.2
 
-  '@pothos/plugin-prisma@4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@5.15.0(prisma@5.15.0))(graphql@17.0.2)(typescript@5.9.3)':
+  '@pothos/plugin-prisma@4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@5.22.0(prisma@5.22.0))(graphql@17.0.2)(typescript@5.9.3)':
     dependencies:
       '@pothos/core': 4.12.0(graphql@17.0.2)
-      '@prisma/client': 5.15.0(prisma@5.15.0)
+      '@prisma/client': 5.22.0(prisma@5.22.0)
       '@prisma/generator-helper': 6.19.3
       graphql: 17.0.2
       typescript: 5.9.3
 
-  '@pothos/plugin-prisma@4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@7.1.0(prisma@5.15.0)(typescript@5.9.3))(graphql@17.0.2)(typescript@5.9.3)':
+  '@pothos/plugin-prisma@4.12.0(@pothos/core@4.12.0(graphql@17.0.2))(@prisma/client@7.1.0(prisma@5.22.0)(typescript@5.9.3))(graphql@17.0.2)(typescript@5.9.3)':
     dependencies:
       '@pothos/core': 4.12.0(graphql@17.0.2)
-      '@prisma/client': 7.1.0(prisma@5.15.0)(typescript@5.9.3)
+      '@prisma/client': 7.1.0(prisma@5.22.0)(typescript@5.9.3)
       '@prisma/generator-helper': 6.19.3
       graphql: 17.0.2
       typescript: 5.9.3
@@ -7772,37 +7772,37 @@ snapshots:
 
   '@prisma/client-runtime-utils@7.1.0': {}
 
-  '@prisma/client@5.15.0(prisma@5.15.0)':
+  '@prisma/client@5.22.0(prisma@5.22.0)':
     optionalDependencies:
-      prisma: 5.15.0
+      prisma: 5.22.0
 
-  '@prisma/client@7.1.0(prisma@5.15.0)(typescript@5.9.3)':
+  '@prisma/client@7.1.0(prisma@5.22.0)(typescript@5.9.3)':
     dependencies:
       '@prisma/client-runtime-utils': 7.1.0
     optionalDependencies:
-      prisma: 5.15.0
+      prisma: 5.22.0
       typescript: 5.9.3
 
-  '@prisma/debug@5.15.0': {}
+  '@prisma/debug@5.22.0': {}
 
   '@prisma/debug@6.19.3': {}
 
   '@prisma/dmmf@6.19.3': {}
 
-  '@prisma/engines-version@5.15.0-29.12e25d8d06f6ea5a0252864dd9a03b1bb51f3022': {}
+  '@prisma/engines-version@5.22.0-44.605197351a3c8bdd595af2d2a9bc3025bca48ea2': {}
 
-  '@prisma/engines@5.15.0':
+  '@prisma/engines@5.22.0':
     dependencies:
-      '@prisma/debug': 5.15.0
-      '@prisma/engines-version': 5.15.0-29.12e25d8d06f6ea5a0252864dd9a03b1bb51f3022
-      '@prisma/fetch-engine': 5.15.0
-      '@prisma/get-platform': 5.15.0
+      '@prisma/debug': 5.22.0
+      '@prisma/engines-version': 5.22.0-44.605197351a3c8bdd595af2d2a9bc3025bca48ea2
+      '@prisma/fetch-engine': 5.22.0
+      '@prisma/get-platform': 5.22.0
 
-  '@prisma/fetch-engine@5.15.0':
+  '@prisma/fetch-engine@5.22.0':
     dependencies:
-      '@prisma/debug': 5.15.0
-      '@prisma/engines-version': 5.15.0-29.12e25d8d06f6ea5a0252864dd9a03b1bb51f3022
-      '@prisma/get-platform': 5.15.0
+      '@prisma/debug': 5.22.0
+      '@prisma/engines-version': 5.22.0-44.605197351a3c8bdd595af2d2a9bc3025bca48ea2
+      '@prisma/get-platform': 5.22.0
 
   '@prisma/generator-helper@6.19.3':
     dependencies:
@@ -7812,9 +7812,9 @@ snapshots:
 
   '@prisma/generator@6.19.3': {}
 
-  '@prisma/get-platform@5.15.0':
+  '@prisma/get-platform@5.22.0':
     dependencies:
-      '@prisma/debug': 5.15.0
+      '@prisma/debug': 5.22.0
 
   '@protobufjs/aspromise@1.1.2': {}
 
@@ -10814,9 +10814,11 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prisma@5.15.0:
+  prisma@5.22.0:
     dependencies:
-      '@prisma/engines': 5.15.0
+      '@prisma/engines': 5.22.0
+    optionalDependencies:
+      fsevents: 2.3.3
 
   prop-types@15.8.1:
     dependencies:

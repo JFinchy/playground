@@ -1,7 +1,8 @@
 # api-grpc
 
 A Connect-RPC API over `packages/db`. One port (3004, or `PORT`) speaks
-**Connect, gRPC and gRPC-Web**.
+**Connect, gRPC and gRPC-Web**. It listens on `127.0.0.1` only, as there is no
+authentication; `HOST` changes that. It exits if anything already answers its port.
 
 ```bash
 pnpm --filter @techstore/db generate
@@ -52,9 +53,11 @@ server. There is no TLS.
 
 ## SQLite writes
 
-Other apps write to the same database file, and Prisma 5.15 handles a busy
-SQLite badly: a model query that times out on the lock panics the query engine,
-and inside a transaction that can leave the database locked until the process
-exits. `writeTransaction` in [`service.ts`](src/service.ts) avoids it by taking
-the write lock with raw SQL before anything else. **Send any new write through
-it.**
+Other apps write to the same database file. `writeTransaction` in
+[`service.ts`](src/service.ts) takes SQLite's write lock before anything else,
+because SQLite refuses a read-then-write upgrade without waiting. **Send any new
+write through it.** A query that gives up waiting for the lock (after 5 s) is
+answered with `Unavailable`.
+
+Prisma before 5.22 panicked its query engine there instead; keep `packages/db`
+at 5.22 or later.

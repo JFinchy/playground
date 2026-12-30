@@ -139,6 +139,8 @@ the gateway's rather than its children. A real exporter would rewrite it.
 
 - Binds `127.0.0.1`. **There is no authentication**: anyone who can reach the port can
   call any allowed tool and read `/traces`.
+- Refuses to start if anything already answers its port on `127.0.0.1` or `::1`, so
+  `localhost` cannot mean two servers.
 - Refuses a non-loopback `Origin` (unless listed in `allowedOrigins`) and, on a loopback
   bind, a non-loopback `Host`, against DNS rebinding.
 - Only MCP headers are forwarded: `Authorization`, cookies and the rest stop here.

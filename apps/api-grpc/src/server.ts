@@ -7,6 +7,7 @@ import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { Prisma } from "@techstore/db";
 import cors from "cors";
 import { TechStoreService } from "./gen/techstore/v1/techstore_pb.js";
+import { assertPortFree } from "./port.js";
 import { createService } from "./service.js";
 
 /** What every HTTP/2 connection starts with; no HTTP/1.1 request does. */
@@ -38,9 +39,10 @@ function sniff(socket: Socket, route: (isHttp2: boolean) => void): void {
   socket.setTimeout(SNIFF_TIMEOUT_MS);
 }
 
+// P1008: gave up waiting for SQLite's lock. "database is locked": SQLite refused without waiting.
 const isDatabaseBusy = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
-  String(error.meta?.message).includes("database is locked");
+  (error.code === "P1008" || String(error.meta?.message).includes("database is locked"));
 
 /** Keeps database and other internal error text out of responses. */
 const hideInternalErrors: Interceptor = (next) => async (request) => {
@@ -57,8 +59,11 @@ const hideInternalErrors: Interceptor = (next) => async (request) => {
 };
 
 export interface ApiServer {
-  /** Resolves with the port in use (useful when asked for port 0). */
-  listen(port: number): Promise<number>;
+  /**
+   * Resolves with the port in use (useful when asked for port 0). Loopback only unless
+   * `host` says otherwise: there is no authentication. Rejects when the port is taken.
+   */
+  listen(port: number, host?: string): Promise<number>;
   close(): Promise<void>;
   /** Price streams still running on the server. */
   activeStreams(): number;
@@ -116,17 +121,19 @@ export function createApiServer({ headersTimeoutMs = 60_000 } = {}): ApiServer {
   });
 
   return {
-    listen: (port) =>
-      new Promise((resolve, reject) => {
+    async listen(port, host = "127.0.0.1") {
+      await assertPortFree(host, port);
+      return new Promise((resolve, reject) => {
         tcp.once("error", reject);
-        tcp.listen(port, () => {
+        tcp.listen(port, host, () => {
           tcp.off("error", reject);
           // Node starts enforcing its HTTP/1.1 header and request timeouts on
           // this event, which a server fed by hand never emits by itself.
           http1.emit("listening");
           resolve((tcp.address() as AddressInfo).port);
         });
-      }),
+      });
+    },
 
     async close() {
       const closed = new Promise<void>((resolve) => tcp.close(() => resolve()));
