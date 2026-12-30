@@ -51,13 +51,13 @@ defmodule TechstoreWeb.LabLive do
           <div class="flex items-center gap-4">
             <.link navigate={~p"/"} class="btn btn-ghost btn-sm">← Shop</.link>
             <h1 class="text-lg font-black">
-              <span class="text-primary">TechStore</span>
-              <span class="font-light text-base-content/40"> / The Lab</span>
+              <span class="text-orange-700">TechStore</span>
+              <span class="font-light text-base-content/70"> / The Lab</span>
             </h1>
           </div>
-          <div class="font-mono text-sm bg-warning/10 text-warning-content px-3 py-1 rounded-full border border-warning/30">
+          <div class="font-mono text-sm bg-warning/10 text-base-content px-3 py-1 rounded-full border border-warning/30">
             ⏱ Tick: <span class="font-bold">{@tick}</span>
-            <span class="text-xs text-base-content/40 ml-1">(only this number is patched)</span>
+            <span class="text-xs text-base-content/70 ml-1">(only this number is patched)</span>
           </div>
         </div>
       </header>
@@ -66,7 +66,7 @@ defmodule TechstoreWeb.LabLive do
         <%!-- Demo 1: Streams --%>
         <div class="bg-base-100 rounded-xl border border-base-300 p-6">
           <h2 class="text-xl font-bold mb-1">LiveView Streams</h2>
-          <p class="text-sm text-base-content/60 mb-4">
+          <p class="text-sm text-base-content/70 mb-4">
             Equivalent to React's <code class="bg-base-200 px-1 rounded">useDeferredValue</code> for large lists.
             Filtering resets the stream — only changed DOM nodes are updated, not the full list.
           </p>
@@ -91,7 +91,7 @@ defmodule TechstoreWeb.LabLive do
               <img src={product.image} alt={product.name} class="w-10 h-10 object-cover rounded" />
               <div class="min-w-0">
                 <p class="font-medium text-sm truncate">{product.name}</p>
-                <p class="text-xs text-base-content/50">${:erlang.float_to_binary(product.price, decimals: 2)}</p>
+                <p class="text-xs text-base-content/70">${:erlang.float_to_binary(product.price, decimals: 2)}</p>
               </div>
             </div>
           </div>
@@ -105,7 +105,7 @@ defmodule TechstoreWeb.LabLive do
           </p>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-error/10 border border-error/30 rounded-lg p-4">
-              <h3 class="font-bold text-error mb-2">React + Context (bad)</h3>
+              <h3 class="font-bold text-red-700 mb-2">React + Context (bad)</h3>
               <p class="text-sm text-base-content/70">
                 Timer state lives in <code class="bg-base-200 px-1 rounded">CartContext</code>.
                 Every tick re-renders <em>every</em> consumer — Header, ProductList, CartDrawer —
@@ -113,7 +113,7 @@ defmodule TechstoreWeb.LabLive do
               </p>
             </div>
             <div class="bg-success/10 border border-success/30 rounded-lg p-4">
-              <h3 class="font-bold text-success mb-2">LiveView (good)</h3>
+              <h3 class="font-bold text-teal-800 mb-2">LiveView (good)</h3>
               <p class="text-sm text-base-content/70">
                 <code class="bg-base-200 px-1 rounded">handle_info(:tick)</code> runs every second.
                 LiveView diffs the new HTML against the old — only the

@@ -259,7 +259,11 @@ defmodule TechstoreWeb.ShopLive do
     ~H"""
     <div class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
       <%!-- Header --%>
-      <header id="header" class="bg-white border-b sticky top-0 z-10 transition-colors duration-300">
+      <header
+        id="header"
+        class="bg-white border-b sticky top-0 z-10 transition-colors duration-300"
+        inert={@cart_open}
+      >
         <div class="container mx-auto px-4 h-16 flex justify-between items-center">
           <div class="flex items-center gap-8">
             <h1 class="text-xl font-black tracking-tight text-blue-600">
@@ -313,16 +317,20 @@ defmodule TechstoreWeb.ShopLive do
 
       <%!-- Demo internals sit behind the header toggle (toggled client-side, no
            round trip), so the storefront lines up with the other five apps. --%>
-      <section id="internals" aria-label="Under the hood" class="hidden bg-white border-b" phx-update="ignore">
-        <div class="container mx-auto px-4 py-4 text-sm text-gray-700 font-mono">
-          Cart state lives on the <strong>server</strong> in this LiveView process.
-          The timer sends <strong>~30 bytes/sec</strong> over WebSocket; only the changed element is patched.
-        </div>
-      </section>
+      <%!-- The wrapper takes `inert`: LiveView would not patch it onto an ignored element. --%>
+      <div inert={@cart_open}>
+        <section id="internals" aria-label="Under the hood" class="hidden bg-white border-b" phx-update="ignore">
+          <div class="container mx-auto px-4 py-4 text-sm text-gray-700 font-mono">
+            Cart state lives on the <strong>server</strong> in this LiveView process.
+            The timer sends <strong>~30 bytes/sec</strong> over WebSocket; only the changed element is patched.
+          </div>
+        </section>
+      </div>
 
       <%!-- Main Content --%>
-      <main class="flex-1 container mx-auto px-4 py-8">
+      <main class="flex-1 container mx-auto px-4 py-8" inert={@cart_open}>
         <.product_detail :if={@live_action == :show} product={@product} />
+        <h2 :if={@live_action == :index} class="sr-only">Products</h2>
         <div :if={@live_action == :index} class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
           <div
             :for={product <- @products}
@@ -357,16 +365,24 @@ defmodule TechstoreWeb.ShopLive do
         </div>
       </main>
 
-      <%!-- Cart drawer: same markup as web-react (checked by `pnpm parity`). --%>
+      <%!-- Cart drawer: same markup as web-react (checked by `pnpm parity`). The CartDrawer
+           hook (assets/js/app.js) moves focus in and back out. --%>
       <div
         id="cart-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-title"
+        inert={!@cart_open}
+        phx-hook="CartDrawer"
+        phx-window-keydown={@cart_open && "close_cart"}
+        phx-key="escape"
         class={[
           "fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col",
           if(@cart_open, do: "translate-x-0", else: "translate-x-full")
         ]}
       >
         <div class="p-4 border-b flex justify-between items-center bg-gray-50">
-          <h2 class="text-xl font-bold">Shopping Cart</h2>
+          <h2 id="cart-title" class="text-xl font-bold">Shopping Cart</h2>
           <button phx-click="close_cart" class="text-gray-500 hover:text-black">Close</button>
         </div>
 

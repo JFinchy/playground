@@ -29,11 +29,27 @@ import {initDevtools} from "../../../../packages/devtools/src/index.ts"
 
 initDevtools("phoenix")
 
+// The cart is a dialog. ShopLive renders its `inert` and closes it on Escape; moving focus
+// into it and back to the button that opened it has to happen here.
+const CartDrawer = {
+  mounted() {
+    this.open = !this.el.inert
+  },
+  updated() {
+    const open = !this.el.inert
+    if (open === this.open) return
+    this.open = open
+    // The first button is Close. The drawer is still sliding in: do not scroll to it.
+    const target = open ? this.el.querySelector("button") : document.getElementById("open-cart")
+    target.focus({preventScroll: true})
+  },
+}
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks},
+  hooks: {...colocatedHooks, CartDrawer},
 })
 
 // Show progress bar on live navigation and form submits

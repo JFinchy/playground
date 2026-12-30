@@ -1,5 +1,55 @@
 use leptos::*;
 use crate::state::{CartContext, CartOpen, PromoStatus};
+use wasm_bindgen::JsCast;
+
+/// While the cart is open: focus is inside it, the page behind is inert, Escape closes it.
+/// Returns what undoes all of that and puts focus back where it was.
+fn hold_focus(drawer: web_sys::Element, open: RwSignal<bool>) -> Box<dyn FnOnce()> {
+    let opener = document()
+        .active_element()
+        .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok());
+    let mut behind = Vec::new();
+    if let Some(page) = drawer.parent_element() {
+        if let Ok(found) = page.query_selector_all(":scope > header, :scope > main") {
+            behind.extend(
+                (0..found.length())
+                    .filter_map(|i| found.item(i))
+                    .filter_map(|node| node.dyn_into::<web_sys::Element>().ok()),
+            );
+        }
+    }
+    for el in &behind {
+        let _ = el.set_attribute("inert", "");
+    }
+
+    // Before focusing: nothing inside an inert element can take focus.
+    let _ = drawer.remove_attribute("inert");
+    let no_scroll = web_sys::FocusOptions::new();
+    // The drawer is still sliding in: do not scroll to it.
+    no_scroll.set_prevent_scroll(true);
+    // The first button is Close.
+    if let Ok(Some(close)) = drawer.query_selector("button") {
+        if let Ok(close) = close.dyn_into::<web_sys::HtmlElement>() {
+            let _ = close.focus_with_options(&no_scroll);
+        }
+    }
+    let escape = window_event_listener(ev::keydown, move |e| {
+        if e.key() == "Escape" {
+            open.set(false);
+        }
+    });
+
+    Box::new(move || {
+        escape.remove();
+        let _ = drawer.set_attribute("inert", "");
+        for el in &behind {
+            let _ = el.remove_attribute("inert");
+        }
+        if let Some(opener) = opener {
+            let _ = opener.focus_with_options(&no_scroll);
+        }
+    })
+}
 
 #[component]
 pub fn Cart() -> impl IntoView {
@@ -54,14 +104,35 @@ pub fn Cart() -> impl IntoView {
         format!("{:02}:{:02}", m, s)
     };
 
+    let drawer = create_node_ref::<html::Div>();
+    create_effect(move |held: Option<Option<Box<dyn FnOnce()>>>| {
+        match (open.get(), held.flatten()) {
+            (true, None) => drawer
+                .get_untracked()
+                .map(|el| hold_focus((**el).clone().into(), open)),
+            (false, Some(release)) => {
+                release();
+                None
+            }
+            (_, held) => held,
+        }
+    });
+
     // Same drawer as web-react (storefront parity is checked by `pnpm parity`).
+    // `inert` starts on, and `hold_focus` takes it off while the cart is open.
     view! {
-        <div class=move || format!(
+        <div
+            node_ref=drawer
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-title"
+            inert=""
+            class=move || format!(
             "fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col {}",
             if open.get() { "translate-x-0" } else { "translate-x-full" }
         )>
             <div class="p-4 border-b flex justify-between items-center bg-gray-50">
-                <h2 class="text-xl font-bold">"Shopping Cart"</h2>
+                <h2 id="cart-title" class="text-xl font-bold">"Shopping Cart"</h2>
                 <button class="text-gray-500 hover:text-black" on:click=move |_| open.set(false)>"Close"</button>
             </div>
 

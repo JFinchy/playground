@@ -216,12 +216,7 @@ jobs:
       - run: pnpm style-lab --check
       # axe-core (WCAG 2.2 A/AA and best practices, no rule disabled) on each page state, and a
       # keyboard walk of the cart. e2e/README.md says what this cannot establish.
-      - run: APPS=web-react,web-solid,web-svelte,web-next,web-vanilla pnpm a11y --prod
-      # Reports without failing the job: these two have the colour fixes but not yet the cart
-      # dialog, focus handling or headings, which need their toolchains to write and test. Drop
-      # `continue-on-error` and merge the APPS lists once they pass.
-      - run: APPS=web-leptos,web-phoenix pnpm a11y --prod
-        continue-on-error: true
+      - run: pnpm a11y --prod
       - if: always()
         uses: actions/upload-artifact@v4
         with:

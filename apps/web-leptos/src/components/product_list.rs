@@ -49,6 +49,7 @@ pub fn ProductList() -> impl IntoView {
                     Ok(data) => {
                         let cards = data.into_iter().enumerate().collect::<Vec<_>>();
                         view! {
+                        <h2 class="sr-only">"Products"</h2>
                         <For
                             each=move || cards.clone()
                             key=|(index, _)| *index

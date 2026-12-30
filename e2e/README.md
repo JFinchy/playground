@@ -68,12 +68,9 @@ Telemetry is stubbed, so a run writes nothing. `gen-ui-lab/tests/a11y.spec.ts` s
 React, vanilla, Solid and Svelte draw from three recorded streams, half way and finished, in
 light and dark, and works every control with the keyboard.
 
-CI's **Visual parity** job fails on the five Node storefronts. **web-leptos and web-phoenix
-are reported but do not fail it yet**, and `pnpm a11y` has never been run on them. They were
-given the colour, badge-name and live-region edits without being built. They still lack the
-cart dialog (focus moves in, Escape, the closed drawer made `inert`) and the level-two heading
-above the products. The Leptos and Phoenix stream-UI renderers are not scanned; their own
-tests hold their DOM equal to the vanilla renderer's.
+CI's **Visual parity** job fails on a violation in any of the seven DOM storefronts. The Leptos
+and Phoenix stream-UI renderers are not scanned; their own tests hold their DOM equal to the
+vanilla renderer's.
 
 ### What a green run does not establish
 
