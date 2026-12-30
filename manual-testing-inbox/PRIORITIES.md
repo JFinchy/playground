@@ -7,6 +7,7 @@
 
 ## Important
 
+- [ ] Phoenix busy database, telemetry statuses, gRPC loopback - see `phoenix-busy-database-and-loopback.md`
 - [ ] Gateway traces and metrics in the dashboard - see `gateway-dashboard.md`
 - [ ] Cart dialog in Leptos and Phoenix - see `accessibility-leptos-phoenix.md`
 - [ ] Accessibility checks and cart dialog - see `accessibility-checks.md`
