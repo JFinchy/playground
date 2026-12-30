@@ -1,0 +1,2 @@
+# Embedding cache and downloaded model; both are rebuilt on demand.
+.data/
