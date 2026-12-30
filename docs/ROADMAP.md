@@ -212,7 +212,6 @@ Experiments beside the storefronts; each package's README says what was and was 
 - [x] `packages/adaptive-ui`: rules that change layout density from reading behaviour. Weights are hand-tuned.
 - [ ] Measure whether it is right: its accuracy is unmeasured and no user has been studied.
 - [x] `packages/webmcp`: storefront actions as WebMCP tools, tested against Chromium's flagged implementation.
-- [ ] Wire it into the storefronts; try it with an agent.
 
 ## Library comparisons (state and styling)
 Reviewed 2026-12-10. The framework comparison holds the page constant; these hold the framework
