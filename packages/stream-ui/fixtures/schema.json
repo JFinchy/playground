@@ -6,6 +6,7 @@
     "depth": 32,
     "string": 100000,
     "items": 10000,
+    "columns": 50,
     "diagnostics": 100
   },
   "components": {
@@ -109,6 +110,7 @@
         "columns": {
           "kind": "strings",
           "default": [],
+          "max": 50,
           "appendable": true
         },
         "rows": {

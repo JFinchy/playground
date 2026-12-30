@@ -32,7 +32,8 @@ const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 /** Serves one endpoint at /mcp on loopback only: these servers have no auth. */
 export async function listen(endpoint: Endpoint, port: number): Promise<Listening> {
   const server = createServer((req, res) => {
-    if (new URL(req.url ?? "/", "http://localhost").pathname !== "/mcp") {
+    // Split, not parsed: `new URL` throws on a path such as "//", which would end the process.
+    if ((req.url ?? "/").split("?")[0] !== "/mcp") {
       res.writeHead(404).end("POST /mcp");
       return;
     }

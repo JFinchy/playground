@@ -18,6 +18,8 @@ export const LIMITS = {
   string: 100_000,
   /** Entries in one array prop. */
   items: 10_000,
+  /** Cells across a table: every row is drawn as wide as the header, so this bounds the padding. */
+  columns: 50,
   /** Diagnostics kept; later ones are dropped. */
   diagnostics: 100,
 } as const
@@ -60,10 +62,10 @@ function clip(text: string, note: Note): string {
   return Array.from(text.slice(0, LIMITS.string * 2)).slice(0, LIMITS.string).join('')
 }
 
-function cap<T>(entries: T[], note: Note): T[] {
-  if (entries.length <= LIMITS.items) return entries
+function cap<T>(entries: T[], note: Note, max: number = LIMITS.items): T[] {
+  if (entries.length <= max) return entries
   note('limit')
-  return entries.slice(0, LIMITS.items)
+  return entries.slice(0, max)
 }
 
 function string(initial = ''): Prop<string> {
@@ -138,6 +140,8 @@ function array<T>(
   kind: string,
   entry: (raw: unknown, note: Note) => T | undefined,
   unique: (entries: T[], note: Note) => T[] = (entries) => entries,
+  /** A tighter bound than `LIMITS.items`. */
+  max?: number,
 ): Prop<readonly T[]> {
   const readEntries = (raw: unknown, note: Note): T[] | undefined => {
     if (!Array.isArray(raw)) return undefined
@@ -149,10 +153,11 @@ function array<T>(
     }
     return entries
   }
-  const finish = (entries: T[], note: Note) => cap(unique(entries, note), note)
+  const finish = (entries: T[], note: Note) => cap(unique(entries, note), note, max)
   return {
     kind,
     default: [],
+    max,
     read: (raw, note) => {
       const entries = readEntries(raw, note)
       return entries && finish(entries, note)
@@ -164,13 +169,14 @@ function array<T>(
   }
 }
 
-const strings = () => array<string>('strings', (raw, note) => (typeof raw === 'string' ? clip(raw, note) : undefined))
+const strings = (max?: number) =>
+  array<string>('strings', (raw, note) => (typeof raw === 'string' ? clip(raw, note) : undefined), undefined, max)
 
 const rows = () =>
   array<readonly Cell[]>('rows', (raw, note) => {
     if (!Array.isArray(raw)) return undefined
     const cells = cellOrNull()
-    return cap(raw, note).map((item) => {
+    return cap(raw, note, LIMITS.columns).map((item) => {
       if (item === null) return null
       const value = cells.read(item, note)
       if (value === undefined) note('invalid-prop')
@@ -217,7 +223,7 @@ export const COMPONENTS = {
     ordered: boolean(false),
   }),
   table: component({
-    columns: strings(),
+    columns: strings(LIMITS.columns),
     rows: rows(),
     caption: string(),
   }),

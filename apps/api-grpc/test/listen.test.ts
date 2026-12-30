@@ -84,3 +84,28 @@ for (const [who, address] of [["on 127.0.0.1", "127.0.0.1"], ["on ::1", "::1"], 
     }
   });
 }
+
+test("closes an HTTP/2 connection whose client leaves without saying goodbye", async () => {
+  const server = start({ PORT: "3214" });
+  try {
+    await server.listening();
+    const socket = connect({ host: "127.0.0.1", port: 3214, allowHalfOpen: true });
+    socket.on("error", () => {});
+    socket.resume();
+    const ended = new Promise<boolean>((resolve) => {
+      socket.once("end", () => resolve(true));
+      setTimeout(resolve, 3_000, false).unref();
+    });
+    // The preface and an empty SETTINGS frame, then FIN and no GOAWAY: a killed client.
+    await new Promise<void>((resolve) =>
+      socket.write(Buffer.concat([Buffer.from("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"), Buffer.from([0, 0, 0, 4, 0, 0, 0, 0, 0])]), () => resolve()),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    socket.end();
+    const closed = await ended;
+    socket.destroy();
+    assert.ok(closed, "the server kept its end of the connection open");
+  } finally {
+    await server.stop();
+  }
+});

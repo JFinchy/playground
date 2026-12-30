@@ -121,10 +121,10 @@ defmodule StreamUiPhoenix.Schema do
 
   def append(%{kind: :string}, _, _), do: {:error, []}
 
-  def append(%{kind: kind}, current, raw) do
+  def append(%{kind: kind} = spec, current, raw) do
     case entries(kind, raw, []) do
       {:ok, entries, notes} ->
-        {value, notes} = finish(kind, (current || []) ++ entries, notes)
+        {value, notes} = finish(spec, (current || []) ++ entries, notes)
         {:ok, value, Enum.reverse(notes)}
 
       {:error, notes} ->
@@ -164,10 +164,10 @@ defmodule StreamUiPhoenix.Schema do
 
   defp value(%{kind: :cell}, raw, notes), do: cell(raw, notes)
 
-  defp value(%{kind: kind}, raw, notes) when kind in @arrays do
+  defp value(%{kind: kind} = spec, raw, notes) when kind in @arrays do
     case entries(kind, raw, notes) do
       {:ok, entries, notes} ->
-        {value, notes} = finish(kind, entries, notes)
+        {value, notes} = finish(spec, entries, notes)
         {:ok, value, notes}
 
       error ->
@@ -222,7 +222,7 @@ defmodule StreamUiPhoenix.Schema do
   end
 
   defp entry(:rows, raw, notes) when is_list(raw) do
-    {raw, notes} = cap(raw, notes)
+    {raw, notes} = cap(raw, notes, @limits.columns)
 
     {cells, notes} =
       Enum.map_reduce(raw, notes, fn
@@ -259,7 +259,7 @@ defmodule StreamUiPhoenix.Schema do
   defp entry(_, _, notes), do: {:error, notes}
 
   # An option value is offered once.
-  defp finish(:options, options, notes) do
+  defp finish(%{kind: :options}, options, notes) do
     {kept, {_, notes}} =
       Enum.flat_map_reduce(options, {MapSet.new(), notes}, fn option, {seen, notes} ->
         if MapSet.member?(seen, option.value),
@@ -267,13 +267,14 @@ defmodule StreamUiPhoenix.Schema do
           else: {[option], {MapSet.put(seen, option.value), notes}}
       end)
 
-    cap(kept, notes)
+    cap(kept, notes, @limits.items)
   end
 
-  defp finish(_, entries, notes), do: cap(entries, notes)
+  # An array may have a tighter bound of its own than the shared one.
+  defp finish(spec, entries, notes), do: cap(entries, notes, spec.max || @limits.items)
 
-  defp cap(entries, notes) do
-    case Enum.split(entries, @limits.items) do
+  defp cap(entries, notes, max) do
+    case Enum.split(entries, max) do
       {all, []} -> {all, notes}
       {kept, _} -> {kept, ["limit" | notes]}
     end

@@ -235,3 +235,14 @@ test('an object where a name belongs does not throw while being reported', () =>
   assert.doesNotThrow(() => ui.push(lines.join('\n') + '\n'))
   assert.deepEqual(ui.getSnapshot().diagnostics.map((d) => d.code), ['unknown-op', 'unknown-id', 'unknown-id', 'unknown-prop'])
 })
+
+test('a table is at most 50 columns wide, so empty rows cannot be padded into millions of cells', () => {
+  const ui = createStreamUi()
+  const many = Array.from({ length: 60 }, (_, i) => `c${i}`)
+  ui.push(wire(add('t', 'table', { columns: many, rows: [many, []] })))
+  ui.push(wire({ op: 'append', id: 't', prop: 'columns', value: many }, { op: 'append', id: 't', prop: 'rows', value: [many] }))
+  const { columns, rows } = nodeOf(ui, 't', 'table').props
+  assert.deepEqual(columns, many.slice(0, 50))
+  assert.deepEqual(rows.map((row) => row.length), [50, 0, 50])
+  assert.ok(ui.getSnapshot().diagnostics.some((d) => d.code === 'limit'))
+})

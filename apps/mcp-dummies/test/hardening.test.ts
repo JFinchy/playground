@@ -1,5 +1,6 @@
 /** Found by apps/gate-checks. Kept out of the conformance suite, which also runs against gateways. */
 import assert from "node:assert/strict";
+import { request } from "node:http";
 import { after, before, test } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { listen, type Listening } from "../src/http.js";
@@ -64,4 +65,13 @@ test("does not reflect a huge argument back", async () => {
     assert.ok(text(result).length < 1_000, `${name} answered with ${text(result).length} characters`);
   }
   await client.close();
+});
+
+test("a path that is not a URL gets a 404 and does not end the process", async () => {
+  // `new URL("//", base)` throws; thrown inside the request listener it took every dummy down.
+  const status = await new Promise<number>((resolve, reject) => {
+    const sent = request({ host: "127.0.0.1", port: PORT, path: "//", timeout: 2_000 }, (res) => resolve(res.resume().statusCode!));
+    sent.on("timeout", () => sent.destroy(new Error("no answer"))).on("error", reject).end();
+  });
+  assert.equal(status, 404);
 });

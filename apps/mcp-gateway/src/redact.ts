@@ -28,18 +28,24 @@ const KEPT = /\u0000(\d+)\u0000/g;
 const isBinary = (holder: any, key: string): boolean =>
   (key === "data" && (holder.type === "image" || holder.type === "audio")) || key === "blob";
 
-/** Swaps what must survive for placeholders no pattern matches. */
-function hide(value: unknown, kept: string[], depth = 0): unknown {
+/**
+ * Swaps what must survive for placeholders no pattern matches. In a tool's own data the
+ * protocol and binary field names mean nothing, so nothing there is exempt by name.
+ */
+function hide(value: unknown, kept: string[], depth = 0, toolData = false): unknown {
   const keep = (original: string) => `\u0000${kept.push(original) - 1}\u0000`;
   // The scanner refuses past 32 levels; this only has to not recurse further than that.
   if (depth > 40) throw new Error("result nested too deeply to scan");
   if (typeof value === "string") return value.replace(UUID, keep);
-  if (Array.isArray(value)) return value.map((item) => hide(item, kept, depth + 1));
+  if (Array.isArray(value)) return value.map((item) => hide(item, kept, depth + 1, toolData));
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => [
       key.replace(UUID, keep),
-      typeof child === "string" && (OPAQUE.has(key) || isBinary(value, key)) ? keep(child) : hide(child, kept, depth + 1),
+      !toolData && typeof child === "string" && (OPAQUE.has(key) || isBinary(value, key))
+        ? keep(child)
+        : // `error` at the top is the JSON-RPC error, whose `data` is the server's own.
+          hide(child, kept, depth + 1, toolData || key === "structuredContent" || (depth === 0 && key === "error")),
     ]),
   );
 }

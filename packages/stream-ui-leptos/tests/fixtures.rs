@@ -108,3 +108,27 @@ fn scenarios_end_as_expected() {
         assert_eq!(actual, normalised(expected[name].clone()), "{name}");
     }
 }
+
+#[test]
+fn a_table_is_at_most_50_columns_wide() {
+    let many: Vec<String> = (0..60).map(|i| format!("c{i}")).collect();
+    let ui = StreamUi::new();
+    for line in [
+        json!({"op": "add", "id": "t", "type": "table", "props": {"columns": many, "rows": [many, []]}}),
+        json!({"op": "append", "id": "t", "prop": "columns", "value": many}),
+        json!({"op": "append", "id": "t", "prop": "rows", "value": [many]}),
+    ] {
+        ui.push(&format!("{line}\n"));
+    }
+    let snapshot = view(&ui);
+    let props = &snapshot["root"]["children"][0]["props"];
+    assert_eq!(props["columns"], json!(many[..50]));
+    let widths: Vec<usize> = props["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row.as_array().unwrap().len())
+        .collect();
+    assert_eq!(widths, [50, 0, 50]);
+    assert!(snapshot["diagnostics"].as_array().unwrap().iter().any(|d| d[1] == "limit"));
+}

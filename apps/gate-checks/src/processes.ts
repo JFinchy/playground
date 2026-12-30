@@ -36,8 +36,9 @@ export async function startProcess(options: {
   /** Printed by the server once it listens. */
   ready: RegExp;
   logFile: string;
+  timeoutMs?: number;
 }): Promise<Started> {
-  const { name, cwd, entry, ports, env, ready, logFile } = options;
+  const { name, cwd, entry, ports, env, ready, logFile, timeoutMs = START_TIMEOUT_MS } = options;
   for (const port of ports) await assertPortFree(port);
 
   const child = spawn(process.execPath, ["--import", "tsx", entry], {
@@ -51,7 +52,12 @@ export async function startProcess(options: {
   let output = "";
 
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${name} did not start:\n${output}`)), START_TIMEOUT_MS);
+    let timedOut = false;
+    // Killed here: a caller that gets no `stop` handle has no other way to reach it.
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, timeoutMs);
     const read = (chunk: Buffer) => {
       log.write(chunk);
       if (output.length < 100_000) output += chunk.toString();
@@ -64,7 +70,9 @@ export async function startProcess(options: {
     child.stderr.on("data", read);
     child.once("exit", (code) => {
       clearTimeout(timer);
-      reject(new Error(`${name} exited (${code}):\n${output}`));
+      // Not `log.end()` here: output can still arrive until the pipes close.
+      child.once("close", () => log.end());
+      reject(new Error(`${name} ${timedOut ? "did not start" : `exited (${code})`}:\n${output}`));
     });
   });
 

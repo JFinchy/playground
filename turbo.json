@@ -1,5 +1,8 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "tsconfig.json"
+  ],
   "globalPassThroughEnv": [
     "REQUIRE_RUST",
     "REQUIRE_ELIXIR"
@@ -14,6 +17,18 @@
         "dist-ui/**",
         ".next/**",
         "!.next/cache/**"
+      ]
+    },
+    "web-react#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/api-trpc/src/**"
+      ],
+      "outputs": [
+        "dist/**"
       ]
     },
     "web-svelte#build": {
@@ -36,7 +51,16 @@
       ],
       "cache": false
     },
-    "lint": {},
+    "transit": {
+      "dependsOn": [
+        "^transit"
+      ]
+    },
+    "lint": {
+      "dependsOn": [
+        "transit"
+      ]
+    },
     "dev": {
       "cache": false,
       "persistent": true
@@ -44,6 +68,13 @@
     "clean": {
       "cache": false
     },
-    "typecheck": {}
+    "typecheck": {
+      "dependsOn": [
+        "transit"
+      ]
+    },
+    "e2e#typecheck": {
+      "cache": false
+    }
   }
 }

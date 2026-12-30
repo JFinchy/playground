@@ -1,10 +1,12 @@
 /** Guards on how the repo is wired, for mistakes no single app's build reports. */
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 import { APPS } from "./apps";
 import { GROUPS, groupOf, packageDirs } from "./test-groups";
 
@@ -188,4 +190,34 @@ test("CI fails on an accessibility violation in any DOM storefront", async () =>
   const appsIn = (step: string) =>
     /APPS=([\w,-]+)/.exec(step)?.[1]?.split(",") ?? APPS.map((app) => app.name);
   assert.deepEqual([...new Set(steps.flatMap(appsIn))].sort(), APPS.map((app) => app.name).sort());
+});
+
+test("turbo cannot answer a typecheck or lint from before a dependency changed", async () => {
+  const { stdout } = await promisify(execFile)("pnpm", ["exec", "turbo", "run", "typecheck", "lint", "build", "--dry=json"], {
+    cwd: ROOT,
+    maxBuffer: 50 * 1024 * 1024,
+  });
+  const run = JSON.parse(stdout);
+  const task = (id: string) => run.tasks.find((t: { taskId: string }) => t.taskId === id);
+
+  // `@techstore/types` is imported from source, so its files must be part of the hash.
+  for (const id of ["api-rest#typecheck", "api-rest#lint"]) {
+    assert.ok(task(id).dependencies.includes("api-rest#transit"), `${id} does not depend on transit`);
+  }
+  assert.ok(task("api-rest#transit").dependencies.includes("@techstore/types#transit"));
+  assert.ok("tsconfig.json" in run.globalCacheInputs.files, "the shared tsconfig is not hashed");
+  // These read another app by relative path, which no package dependency describes.
+  assert.equal(task("e2e#typecheck").resolvedTaskDefinition.cache, false);
+  assert.ok(Object.keys(task("web-react#build").inputs).some((file) => file.includes("api-trpc/src/")));
+});
+
+test("every package with Rust tests has a test script, so a CI job runs them", async () => {
+  const unrun = [];
+  for (const dir of await packageDirs()) {
+    if (!existsSync(path.join(dir, "Cargo.toml"))) continue;
+    const sources = (await readdir(path.join(dir, "src"), { recursive: true })).filter((file) => file.endsWith(".rs"));
+    const tested = await Promise.all(sources.map(async (file) => /^\s*#\[test\]/m.test(await readFile(path.join(dir, "src", file), "utf8"))));
+    if (tested.includes(true) && !(await groupOf(dir))) unrun.push(path.relative(ROOT, dir));
+  }
+  assert.deepEqual(unrun, []);
 });

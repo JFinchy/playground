@@ -126,7 +126,12 @@ export function createApiServer({ headersTimeoutMs = 60_000 } = {}): ApiServer {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
     socket.on("error", () => socket.destroy());
-    sniff(socket, (isHttp2) => (isHttp2 ? http2 : http1).emit("connection", socket));
+    sniff(socket, (isHttp2) => {
+      // Node's HTTP/2 does not watch for the client's FIN: it relies on the socket closing
+      // itself. Without this, a killed client's connection and session stay until shutdown.
+      if (isHttp2) socket.allowHalfOpen = false;
+      (isHttp2 ? http2 : http1).emit("connection", socket);
+    });
   });
 
   return {

@@ -133,4 +133,23 @@ defmodule StreamUiPhoenix.StoreTest do
     assert Enum.sort(Enum.map(StreamUiPhoenix.Schema.types(), &Atom.to_string/1)) ==
              Enum.sort(Map.keys(schema["components"]))
   end
+
+  test "a table is at most 50 columns wide" do
+    many = Enum.map(0..59, &"c#{&1}")
+
+    ui =
+      StreamUiPhoenix.new()
+      |> push(
+        wire([
+          add("t", "table", %{props: %{columns: many, rows: [many, []]}}),
+          %{op: "append", id: "t", prop: "columns", value: many},
+          %{op: "append", id: "t", prop: "rows", value: [many]}
+        ])
+      )
+
+    assert [%{props: props}] = ui.root.children
+    assert props.columns == Enum.take(many, 50)
+    assert Enum.map(props.rows, &length/1) == [50, 0, 50]
+    assert Enum.any?(StreamUiPhoenix.snapshot(ui).diagnostics, &(&1.code == "limit"))
+  end
 end

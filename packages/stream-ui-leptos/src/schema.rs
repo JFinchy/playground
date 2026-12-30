@@ -10,6 +10,7 @@ pub struct Limits {
     pub depth: usize,
     pub string: usize,
     pub items: usize,
+    pub columns: usize,
     pub diagnostics: usize,
 }
 
@@ -75,6 +76,7 @@ fn load(text: &str) -> Schema {
             depth: limit("depth"),
             string: limit("string"),
             items: limit("items"),
+            columns: limit("columns"),
             diagnostics: limit("diagnostics"),
         },
         components: components
@@ -205,7 +207,7 @@ fn read_string_entry(raw: &Json, note: &mut Notes) -> Option<Rc<str>> {
 
 fn read_row(raw: &Json, note: &mut Notes) -> Option<Row> {
     let Json::Array(cells) = raw else { return None };
-    let max = schema().limits.items;
+    let max = schema().limits.columns;
     if cells.len() > max {
         note(Note::Limit);
     }
@@ -241,6 +243,7 @@ fn read_array<T: Clone>(
     note: &mut Notes,
     entry: impl Fn(&Json, &mut Notes) -> Option<T>,
     unique: impl Fn(&mut Vec<T>, &mut Notes),
+    max: usize,
 ) -> Option<Array<T>> {
     let Json::Array(items) = raw else { return None };
     let mut entries: Vec<T> = current.as_deref().cloned().unwrap_or_default();
@@ -251,7 +254,6 @@ fn read_array<T: Clone>(
         }
     }
     unique(&mut entries, note);
-    let max = schema().limits.items;
     if entries.len() > max {
         note(Note::Limit);
         entries.truncate(max);
@@ -325,6 +327,11 @@ impl Prop {
         }
     }
 
+    fn max_entries(&self) -> usize {
+        // A float cast saturates, so no `max` of its own leaves the shared one.
+        schema().limits.items.min(self.max as usize)
+    }
+
     pub fn appendable(&self) -> bool {
         matches!(self.kind, Kind::String | Kind::Strings | Kind::Rows | Kind::Options)
     }
@@ -355,9 +362,9 @@ impl Prop {
                 .filter(|url| is_safe_image_url(url) && !exceeds(url, schema().limits.string))
                 .map(|url| Value::Text(url.into())),
             Kind::Cell => read_cell(raw, note).map(Value::Cell),
-            Kind::Strings => read_array(&None, raw, note, read_string_entry, keep_all).map(Value::Strings),
-            Kind::Rows => read_array(&None, raw, note, read_row, keep_all).map(Value::Rows),
-            Kind::Options => read_array(&None, raw, note, read_choice, unique_choices).map(Value::Options),
+            Kind::Strings => read_array(&None, raw, note, read_string_entry, keep_all, self.max_entries()).map(Value::Strings),
+            Kind::Rows => read_array(&None, raw, note, read_row, keep_all, self.max_entries()).map(Value::Rows),
+            Kind::Options => read_array(&None, raw, note, read_choice, unique_choices, self.max_entries()).map(Value::Options),
         }
     }
 
@@ -367,9 +374,13 @@ impl Prop {
             Value::Text(text) if self.kind == Kind::String => {
                 raw.as_str().map(|more| Value::Text(clip(&format!("{text}{more}"), note)))
             }
-            Value::Strings(entries) => read_array(entries, raw, note, read_string_entry, keep_all).map(Value::Strings),
-            Value::Rows(entries) => read_array(entries, raw, note, read_row, keep_all).map(Value::Rows),
-            Value::Options(entries) => read_array(entries, raw, note, read_choice, unique_choices).map(Value::Options),
+            Value::Strings(entries) => {
+                read_array(entries, raw, note, read_string_entry, keep_all, self.max_entries()).map(Value::Strings)
+            }
+            Value::Rows(entries) => read_array(entries, raw, note, read_row, keep_all, self.max_entries()).map(Value::Rows),
+            Value::Options(entries) => {
+                read_array(entries, raw, note, read_choice, unique_choices, self.max_entries()).map(Value::Options)
+            }
             _ => None,
         }
     }

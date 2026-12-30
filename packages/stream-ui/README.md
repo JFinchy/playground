@@ -143,7 +143,8 @@ No call on the store throws. Each problem adds `{ line, code, message }` to
 
 Caps (`LIMITS`, code `limit`): 1,000,000 characters a line (line discarded), 20,000 nodes
 (further `add`s skipped), 32 levels (node goes under `root`), 100,000 characters a string
-and 10,000 entries an array (both truncated). Characters are Unicode code points.
+and 10,000 entries an array (both truncated), and 50 columns a table or cells a row (truncated).
+Characters are Unicode code points.
 
 ## Renderer contract
 

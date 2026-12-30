@@ -38,6 +38,9 @@ const RESULTS: Record<string, object> = {
     structuredContent: { id: UUID },
   },
   deep: { content: [], structuredContent: nested(40, EMAIL) },
+  // A tool's own data using names the protocol also uses.
+  lookalikes: { content: [], structuredContent: { blob: EMAIL, taskId: EMAIL, requestState: EMAIL, row: { type: "image", data: EMAIL } } },
+  lookalike_error: { isError: true, content: [], structuredContent: { list: [{ type: "audio", data: EMAIL }] } },
   "tasks/get": { taskId: "t1", status: "completed", result: { content: [text(`report for ${EMAIL}`)] } },
   "resources/read": { contents: [{ uri: "doc://a", text: `by ${EMAIL}` }] },
 };
@@ -139,6 +142,10 @@ for (const route of ["aggregated", "passthrough"] as const) {
       assert.equal(image.data, PNG);
       assert.equal(resource.resource.blob, PNG);
       assert.equal(message.result.structuredContent.id, UUID);
+    });
+
+    test("redacts tool data that only looks like a protocol or binary field", async () => {
+      for (const tool of ["lookalikes", "lookalike_error"]) clean(await call(redacting, route, tool), tool);
     });
 
     test("withholds a result it cannot read or scan", async () => {
