@@ -286,6 +286,11 @@ How to read the results:
 - **`web-vanilla` is the baseline:** the same storefront with no framework. The overhead
   table subtracts its median where the ranges do not overlap.
 
+> **`web-react`'s load numbers below are too high.** A lab demo's deliberate 150 ms busy
+> loop was in the entry chunk of every page (fixed since). Its FCP, LCP, products painted and
+> blocking time include it, here, in the on-screen table and in the scaling section (table,
+> fitted exponents and chart). To be re-measured.
+
 **Production builds** (2026-12-29, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
 
 | App | FCP | LCP | Products painted | Click until DOM settled | TBT | DOM mutation records per click |
@@ -305,7 +310,7 @@ What survives overlap:
 | --- | --- |
 | FCP | leptos < svelte ≈ phoenix ≈ vanilla ≈ solid ≈ next < react |
 | LCP | everything else < react |
-| Products painted | vanilla < solid ≈ leptos ≈ svelte ≈ phoenix < next < react |
+| Products painted | vanilla ≈ solid ≈ leptos ≈ svelte ≈ phoenix < next < react |
 | Click until DOM settled | no ordering separates the apps |
 | TBT | everything else < react |
 | INP | no app separates (Chrome reports it in 8 ms steps here) |
@@ -327,7 +332,7 @@ What this run supports, and what it does not:
   React benched twice moved 0.5 ms between medians. Only Phoenix separates from the
   baseline, by about 10 ms: its click is a server round trip.
 - **Loading is where frameworks cost something.** React adds about 190 ms to first paint,
-  270 ms to painted products and a 146 ms startup task (its 1 MB entry chunk, below).
+  270 ms to painted products and a 146 ms startup task (inflated: see the note above).
   Next.js adds 44 ms to painted products; Phoenix, Leptos and Solid 12–18 ms; Svelte's cost
   is within the noise. Leptos paints its empty shell before the baseline does.
 - **The mutation count measures records, not work.** One `MutationObserver` record can
@@ -430,7 +435,8 @@ compared as painted sRGB, within 2 in 255, because Vite's minifier rewrites some
 `oklch()` as hex.
 
 Production build, localhost, unthrottled, 2026-12-29. Bytes are gzipped. Build and HMR are
-3 samples each; the page figures are 7 rounds, median (fastest–slowest).
+3 samples each; the page figures are 7 rounds, median (fastest–slowest). **The HMR column is
+wrong:** the dev server ran in production mode. To be re-measured.
 
 | Engine | CSS KB | JS KB | Total KB | Build, ms | HMR, ms | Rules added at runtime |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

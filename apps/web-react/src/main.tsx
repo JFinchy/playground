@@ -70,7 +70,8 @@ function Root() {
   );
 }
 
-// The lab and the dashboard (with Recharts) stay out of the storefront's entry chunk.
+// The lab and the dashboard (with Recharts) stay out of the storefront's entry chunk. The
+// loading demo also imports a widget that blocks for 150 ms on load.
 const LabLayout = lazyRouteComponent(() => import('./lab/LabLayout'), 'LabLayout')
 const ConcurrentDemo = lazyRouteComponent(() => import('./lab/concurrent/ConcurrentDemo'), 'ConcurrentDemo')
 const ExternalStoreDemo = lazyRouteComponent(() => import('./lab/external-store/ExternalStoreDemo'), 'ExternalStoreDemo')
