@@ -14,6 +14,7 @@
 
 ## Minor
 
+- [ ] Style lab: transitions and dev server across engines (`ENGINE=… pnpm --filter style-lab dev`) - see `style-lab.md`
 - [ ] React cart stores selected by `?strategy=` - see `cart-strategies.md`
 - [ ] Scaling pages, full-run log–log chart and README results - see `scaling-benchmark.md`
 - [ ] GPUI storefront on WebAssembly (`web-gpui`, port 4008) - see `gpui-storefront.md`

@@ -118,6 +118,8 @@ jobs:
       - run: pnpm parity --prod --check
       # Every React cart store must behave the same, or benching them means nothing.
       - run: pnpm strategies --prod
+      # Every styling engine must compute the same page as the Tailwind build.
+      - run: pnpm style-lab --check
       - if: always()
         uses: actions/upload-artifact@v4
         with:

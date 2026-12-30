@@ -87,6 +87,7 @@ flowchart LR
 | `web-vanilla` | [4007](http://localhost:4007) | No framework: plain TypeScript and hand-written DOM updates, the benchmark baseline |
 | `web-gpui` | [4008](http://localhost:4008) | GPUI (Zed's Rust UI framework) as WASM: no DOM, painted into one canvas via WebGPU/WebGL2. Experimental, not in parity or bench yet ([README](apps/web-gpui/README.md)) |
 | `web-compare` | [4006](http://localhost:4006) | All six storefronts side by side, driven together (plain TypeScript) |
+| `style-lab` | [4009](http://localhost:4009) | One storefront, eight styling engines: `ENGINE=panda pnpm --filter style-lab dev` ([comparison](#styling-engines-pnpm-style-lab)) |
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |
 | `api-graphql` | [3003/graphql](http://localhost:3003/graphql) | GraphQL (Pothos) |
@@ -409,6 +410,70 @@ that ran; a tick is one second of the reservation countdown.
 - **Bytes and lines are the real spread:** about 1 KB for no library against 14 KB for
   XState or MobX. XState's extra lines buy an explicit statechart for the timer and promo.
 
+### Styling engines (`pnpm style-lab`)
+
+One React storefront, built eight times with a different styling engine each time
+(`apps/style-lab`). The DOM is identical, and `pnpm style-lab --check` (in CI) holds every
+engine to the Tailwind build: every computed property of every element and every pixel, at
+two widths, with a button hovered, the cart open and on a product page. Colours are
+compared as painted sRGB, within 2 in 255, because Vite's minifier rewrites some engines'
+`oklch()` as hex.
+
+Production build, localhost, unthrottled, 2026-12-29. Bytes are gzipped. Build and HMR are
+3 samples each; the page figures are 7 rounds, median (fastest–slowest).
+
+| Engine | CSS KB | JS KB | Total KB | Build, ms | HMR, ms | Rules added at runtime |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tailwind 4 | 3.7 | 61.6 | 65.3 | 1,266 | 180 (91–202) | 0 |
+| UnoCSS (`presetWind4`) | 3.8 | 61.6 | 65.4 | 1,700 | 235 (215–305) | 0 |
+| Panda | 3.2 | 68.2 | 71.4 | 1,706 | 113 (103–227) | 0 |
+| vanilla-extract | 2.7 | 60.9 | 63.6 | 1,469 | 237 (235–268) | 0 |
+| StyleX | 3.4 | 61.9 | 65.3 | 1,387 | 268 (255–376) | 0 |
+| CSS Modules | 3.0 | 61.3 | 64.3 | 1,163 | 178 (117–225) | 0 |
+| Plain CSS | 2.8 | 62.6 | 65.4 | 1,085 | 87 (31–144) | 0 |
+| Emotion (`@emotion/css`) | 1.3 ¹ | 68.3 | 69.6 | 1,121 | 101 (95–211) | 8 |
+
+¹ The shared reset only; Emotion's own styles are in the JS.
+
+At 5,000 cards:
+
+| Engine | Products painted, ms | Blocking time, ms | Style recalc on first Add, ms | on first cart open, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Tailwind 4 | 624 (615–629) | 346 (341–349) | 0.2 | 1.5 |
+| UnoCSS | 626 (607–635) | 351 (334–359) | 0.2 | 1.3 |
+| Panda | 647 (639–664) | 351 (349–360) | 0.1 | 0.8 |
+| vanilla-extract | 609 (595–619) | 333 (321–338) | 0.1 | 0.8 |
+| StyleX | 642 (618–648) | 365 (347–370) | 0.1 | 0.7 |
+| CSS Modules | 603 (600–610) | 327 (325–333) | 0.1 | 0.8 |
+| Plain CSS | 611 (601–628) | 335 (327–346) | 0.1 | 0.8 |
+| Emotion | **719** (712–730) | **441** (434–450) | **9.5** (9.3–9.5) | **10.7** (9.9–10.8) |
+
+- **Only runtime CSS-in-JS costs anything you could notice.** Emotion's first Add inserts
+  the badge's rules, and the browser recalculates styles for the whole page: 9.4 ms and 6
+  rules in a one-off check, then 0 ms and no rules on the second Add. It also paints later
+  and blocks longer. This is `css()` called during render, which styles that depend on
+  props need; static styles hoisted to module scope were not measured.
+- **At 50 cards nothing separates** except Emotion's recalc on Add (0.3 ms against 0.1–0.2).
+- **Among the other seven, the choice is not a speed decision.** Panda and StyleX paint
+  5,000 cards a little after CSS Modules, by about 40 ms in 600.
+- **Panda is not free of runtime JavaScript:** `css()` turns style objects into class names
+  in the browser, so it ships about 7 KB more than the others.
+- **HMR is too noisy to rank**, and Tailwind and UnoCSS are edited in a TypeScript class
+  list where the others are edited in a style file.
+- **UnoCSS's Tailwind mode is close, not identical:** `transition-colors` has a different
+  property list and a longer duration, so the shared class list spells both out.
+
+How they differ to work with (from each tool's design; not measured):
+
+| Engine | Type-checked styles | Theme | A value known only at runtime |
+| --- | --- | --- | --- |
+| Tailwind, UnoCSS | No (editor completion) | `@theme` / config | CSS variable or `style`; class names must be written in full |
+| Panda | Yes | tokens in config, then codegen | CSS variable; styles are extracted at build time |
+| vanilla-extract | Yes | typed theme contracts | CSS variable (`assignInlineVars`) |
+| StyleX | Yes | `defineVars`, `createTheme` | function styles, compiled to CSS variables |
+| CSS Modules, plain CSS | No | CSS custom properties | CSS variable or `style` |
+| Emotion | Yes (object styles) | JavaScript or CSS variables | pass it in |
+
 ### Scaling: 50, 500 and 5,000 cards
 
 Every DOM storefront accepts `?count=N` on its home page and repeats the real catalogue to
@@ -491,6 +556,7 @@ apps/
   web-react/  web-solid/  web-svelte/    # Vite / SvelteKit frontends
   web-next/  web-leptos/  web-phoenix/   # Next.js, Rust/WASM, Elixir
   web-compare/                           # all six side by side, driven together
+  style-lab/                             # one storefront, eight styling engines
 packages/
   db/                                    # Prisma schema (SQLite) + seed
   devtools/                              # shared DOM-update overlay + metrics HUD
@@ -510,6 +576,7 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [x] Web Vitals telemetry and comparison dashboard
 - [x] Phoenix LiveView app and MCP tools/resources
 - [x] Playwright visual-regression harness
+- [x] Style lab: eight styling engines held to identical output
 - [x] CI: every package builds and lints on each push and pull request
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
 - [ ] `web-leptos` on real API data instead of mock products
