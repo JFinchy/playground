@@ -1,0 +1,32 @@
+{
+  "name": "api-grpc",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "generate": "buf generate",
+    "lint": "buf lint",
+    "typecheck": "tsc",
+    "test": "tsx --test --test-concurrency=1 --test-timeout=30000 --test-force-exit test/*.test.ts",
+    "smoke": "tsx scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@connectrpc/connect": "^2.4.2",
+    "@connectrpc/connect-node": "^2.4.2",
+    "@techstore/db": "workspace:*",
+    "@techstore/types": "workspace:*",
+    "cors": "^2.8.5",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.76.0",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@types/cors": "^2.8.19",
+    "@types/node": "^24",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3"
+  }
+}
