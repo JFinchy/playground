@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-30T02:44:06Z
-updated_at: 2026-12-30T02:53:40Z
+updated_at: 2026-12-30T03:03:57Z
 parent: playground-25xo
 ---
 
@@ -18,3 +18,5 @@ Held because another session is changing these files.
 - [ ] Re-run mcp-rag eval after the README changes; renamed headings fail it
 
 - [ ] gRPC: add api-grpc to dev and dev:all; README ports 3004 and diagram; CI: db push, seed, api-grpc test and smoke
+
+- [ ] adaptive-ui: README port 3700 and structure; ROADMAP (accuracy unmeasured); CI: playwright install and test

@@ -19,6 +19,8 @@
 
 ## Minor
 
+- [ ] Adaptive UI guesses sensibly for a real reader - see `adaptive-ui.md`
+
 - [ ] MCP dummy Apps view in a real host - see `mcp-dummies.md`
 
 - [ ] web-react split entry chunk (lazy lab, dashboard, API clients) - see `react-entry-split.md`
