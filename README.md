@@ -353,12 +353,19 @@ What the numbers say (the 2026-12-09 table is medians only, so treat small gaps 
 - **Production mostly fixes loading, not clicks.** Bundling cuts Solid's and Svelte's LCP
   by about 3x, because their dev servers serve every module unbundled. Click cost barely
   moves, except for React (StrictMode and dev-only checks are gone) and Leptos (release WASM).
-- **React's blocking time was its bundle, not React.** These tables were measured with one
-  1 MB entry chunk (316 KB gzip), so the dashboard's Recharts and the Apollo and tRPC clients
-  loaded on the home page. The dashboard, the Lab and those clients are now split out, leaving
-  a 408 KB entry chunk (126 KB gzip). A React-only run before and after on 2026-12-29
-  (7 rounds, medians in ms): FCP 264 → 72, LCP 360 → 148, products painted 403 → 188,
-  TBT 150 → 0. The cross-framework tables have not been re-run since.
+- **React's blocking time was a demo's busy loop, not React.** These tables were measured
+  while the Lab's loading demo, whose eager widget busy-waits 150 ms on import to simulate a
+  heavy module, was in the entry chunk of every page. The dashboard, the Lab and the Apollo
+  and tRPC clients are now split out. A React-only run on 2026-12-29 (7 rounds, medians in ms):
+
+  | | FCP | LCP | Products painted | TBT | Entry chunk |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | Before | 264 | 360 | 403 | 150 | 1,072 KB |
+  | Only the loading demo lazy | 104 | 160 | 220 | 0 | 1,065 KB |
+  | Full split | 72 | 148 | 188 | 0 | 408 KB |
+
+  Most of the gain is the busy loop. The smaller chunk (126 KB gzip) takes about 30 ms more
+  off first paint. The cross-framework tables have not been re-run since.
 - **Leptos was slow because of its setup, not WASM.** It loaded the Tailwind Play CDN,
   which compiles CSS in the browser before the first paint, and rendered fake data after
   a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
