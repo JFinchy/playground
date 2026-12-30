@@ -26,9 +26,10 @@ export class McpTools {
     const body = typeof init?.body === "string" ? init.body : undefined;
     const traceparent = body?.match(/"traceparent":"([^"]+)"/)?.[1];
     const hop = traceparent ? this.inFlight.get(traceparent) : undefined;
+    // Counted before sending: a call that is cancelled or lost has still sent it.
+    if (hop) hop.requestBytes += Buffer.byteLength(body!);
     const response = await fetch(input, init);
     if (!hop || !response.body) return response;
-    hop.requestBytes += Buffer.byteLength(body!);
     const counted = response.body.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {

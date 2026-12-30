@@ -34,6 +34,8 @@ export interface StackOptions {
 
 export interface Stack {
   urls: Partial<Record<AgentName | "ui" | "gateway" | "techstore", string>>;
+  /** Where the user's messages go, whether or not anybody was started there. */
+  shopperUrl: string;
   /** Base URLs that answer GET /traces. */
   traceSources: string[];
   userTracer: Tracer;
@@ -87,7 +89,7 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
     const traceSources = [`${url(0)}/user`, ...[urls.shopper, urls.catalogue, urls.checkout, urls.gateway].filter((s) => s !== undefined)];
     const ui = await startUi(basePort, userTracer, traceSources);
     stops.push(ui.close);
-    return { urls, traceSources, userTracer, stop };
+    return { urls, shopperUrl: url(4), traceSources, userTracer, stop };
   } catch (error) {
     await stop();
     throw error;

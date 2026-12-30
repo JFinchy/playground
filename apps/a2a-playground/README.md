@@ -17,7 +17,10 @@ pnpm --filter a2a-playground test
 
 Each command starts everything it needs, including the real `mcp-gateway` and
 `mcp-techstore` as child processes. Nothing else has to be running, and nothing on the
-default ports (3001, 3005, 3500) is touched.
+default ports (3001, 3005, 3500) is touched. `/quit`, Ctrl+C or a signal stops all of it.
+
+The page shows what the process serving it has seen, and one `chat` session is one
+conversation there. `demo` stops at the first turn that fails.
 
 ## Ports
 
@@ -102,5 +105,7 @@ the last 1000 per process.
   playground runs, others on your network can reach port 3852.
 - The gateway only lets through the five tools the agents use.
 - Tasks live in memory and are lost on restart.
+- Timeline bars are to scale over the whole conversation, the time you spend typing
+  included, so in a `chat` session most are slivers. The "Took" column has the figures.
 - Not implemented: push notifications (refused with `-32003`), the extended card, card
   signatures, card caching, the gRPC and HTTP+JSON bindings, protocol 0.3.
