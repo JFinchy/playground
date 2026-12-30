@@ -1,5 +1,5 @@
 import PrismaPlugin from "@pothos/plugin-prisma";
-import type PrismaTypes from "@pothos/plugin-prisma/generated";
+import type PrismaTypes from "./generated/pothos-types";
 import SchemaBuilder from "@pothos/core";
 import { prisma } from "@techstore/db";
 

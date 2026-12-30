@@ -9,6 +9,7 @@
  * property of every element, on the home page, the open cart, a hovered button
  * and a product page, at two widths, and then the pixels. Needs api-rest up.
  */
+import { writeFileSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -18,7 +19,7 @@ import { gzipSync } from "node:zlib";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import type { TargetApp } from "../apps";
-import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
+import { busyPorts, onInterrupt, reachable, startProd, stopProd } from "../prod-servers";
 import { cell, summarize, tierLine, tiers } from "../stats";
 import { stubRemoteImages } from "../stabilize";
 
@@ -329,6 +330,8 @@ async function hmrMs(browser: Browser, engine: Engine): Promise<number[]> {
   const server = await startProd(dev, LOG_DIR);
   const context = await browser.newContext();
   const restore = () => writeFile(target, original);
+  // Ctrl-C skips the `finally` below; the edit must not stay in the source tree.
+  const forget = onInterrupt(() => writeFileSync(target, original));
   try {
     const page = await open(context, `http://localhost:${DEV_PORT}/`);
     const spacing = () => page.evaluate(() => getComputedStyle(document.querySelector("h1")!).letterSpacing);
@@ -355,6 +358,7 @@ async function hmrMs(browser: Browser, engine: Engine): Promise<number[]> {
     return samples;
   } finally {
     await restore();
+    forget();
     await context.close();
     await stopProd(dev, server);
   }

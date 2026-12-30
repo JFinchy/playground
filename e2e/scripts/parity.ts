@@ -33,6 +33,7 @@ import path from "node:path";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import { baseUrl, selectedApps, type TargetApp } from "../apps";
+import { PX_TOLERANCE, same, type Value } from "../compare";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { settle, stabilize } from "../stabilize";
 
@@ -41,14 +42,9 @@ const VIEWPORT = { width: 1280, height: 900 };
 const CHECK = process.argv.includes("--check");
 const PROD = process.argv.includes("--prod");
 const MAX_PIXEL_RATIO = Number(process.env.PARITY_MAX_PIXELS ?? 0.02);
-/** Two colors this close (RGB distance) render the same to the eye. */
-const COLOR_TOLERANCE = 6;
-/** Sizes within this many px count as equal (sub-pixel rounding, font metrics). */
-const PX_TOLERANCE = 2;
 /** Shown in the report but meant to differ: each app names its framework in the logo. */
 const INFO_ONLY = new Set(["logo.text"]);
 
-type Value = string | number | null;
 type Probe = Record<string, Value> & { "products.names": string };
 
 declare global {
@@ -308,22 +304,6 @@ async function capture(browser: Browser, app: TargetApp, productId: string): Pro
 
 // ------------------------------------------------------------ comparison
 
-const parseRgb = (v: string) => v.match(/[\d.]+/g)?.map(Number) ?? [];
-
-function same(a: Value, b: Value): boolean {
-  if (a === null || b === null) return a === b;
-  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= PX_TOLERANCE;
-  const sa = String(a);
-  const sb = String(b);
-  if (/^rgba?\(/.test(sa) && /^rgba?\(/.test(sb)) {
-    const [x, y] = [parseRgb(sa), parseRgb(sb)];
-    if (x.length !== y.length) return false;
-    const [ax = 1, ay = 1] = [x[3], y[3]];
-    return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) <= COLOR_TOLERANCE && Math.abs(ax - ay) < 0.05;
-  }
-  return sa === sb;
-}
-
 interface Verdict {
   majority: Value;
   /** True when no value is shared by more than one app: nothing to call "the" look. */
@@ -336,7 +316,7 @@ function verdict(key: string, caps: Capture[]): Verdict {
   const clusters: { value: Value; apps: string[] }[] = [];
   for (const c of caps) {
     const v = c.probe[key] ?? null;
-    const hit = clusters.find((k) => same(k.value, v));
+    const hit = clusters.find((k) => same(key, k.value, v));
     if (hit) hit.apps.push(c.app.name);
     else clusters.push({ value: v, apps: [c.app.name] });
   }

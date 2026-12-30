@@ -49,3 +49,6 @@ pnpm-debug.log*
 
 # Rust / trunk build output (web-leptos)
 target
+
+# prisma generate (pnpm --filter @techstore/db generate)
+apps/api-graphql/src/generated/

@@ -5,6 +5,7 @@ import {
   createRouter,
   createRoute,
   createRootRoute,
+  lazyRouteComponent,
   Outlet
 } from '@tanstack/react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -74,11 +75,13 @@ import { LabLayout } from './lab/LabLayout'
 import { ConcurrentDemo } from './lab/concurrent/ConcurrentDemo'
 import { PaintBreakdownDemo } from './lab/paint/PaintBreakdownDemo'
 import { StreamingDemo } from './lab/streaming/StreamingDemo'
-import { LoadingMemoryDemo } from './lab/loading/LoadingMemoryDemo'
 
 // ... existing imports ...
 
 // ... existing components ...
+
+// Lazy: it imports a widget that blocks for 150 ms on load, which must not slow the storefront.
+const LoadingMemoryDemo = lazyRouteComponent(() => import('./lab/loading/LoadingMemoryDemo'), 'LoadingMemoryDemo')
 
 const rootRoute = createRootRoute({
   component: Root,
