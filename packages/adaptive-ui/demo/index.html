@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Adaptive UI demo</title>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Products">
+        <a href="#/aurora">Aurora headphones</a>
+        <a href="#/drift">Drift speaker</a>
+      </nav>
+      <label><input type="checkbox" id="adapt" /> Adapt this page</label>
+    </header>
+    <p class="notice">
+      Experiment. The layout adapts to how you read, only when you move between products.
+      Hand-tuned rules, accuracy not measured. No camera, and nothing leaves your browser.
+    </p>
+    <main id="view"></main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
