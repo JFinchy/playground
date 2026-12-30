@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "cache": false,
+      "passThroughEnv": ["REQUIRE_ELIXIR", "MIX_HOME", "MIX_ARCHIVES", "HEX_HOME", "HEX_OFFLINE", "LANG", "LC_ALL"]
+    },
+    "typecheck": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "passThroughEnv": ["REQUIRE_ELIXIR", "MIX_HOME", "MIX_ARCHIVES", "HEX_HOME", "HEX_OFFLINE", "LANG", "LC_ALL"]
+    },
+    "lint": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "passThroughEnv": ["REQUIRE_ELIXIR", "MIX_HOME", "MIX_ARCHIVES", "HEX_HOME", "HEX_OFFLINE", "LANG", "LC_ALL"]
+    }
+  }
+}
