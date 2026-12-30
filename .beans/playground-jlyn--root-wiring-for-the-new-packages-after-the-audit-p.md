@@ -1,0 +1,17 @@
+---
+# playground-jlyn
+title: Root wiring for the new packages, after the audit PRs land
+status: todo
+type: task
+created_at: 2026-12-30T02:44:06Z
+updated_at: 2026-12-30T02:44:06Z
+parent: playground-25xo
+---
+
+Held because another session is changing these files.
+- [ ] README: ports mcp-dummies 3300-3304, mcp-rag 3010, gRPC, gateway; project structure incl. packages/stream-ui
+- [ ] Root package.json: dev scripts (mcp-dummies, mcp-rag); optional test script
+- [ ] ci.yml: run tests of mcp-dummies, mcp-rag (no-model), stream-ui and later packages
+- [ ] ROADMAP and ARCHITECTURE: list the new apps
+- [ ] turbo outputs miss apps/mcp-techstore/dist-ui, so a cache hit does not restore it
+- [ ] Re-run mcp-rag eval after the README changes; renamed headings fail it

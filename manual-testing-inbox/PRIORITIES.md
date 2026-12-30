@@ -5,6 +5,8 @@
 
 ## Important
 
+- [ ] RAG MCP server in a real MCP host - see `mcp-rag.md`
+
 - [ ] MCP server on spec 2026-07-28: cart panel in a real host - see `mcp-2026-07-28.md`
 - [ ] Product detail parity, Phoenix shop/product LiveView, CI parity gate - see `product-detail-parity.md`
 - [ ] Layout parity: one cart drawer, internals behind a toggle - see `layout-parity.md`
@@ -14,6 +16,8 @@
 - [ ] Paint Breakdown lab reports FP/FCP/LCP/layout shifts - see `paint-breakdown-lab.md`
 
 ## Minor
+
+- [ ] MCP dummy Apps view in a real host - see `mcp-dummies.md`
 
 - [ ] web-react split entry chunk (lazy lab, dashboard, API clients) - see `react-entry-split.md`
 - [ ] Style lab: transitions and dev server across engines (`ENGINE=… pnpm --filter style-lab dev`) - see `style-lab.md`
