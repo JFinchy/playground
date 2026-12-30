@@ -19,6 +19,7 @@ import { APPS, baseUrl, CANVAS_APPS, type TargetApp } from "../apps";
 import { busyPorts, startProd, stopProd } from "../prod-servers";
 import { FIRST_ADD, GPU_ARGS, OPEN_CART, still, VIEWPORT } from "../screen";
 import { stubRemoteImages } from "../stabilize";
+import { apiArgs } from "../app-api";
 
 const OUT_DIR = path.join(import.meta.dirname, "..", "parity-report", "canvas");
 const CHECK = process.argv.includes("--check");
@@ -99,7 +100,7 @@ async function main() {
   await mkdir(logDir, { recursive: true });
   const servers = [];
   const shots: Record<string, Record<PageName, Buffer>> = {};
-  const browser = await chromium.launch({ args: GPU_ARGS });
+  const browser = await chromium.launch({ args: [...GPU_ARGS, ...apiArgs(API_URL)] });
   try {
     for (const app of apps) {
       process.stdout.write(`  ${app.name}: building + starting...`);

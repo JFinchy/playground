@@ -69,6 +69,8 @@ jobs:
       # One Playwright version across the workspace, so one install serves every package.
       - run: pnpm --filter e2e exec playwright install --with-deps chromium
       - run: pnpm test:browser
+      # Skips its browser case in the Node job, which has no Chromium.
+      - run: pnpm --filter e2e exec tsx --test app-api.test.ts
       # The WebMCP DOM adapter against the real storefronts' markup, with a stand-in API.
       - run: |
           pnpm turbo run build --filter=@techstore/devtools

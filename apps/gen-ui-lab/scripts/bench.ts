@@ -203,7 +203,7 @@ try {
 
 const machine = `${cpus()[0]!.model}, ${cpus().length} cores, load average ${loadBefore.toFixed(1)} at start and ${loadavg()[0]!.toFixed(1)} at end`
 const lines = [
-  `INDICATIVE ONLY: a shared, busy machine (${machine}).`,
+  `Measured on ${machine}. Timings depend on what else was running.`,
   `${rounds} rounds, balanced order, CPU throttle ${throttle}x, headless Chromium ${browser.version()}, production build.`,
 ]
 const title = (name: string) => name[0]!.toUpperCase() + name.slice(1)

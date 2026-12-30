@@ -108,7 +108,8 @@ could not ship like this.
 
 ## Using an API on another port
 
-`pnpm a11y`, `pnpm behaviour` and `pnpm parity` take `API_URL`: the storefronts are written
+`pnpm a11y`, `pnpm behaviour`, `pnpm parity`, `pnpm strategies`, `pnpm style-lab`,
+`pnpm bench:prod` and `pnpm bench:frames` take `API_URL`: the storefronts are written
 to call `localhost:3001`, and their browser requests are sent to `API_URL` instead.
 
 ```sh

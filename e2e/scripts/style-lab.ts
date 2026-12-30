@@ -22,6 +22,7 @@ import type { TargetApp } from "../apps";
 import { busyPorts, onInterrupt, reachable, startProd, stopProd } from "../prod-servers";
 import { cell, summarize, tierLine, tiers } from "../stats";
 import { stubRemoteImages } from "../stabilize";
+import { apiArgs } from "../app-api";
 
 const exec = promisify(execFile);
 const LAB = path.resolve(import.meta.dirname, "../../apps/style-lab");
@@ -456,7 +457,7 @@ async function main() {
   await mkdir(LOG_DIR, { recursive: true });
   await exec("pnpm", ["codegen"], { cwd: LAB });
   const servers = [];
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: apiArgs(API_URL) });
   try {
     for (const engine of all) servers.push({ engine, child: await startProd(engine.app, LOG_DIR) });
     await parity(browser, all);

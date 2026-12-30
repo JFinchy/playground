@@ -16,6 +16,7 @@ import { APPS, baseUrl } from "../apps";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { stubRemoteImages } from "../stabilize";
 import { selectedStrategies, type Strategy } from "../strategies";
+import { apiArgs } from "../app-api";
 
 const app = APPS.find((a) => a.name === "web-react")!;
 const PROD = process.argv.includes("--prod");
@@ -167,7 +168,7 @@ async function main() {
     throw new Error(`web-react is not answering on :${app.port}; start it or pass --prod`);
   }
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: apiArgs(API_URL) });
   const failed: string[] = [];
   try {
     for (const strategy of selectedStrategies()) {
