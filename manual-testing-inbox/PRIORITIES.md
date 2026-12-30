@@ -5,6 +5,8 @@
 
 ## Important
 
+- [ ] gate checks and gateway PII redaction - see `gate-checks.md`
+- [ ] Streamed UI format gaps - see `stream-ui-format-gaps.md`
 - [ ] Generative UI lab: React and vanilla renderers - see `gen-ui-renderers.md`
 - [ ] AG-UI transport for the streamed UI - see `stream-ui-agui.md`
 - [ ] MCP gateway with a real MCP host - see `mcp-gateway.md`
@@ -21,6 +23,8 @@
 
 ## Minor
 
+- [ ] WebMCP storefront tools with a real agent - see `webmcp-tools.md`
+- [ ] A2A playground demo, chat and timeline page - see `a2a-playground.md`
 - [ ] Adaptive UI guesses sensibly for a real reader - see `adaptive-ui.md`
 - [ ] MCP dummy Apps view in a real host - see `mcp-dummies.md`
 - [ ] web-react split entry chunk (lazy lab, dashboard, API clients) - see `react-entry-split.md`

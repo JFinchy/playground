@@ -1,11 +1,11 @@
 ---
 # playground-bypc
 title: Verify the MCP servers and gateway with gate
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-30T01:59:23Z
-updated_at: 2026-12-30T03:05:45Z
+updated_at: 2026-12-30T06:52:41Z
 parent: playground-4qa2
 blocked_by:
     - playground-xxnx
@@ -18,3 +18,6 @@ blocked_by:
 - [ ] @gate/pii redaction at the gateway
 
 Decision (owner did not object): vendor packed tarballs rather than publish.
+
+## Summary of Changes
+apps/gate-checks (40 checks), vendor/gate, gateway redactPii (off by default), fixes in rag/dummies/gateway. Report: apps/gate-checks/REPORT.md. mcp-techstore findings open. gate has no LICENSE file. @gate/pii not used (Mac-only binary).

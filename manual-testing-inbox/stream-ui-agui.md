@@ -17,7 +17,7 @@ browser or third-party AG-UI consumer has been tried.
    `curl -N -X POST http://127.0.0.1:3800/fixtures/product-advisor -H 'content-type: application/json' -d '{"threadId":"t","runId":"r1","messages":[]}'`
 4. Run step 3 again and press Ctrl-C part-way.
 5. Send an interaction:
-   `curl -N -X POST http://127.0.0.1:3800/fixtures/product-advisor -H 'content-type: application/json' -d '{"threadId":"t","runId":"r2","messages":[],"forwardedProps":{"techstore.stream-ui":{"interaction":{"type":"change","surfaceId":"ui-r1","nodeId":"budget","value":1200}}}}'`
+   `curl -N -X POST http://127.0.0.1:3800/fixtures/product-advisor -H 'content-type: application/json' -d '{"threadId":"t","runId":"r2","messages":[],"forwardedProps":{"techstore.stream-ui":{"interaction":{"type":"change","surfaceId":"ui-r1","screenId":"product-advisor","nodeId":"budget","value":1200}}}}'`
 
 ## Pass criteria
 

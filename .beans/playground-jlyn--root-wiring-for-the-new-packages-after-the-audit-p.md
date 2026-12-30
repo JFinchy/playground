@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-30T02:44:06Z
-updated_at: 2026-12-30T03:22:55Z
+updated_at: 2026-12-30T06:52:41Z
 parent: playground-25xo
 ---
 
@@ -26,3 +26,8 @@ Held because another session is changing these files.
 - [ ] stream-ui-agui: README port 3800; CI test step
 
 - [ ] gen-ui: README ports 3600/3601/3610 and packages; CI: playwright install and tests for stream-ui*, gen-ui-lab; ROADMAP
+
+- [ ] webmcp: README port 3900, ROADMAP, CI, wiring into the storefronts
+- [ ] a2a-playground: README ports 3850-3856, ROADMAP, CI test
+- [ ] gate-checks: README, CI test, turbo outputs []
+- [ ] gateway tests (3500-3599) and gate-checks (3560-3569) share ports; when run together a gateway test hung instead of failing
