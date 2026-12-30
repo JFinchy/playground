@@ -1,0 +1,324 @@
+{
+  "limits": {
+    "line": 1000000,
+    "nodes": 20000,
+    "depth": 32,
+    "string": 100000,
+    "items": 10000,
+    "diagnostics": 100
+  },
+  "components": {
+    "layout": {
+      "container": true,
+      "props": {
+        "direction": {
+          "kind": "enum",
+          "default": "column",
+          "values": [
+            "column",
+            "row",
+            "grid"
+          ],
+          "appendable": false
+        },
+        "gap": {
+          "kind": "enum",
+          "default": "md",
+          "values": [
+            "none",
+            "sm",
+            "md",
+            "lg"
+          ],
+          "appendable": false
+        },
+        "columns": {
+          "kind": "integer",
+          "default": 2,
+          "min": 1,
+          "max": 6,
+          "appendable": false
+        },
+        "variant": {
+          "kind": "enum",
+          "default": "plain",
+          "values": [
+            "plain",
+            "panel"
+          ],
+          "appendable": false
+        },
+        "title": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        }
+      }
+    },
+    "text": {
+      "container": false,
+      "props": {
+        "text": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "variant": {
+          "kind": "enum",
+          "default": "body",
+          "values": [
+            "body",
+            "heading",
+            "subheading",
+            "caption"
+          ],
+          "appendable": false
+        },
+        "tone": {
+          "kind": "enum",
+          "default": "default",
+          "values": [
+            "default",
+            "muted",
+            "positive",
+            "negative"
+          ],
+          "appendable": false
+        }
+      }
+    },
+    "list": {
+      "container": false,
+      "props": {
+        "items": {
+          "kind": "strings",
+          "default": [],
+          "appendable": true
+        },
+        "ordered": {
+          "kind": "boolean",
+          "default": false,
+          "appendable": false
+        }
+      }
+    },
+    "table": {
+      "container": false,
+      "props": {
+        "columns": {
+          "kind": "strings",
+          "default": [],
+          "appendable": true
+        },
+        "rows": {
+          "kind": "rows",
+          "default": [],
+          "appendable": true
+        },
+        "caption": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        }
+      }
+    },
+    "metric": {
+      "container": false,
+      "props": {
+        "label": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "value": {
+          "kind": "cell",
+          "default": null,
+          "appendable": false
+        },
+        "unit": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "delta": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "trend": {
+          "kind": "enum",
+          "default": "flat",
+          "values": [
+            "flat",
+            "up",
+            "down"
+          ],
+          "appendable": false
+        }
+      }
+    },
+    "button": {
+      "container": false,
+      "props": {
+        "label": {
+          "kind": "string",
+          "default": "OK",
+          "appendable": true
+        },
+        "variant": {
+          "kind": "enum",
+          "default": "primary",
+          "values": [
+            "primary",
+            "secondary"
+          ],
+          "appendable": false
+        },
+        "action": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "disabled": {
+          "kind": "boolean",
+          "default": false,
+          "appendable": false
+        }
+      }
+    },
+    "slider": {
+      "container": false,
+      "props": {
+        "label": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "min": {
+          "kind": "number",
+          "default": 0,
+          "appendable": false
+        },
+        "max": {
+          "kind": "number",
+          "default": 100,
+          "appendable": false
+        },
+        "step": {
+          "kind": "positive-number",
+          "default": 1,
+          "appendable": false
+        },
+        "value": {
+          "kind": "number",
+          "default": 0,
+          "appendable": false
+        }
+      }
+    },
+    "select": {
+      "container": false,
+      "props": {
+        "label": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "options": {
+          "kind": "options",
+          "default": [],
+          "appendable": true
+        },
+        "value": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "placeholder": {
+          "kind": "string",
+          "default": "Select…",
+          "appendable": true
+        }
+      }
+    },
+    "image": {
+      "container": false,
+      "props": {
+        "src": {
+          "kind": "image-url",
+          "default": "",
+          "appendable": false
+        },
+        "alt": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "aspect": {
+          "kind": "enum",
+          "default": "video",
+          "values": [
+            "video",
+            "square",
+            "wide",
+            "portrait"
+          ],
+          "appendable": false
+        }
+      }
+    },
+    "product": {
+      "container": false,
+      "props": {
+        "name": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "price": {
+          "kind": "optional-number",
+          "default": null,
+          "min": 0,
+          "appendable": false
+        },
+        "currency": {
+          "kind": "currency",
+          "default": "USD",
+          "appendable": false
+        },
+        "image": {
+          "kind": "image-url",
+          "default": "",
+          "appendable": false
+        },
+        "description": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "rating": {
+          "kind": "optional-number",
+          "default": null,
+          "min": 0,
+          "max": 5,
+          "appendable": false
+        },
+        "badge": {
+          "kind": "string",
+          "default": "",
+          "appendable": true
+        },
+        "action": {
+          "kind": "string",
+          "default": "add-to-cart",
+          "appendable": true
+        },
+        "buttonLabel": {
+          "kind": "string",
+          "default": "Add to cart",
+          "appendable": true
+        }
+      }
+    }
+  }
+}

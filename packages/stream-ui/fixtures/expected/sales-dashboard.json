@@ -1,0 +1,237 @@
+{
+  "status": "done",
+  "diagnostics": [],
+  "root": {
+    "id": "root",
+    "type": "root",
+    "props": {},
+    "children": [
+      {
+        "id": "title",
+        "type": "text",
+        "props": {
+          "text": "Sales, last 30 days",
+          "variant": "heading",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "period",
+        "type": "select",
+        "props": {
+          "label": "Period",
+          "options": [
+            {
+              "value": "7 days",
+              "label": "7 days"
+            },
+            {
+              "value": "30 days",
+              "label": "30 days"
+            },
+            {
+              "value": "90 days",
+              "label": "90 days"
+            }
+          ],
+          "value": "30 days",
+          "placeholder": "Select…"
+        },
+        "children": [],
+        "value": "30 days"
+      },
+      {
+        "id": "kpis",
+        "type": "layout",
+        "props": {
+          "direction": "grid",
+          "gap": "md",
+          "columns": 4,
+          "variant": "plain",
+          "title": ""
+        },
+        "children": [
+          {
+            "id": "revenue",
+            "type": "metric",
+            "props": {
+              "label": "Revenue",
+              "value": 48210,
+              "unit": "USD",
+              "delta": "+12.4%",
+              "trend": "up"
+            },
+            "children": []
+          },
+          {
+            "id": "orders",
+            "type": "metric",
+            "props": {
+              "label": "Orders",
+              "value": 612,
+              "unit": "",
+              "delta": "+5.1%",
+              "trend": "up"
+            },
+            "children": []
+          },
+          {
+            "id": "aov",
+            "type": "metric",
+            "props": {
+              "label": "Average order",
+              "value": 78.77,
+              "unit": "USD",
+              "delta": "+6.9%",
+              "trend": "up"
+            },
+            "children": []
+          },
+          {
+            "id": "returns",
+            "type": "metric",
+            "props": {
+              "label": "Return rate",
+              "value": "3.2%",
+              "unit": "",
+              "delta": "−0.4 pt",
+              "trend": "down"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "top-title",
+        "type": "text",
+        "props": {
+          "text": "Top products",
+          "variant": "subheading",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "top",
+        "type": "table",
+        "props": {
+          "columns": [
+            "Product",
+            "Units",
+            "Revenue",
+            "In stock"
+          ],
+          "rows": [
+            [
+              "Fold-flat oak desk",
+              41,
+              13489,
+              true
+            ],
+            [
+              "Mesh task chair",
+              38,
+              9481,
+              true
+            ],
+            [
+              "4K monitor, 27\"",
+              22,
+              7898,
+              false
+            ],
+            [
+              "Mechanical keyboard",
+              67,
+              6633,
+              true
+            ],
+            [
+              "Noise-cancelling headset",
+              29,
+              4350,
+              true
+            ],
+            [
+              "Clamp lamp",
+              84,
+              3780,
+              true
+            ],
+            [
+              "Laptop stand <aluminium>",
+              51,
+              1785,
+              null
+            ],
+            [
+              "Cable tray",
+              63,
+              1134,
+              true
+            ]
+          ],
+          "caption": "Ranked by revenue"
+        },
+        "children": []
+      },
+      {
+        "id": "notes-title",
+        "type": "text",
+        "props": {
+          "text": "What changed",
+          "variant": "subheading",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "notes",
+        "type": "list",
+        "props": {
+          "items": [
+            "Desk bundles drove most of the growth.",
+            "The monitor sold out on day 24."
+          ],
+          "ordered": false
+        },
+        "children": []
+      },
+      {
+        "id": "warning",
+        "type": "text",
+        "props": {
+          "text": "Restock the 27\" monitor before the weekend.",
+          "variant": "body",
+          "tone": "negative"
+        },
+        "children": []
+      },
+      {
+        "id": "restock",
+        "type": "slider",
+        "props": {
+          "label": "Units to reorder",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "value": 25
+        },
+        "children": [],
+        "value": 25
+      },
+      {
+        "id": "order",
+        "type": "button",
+        "props": {
+          "label": "Draft purchase order",
+          "variant": "primary",
+          "action": "draft-po",
+          "disabled": false
+        },
+        "children": []
+      }
+    ]
+  }
+}

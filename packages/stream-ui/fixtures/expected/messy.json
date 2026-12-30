@@ -1,0 +1,199 @@
+{
+  "status": "done",
+  "diagnostics": [
+    [
+      1,
+      "invalid-json"
+    ],
+    [
+      2,
+      "invalid-json"
+    ],
+    [
+      4,
+      "invalid-json"
+    ],
+    [
+      5,
+      "unknown-type"
+    ],
+    [
+      7,
+      "invalid-prop"
+    ],
+    [
+      7,
+      "unknown-prop"
+    ],
+    [
+      8,
+      "unknown-parent"
+    ],
+    [
+      9,
+      "duplicate-id"
+    ],
+    [
+      10,
+      "unknown-op"
+    ],
+    [
+      11,
+      "invalid-prop"
+    ],
+    [
+      12,
+      "unknown-id"
+    ],
+    [
+      13,
+      "invalid-prop"
+    ],
+    [
+      13,
+      "invalid-prop"
+    ],
+    [
+      15,
+      "invalid-prop"
+    ],
+    [
+      15,
+      "invalid-prop"
+    ],
+    [
+      16,
+      "not-an-object"
+    ],
+    [
+      17,
+      "invalid-json"
+    ],
+    [
+      18,
+      "invalid-json"
+    ]
+  ],
+  "root": {
+    "id": "root",
+    "type": "root",
+    "props": {},
+    "children": [
+      {
+        "id": "title",
+        "type": "text",
+        "props": {
+          "text": "Still renders",
+          "variant": "heading",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "chart",
+        "type": "unknown",
+        "props": {
+          "sourceType": "sparkline"
+        },
+        "children": [
+          {
+            "id": "under-chart",
+            "type": "text",
+            "props": {
+              "text": "Children of unknown components survive.",
+              "variant": "body",
+              "tone": "default"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "loud",
+        "type": "text",
+        "props": {
+          "text": "Bad enum, extra prop",
+          "variant": "body",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "orphan",
+        "type": "text",
+        "props": {
+          "text": "My parent never arrived.",
+          "variant": "body",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "evil",
+        "type": "image",
+        "props": {
+          "src": "",
+          "alt": "<img src=x onerror=alert(1)>",
+          "aspect": "video"
+        },
+        "children": []
+      },
+      {
+        "id": "pick",
+        "type": "select",
+        "props": {
+          "label": "",
+          "options": [
+            {
+              "value": "a",
+              "label": "a"
+            },
+            {
+              "value": "b",
+              "label": "b"
+            }
+          ],
+          "value": "",
+          "placeholder": "Select…"
+        },
+        "children": [],
+        "value": ""
+      },
+      {
+        "id": "level",
+        "type": "slider",
+        "props": {
+          "label": "",
+          "min": 10,
+          "max": 5,
+          "step": 1,
+          "value": 7
+        },
+        "children": [],
+        "value": 10
+      },
+      {
+        "id": "grid",
+        "type": "table",
+        "props": {
+          "columns": [
+            "k",
+            "v"
+          ],
+          "rows": [
+            [
+              "ok",
+              1
+            ],
+            [
+              "odd",
+              null
+            ]
+          ],
+          "caption": ""
+        },
+        "children": []
+      }
+    ]
+  }
+}

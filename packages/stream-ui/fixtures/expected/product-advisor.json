@@ -1,0 +1,213 @@
+{
+  "status": "done",
+  "diagnostics": [],
+  "root": {
+    "id": "root",
+    "type": "root",
+    "props": {},
+    "children": [
+      {
+        "id": "title",
+        "type": "text",
+        "props": {
+          "text": "Build your desk setup",
+          "variant": "heading",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "intro",
+        "type": "text",
+        "props": {
+          "text": "Tell me what you can spend and where you work. I will keep the picks under your budget ✨",
+          "variant": "body",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "controls",
+        "type": "layout",
+        "props": {
+          "direction": "row",
+          "gap": "md",
+          "columns": 2,
+          "variant": "panel",
+          "title": "Your constraints"
+        },
+        "children": [
+          {
+            "id": "budget",
+            "type": "slider",
+            "props": {
+              "label": "Budget (USD)",
+              "min": 200,
+              "max": 3000,
+              "step": 50,
+              "value": 650
+            },
+            "children": [],
+            "value": 650
+          },
+          {
+            "id": "room",
+            "type": "select",
+            "props": {
+              "label": "Room",
+              "options": [
+                {
+                  "value": "Home office",
+                  "label": "Home office"
+                },
+                {
+                  "value": "bedroom",
+                  "label": "Bedroom corner"
+                },
+                {
+                  "value": "Kitchen table",
+                  "label": "Kitchen table"
+                }
+              ],
+              "value": "",
+              "placeholder": "Where is the desk?"
+            },
+            "children": [],
+            "value": ""
+          }
+        ]
+      },
+      {
+        "id": "picks",
+        "type": "layout",
+        "props": {
+          "direction": "grid",
+          "gap": "lg",
+          "columns": 3,
+          "variant": "plain",
+          "title": ""
+        },
+        "children": [
+          {
+            "id": "desk",
+            "type": "product",
+            "props": {
+              "name": "Fold-flat oak desk",
+              "price": 329,
+              "currency": "USD",
+              "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGM4sZ3hPwAGyAK3ysLYSgAAAABJRU5ErkJggg==",
+              "description": "Folds to 12 cm when you need the floor back.",
+              "rating": 4.6,
+              "badge": "Best fit",
+              "action": "add-to-cart",
+              "buttonLabel": "Add to cart"
+            },
+            "children": []
+          },
+          {
+            "id": "chair",
+            "type": "product",
+            "props": {
+              "name": "Mesh task chair",
+              "price": 249.5,
+              "currency": "USD",
+              "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNQUrP5DwAChgGQjWMP0wAAAABJRU5ErkJggg==",
+              "description": "Breathable back, height and tilt adjust.",
+              "rating": 4.2,
+              "badge": "",
+              "action": "add-to-cart",
+              "buttonLabel": "Add to cart"
+            },
+            "children": []
+          },
+          {
+            "id": "lamp",
+            "type": "product",
+            "props": {
+              "name": "Clamp lamp",
+              "price": 45,
+              "currency": "USD",
+              "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNIO3HmPwAGPQLqtmMQ5wAAAABJRU5ErkJggg==",
+              "description": "Warm to cool, no desk space used.",
+              "rating": 4.8,
+              "badge": "",
+              "action": "add-to-cart",
+              "buttonLabel": "Add to cart"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "summary",
+        "type": "layout",
+        "props": {
+          "direction": "column",
+          "gap": "md",
+          "columns": 2,
+          "variant": "panel",
+          "title": ""
+        },
+        "children": [
+          {
+            "id": "total",
+            "type": "metric",
+            "props": {
+              "label": "Set total",
+              "value": 623.5,
+              "unit": "USD",
+              "delta": "26.50 under budget",
+              "trend": "down"
+            },
+            "children": []
+          },
+          {
+            "id": "why",
+            "type": "list",
+            "props": {
+              "items": [
+                "The desk folds, so a small room still works.",
+                "The chair is the piece you use longest.",
+                "The lamp clamps instead of standing."
+              ],
+              "ordered": true
+            },
+            "children": []
+          },
+          {
+            "id": "photo",
+            "type": "image",
+            "props": {
+              "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGM4sZ3hPwAGyAK3ysLYSgAAAABJRU5ErkJggg==",
+              "alt": "Oak swatch",
+              "aspect": "wide"
+            },
+            "children": []
+          },
+          {
+            "id": "buy",
+            "type": "button",
+            "props": {
+              "label": "Add all three",
+              "variant": "primary",
+              "action": "add-bundle",
+              "disabled": false
+            },
+            "children": []
+          },
+          {
+            "id": "later",
+            "type": "button",
+            "props": {
+              "label": "Save for later",
+              "variant": "secondary",
+              "action": "save",
+              "disabled": false
+            },
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+}
