@@ -6,11 +6,15 @@ import { hopOf, summarise, type SpanRecord, type Tracer } from "./trace.js";
 
 const escape = (value: unknown): string => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const table = (rows: string) => `<div class="scroll"><table>${rows}</table></div>`;
+
 const page = (title: string, body: string) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>${escape(title)}</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>
 <style>
   :root { color-scheme: light dark; }
   body { font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 code { overflow-wrap: anywhere; }
+  .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; }
   td, th { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid #8884; white-space: nowrap; }
   code { font-family: ui-monospace, Menlo, monospace; }
@@ -34,7 +38,7 @@ function list(spans: SpanRecord[]): string {
     });
   return page(
     "A2A conversations",
-    `<h1>A2A conversations</h1>${items.length ? `<table><tr><th>Started</th><th>Trace</th><th>Hops</th><th>Last outcome</th></tr>${items.join("")}</table>` : "<p>Nothing yet.</p>"}`,
+    `<h1>A2A conversations</h1>${items.length ? table(`<tr><th>Started</th><th>Trace</th><th>Hops</th><th>Last outcome</th></tr>${items.join("")}`) : "<p>Nothing yet.</p>"}`,
   );
 }
 
@@ -49,7 +53,7 @@ function timeline(traceId: string, spans: SpanRecord[], unavailable: string[]): 
   const missing = unavailable.length ? `<p>Not included, did not answer: ${escape(unavailable.join(", "))}</p>` : "";
   return page(
     `Conversation ${traceId}`,
-    `<p><a href="/">All conversations</a></p><h1>Conversation <code>${escape(traceId)}</code></h1>${missing}<table><tr><th>Who called whom</th><th>Call</th><th>Outcome</th><th>Took</th><th>Sent / got</th><th>0 – ${total.toFixed(0)} ms</th></tr>${body.join("")}</table>`,
+    `<p><a href="/">All conversations</a></p><h1>Conversation <code>${escape(traceId)}</code></h1>${missing}${table(`<tr><th>Who called whom</th><th>Call</th><th>Outcome</th><th>Took</th><th>Sent / got</th><th>0 – ${total.toFixed(0)} ms</th></tr>${body.join("")}`)}`,
   );
 }
 
