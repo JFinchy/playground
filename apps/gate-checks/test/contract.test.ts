@@ -124,7 +124,11 @@ describe("ordinary calls", () => {
     for (const backend of ["rest", "trpc", "graphql"]) {
       await answers("techstore", "get_product", { product_id: PRODUCTS[0]!.id, backend });
     }
-    expect((await answers("techstore", "compare_backends")).structuredContent).toMatchObject({ agree: true });
+    // `agree` only covers the backends that answered. Nothing stands in for gRPC here.
+    expect((await answers("techstore", "compare_backends")).structuredContent).toMatchObject({
+      agree: true,
+      results: [{ ok: true }, { ok: true }, { ok: true }, { backend: "grpc", ok: false }],
+    });
     const { id } = (await answers("techstore", "create_basket")).structuredContent as { id: string };
     await answers("techstore", "add_to_cart", { basket_id: id, product_id: PRODUCTS[0]!.id, quantity: 2 });
     const cart = await answers("techstore", "show_cart", { basket_id: id });
