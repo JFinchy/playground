@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { fakeServer } from "./helpers.js";
@@ -173,5 +176,40 @@ for (const [script, ...args] of [["src/index.ts"], ["src/cli.ts", "chat"]]) {
 
     assert.equal(typeof (await exited), "number", "the signal killed it before it could clean up");
     await until("mcp-techstore outlived it", async () => !(await listening(3872)));
+  });
+}
+
+// As the `dev` and `cli` scripts run them: the `tsx` command listens for signals too, and
+// ends the process there and then if it finds no other listener.
+for (const [script, ready, ...args] of [["src/index.ts", /shopper/], ["src/cli.ts", /> /, "chat"]] as const) {
+  test(`${script} stopped under tsx finishes shutting down`, async (t) => {
+    const temp = await mkdtemp(join(tmpdir(), "a2a-signal-"));
+    const child = spawn("node_modules/.bin/tsx", [script, ...args], {
+      cwd: fileURLToPath(new URL("../", import.meta.url)),
+      env: { ...process.env, PORT: "3870", TMPDIR: temp },
+      detached: true,
+    });
+    t.after(async () => {
+      try {
+        process.kill(-child.pid!, "SIGKILL");
+      } catch {
+        // Nothing left of it.
+      }
+      await rm(temp, { recursive: true, force: true });
+    });
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    const exited = new Promise<number | string>((resolve) => child.once("exit", (code, signal) => resolve(code ?? signal!)));
+    for (const end = Date.now() + 20_000; !ready.test(output); await new Promise((done) => setTimeout(done, 20))) {
+      assert.ok(Date.now() < end, `never came up:\n${output}`);
+    }
+
+    child.kill("SIGTERM");
+
+    assert.equal(await exited, script === "src/index.ts" ? 0 : 143, output);
+    // The last thing `stop()` does is remove the directory holding the gateway's config.
+    const left = (await readdir(temp)).filter((name) => name.startsWith("a2a-playground-"));
+    assert.deepEqual(left, []);
   });
 }

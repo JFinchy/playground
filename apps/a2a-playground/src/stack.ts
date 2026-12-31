@@ -52,11 +52,14 @@ export async function startSignalledStack(
   exitCode: (signal: NodeJS.Signals) => number,
 ): Promise<Stack> {
   let stack: Stack | undefined;
+  let stopping: Promise<void> | undefined;
   for (const signal of signals) {
-    process.once(signal, () => {
+    // `on`, not `once`: the `tsx` command listens too, and exits for us if it finds nobody else.
+    process.on(signal, () => {
       // Nothing to await yet: exiting runs the kill hook of every server spawned so far.
       if (!stack) process.exit(exitCode(signal));
-      void stack.stop().then(() => process.exit(exitCode(signal)));
+      // A repeat waits for the same stop. `tsx watch` sends a second one after Ctrl+C.
+      void (stopping ??= stack.stop()).then(() => process.exit(exitCode(signal)));
     });
   }
   return (stack = await startStack(options));

@@ -1,4 +1,4 @@
-import { get } from "node:http";
+import { request } from "node:http";
 import { createServer } from "node:net";
 import { expect, test } from "vitest";
 import { startBackend } from "../src/backend.js";
@@ -11,18 +11,25 @@ const freePort = () =>
     });
   });
 
-test("the stand-in catalogue survives a request target that is not a URL", async () => {
+test("the stand-in catalogue survives requests it cannot read", async () => {
   const port = await freePort();
   const backend = await startBackend(port);
-  try {
-    // `fetch` would tidy the path up; this sends it as written.
-    const status = await new Promise<number>((resolve, reject) => {
-      get({ host: "127.0.0.1", port, path: "//" }, (res) => {
+  // `fetch` would tidy the path up; this sends it as written.
+  const status = (path: string, body?: string) =>
+    new Promise<number>((resolve, reject) => {
+      const call = request({ host: "127.0.0.1", port, path, method: body === undefined ? "GET" : "POST" }, (res) => {
         res.resume();
         resolve(res.statusCode!);
-      }).on("error", reject);
+      });
+      call.on("error", reject);
+      call.end(body);
     });
-    expect(status).toBe(404);
+  try {
+    expect(await status("//")).toBe(404);
+    expect(await status("/rest/products/%")).toBe(400);
+    expect(await status("/trpc/getProduct?input=nonsense")).toBe(400);
+    expect(await status("/graphql", "nonsense")).toBe(400);
+    expect(await status("/rest/health")).toBe(200);
   } finally {
     await backend.stop();
   }

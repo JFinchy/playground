@@ -7,8 +7,9 @@ const LISTS = {
   "prompts/list": "prompts",
 } as const;
 
-function decode(cursor: string): number {
-  const match = /^offset:(\d+)$/.exec(Buffer.from(cursor, "base64url").toString());
+function decode(cursor: unknown): number {
+  // Checked first: `Buffer.from` would take `{"length": n}` as an array and allocate it.
+  const match = typeof cursor === "string" ? /^offset:(\d+)$/.exec(Buffer.from(cursor, "base64url").toString()) : null;
   if (!match) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "Invalid cursor");
   return Number(match[1]);
 }
@@ -17,7 +18,7 @@ function decode(cursor: string): number {
 export function paginate(server: McpServer, pageSize: number): void {
   for (const [method, key] of Object.entries(LISTS)) {
     server.server.use(method, async (request, ctx, next) => {
-      const cursor = (request.params as { cursor?: string } | undefined)?.cursor;
+      const cursor = (request.params as { cursor?: unknown } | undefined)?.cursor;
       const start = cursor === undefined ? 0 : decode(cursor);
       const result = (await next(request, ctx)) as Result & Record<string, unknown>;
       const all = result[key] as unknown[];

@@ -75,3 +75,26 @@ test("a path that is not a URL gets a 404 and does not end the process", async (
   });
   assert.equal(status, 404);
 });
+
+test("a cursor that is not a string is refused without being decoded", async () => {
+  // Bytes spelling a well-formed cursor: decoding them would accept it, and would take
+  // `{"length": n}` the same way, allocating whatever was asked for.
+  const cursor = [...Buffer.from(Buffer.from("offset:1").toString("base64url"), "base64url")];
+  const meta = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientInfo": { name: "raw", version: "0" },
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+  const response = await fetch(core.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "tools/list",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { cursor, _meta: meta } }),
+  });
+  // The SDK refuses it too, but only after the middleware has had it: the message tells which spoke.
+  assert.match(await response.text(), /"code":-32602,"message":"Invalid cursor"/);
+});
