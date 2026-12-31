@@ -184,6 +184,8 @@ export class Aggregator {
     const invalid = () => sendJson(res, 200, rpcError(id, -32602, "Invalid cursor"));
 
     if (params.cursor !== undefined) {
+      // `Buffer.from` would take `{"length": n}` as an array and allocate it.
+      if (typeof params.cursor !== "string") return invalid();
       try {
         const decoded = JSON.parse(Buffer.from(params.cursor, "base64url").toString("utf8"));
         const entries = Object.entries<unknown>(decoded.c);
@@ -304,6 +306,8 @@ export class Aggregator {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", "x-accel-buffering": "no" });
     };
     const fail = (why: string) => {
+      // The reply may already be complete when the upstream breaks off.
+      if (res.writableEnded) return;
       const error = rpcError(id, -32603, why);
       if (res.headersSent) res.end(encodeEvent(error));
       else sendJson(res, 200, error);

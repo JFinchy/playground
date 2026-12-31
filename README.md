@@ -340,7 +340,7 @@ assets, counted 2026-12-08. Packages added since are not in it:
 | `web-next` | 509 | | `api-trpc` | 50 |
 | | | | `packages/db` | 37 |
 
-About 11,400 lines in total, across 13 packages and 6 languages at that count. The three APIs listed are tiny
+About 10,800 lines in total, across 13 packages and 6 languages at that count. The three APIs listed are tiny
 by design: they are thin layers over one shared Prisma package.
 
 ### Benchmarks (`pnpm bench`, `pnpm bench:prod`)

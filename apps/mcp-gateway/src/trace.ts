@@ -110,7 +110,8 @@ export class Span {
     const status = this.httpStatus;
     const outcome = this.observed ?? fallback ?? (status === undefined || status < 400 ? "ok" : "http_error");
     const end = now();
-    const parent = TRACEPARENT.exec(this.info.traceparent ?? "");
+    // Straight from the client's `_meta`: anything but a string would make `exec` throw.
+    const parent = TRACEPARENT.exec(clip(this.info.traceparent) ?? "");
     const url = new URL(this.info.upstream.url);
     const version = this.info.message?.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
 

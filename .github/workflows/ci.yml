@@ -110,7 +110,7 @@ jobs:
           otp-version: "29"
           elixir-version: "1.20"
       - if: hashFiles('packages/*/mix.exs', 'apps/*/mix.exs') != ''
-        run: for project in packages/*/mix.exs apps/*/mix.exs; do (cd "$(dirname "$project")" && mix deps.get); done
+        run: for project in packages/*/mix.exs apps/*/mix.exs; do (cd "$(dirname "$project")" && mix deps.get --check-locked); done
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter e2e exec playwright install --with-deps chromium
       # cargo check, rustfmt and clippy; the tests below build it, debug and release.

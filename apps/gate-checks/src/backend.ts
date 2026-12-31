@@ -7,7 +7,10 @@ import { PRODUCTS } from "./catalogue.js";
 
 export async function startBackend(port: number): Promise<{ stop(): Promise<void> }> {
   const server = createServer((req, res) => {
-    const { pathname, searchParams } = new URL(req.url ?? "/", "http://localhost");
+    // A target such as `//` is not a URL, and a throw here would end the process.
+    const url = URL.parse(req.url ?? "/", "http://localhost");
+    if (!url) return void res.writeHead(404).end();
+    const { pathname, searchParams } = url;
     const json = (status: number, value: unknown) =>
       res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
     const find = (id: unknown) => PRODUCTS.find((product) => product.id === id) ?? null;

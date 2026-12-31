@@ -42,6 +42,26 @@ export interface Stack {
   stop(): Promise<void>;
 }
 
+/**
+ * `startStack`, stopped by a signal. The handlers go on first: a signal that arrives while
+ * the stack is still starting would otherwise leave the servers already spawned running.
+ */
+export async function startSignalledStack(
+  options: StackOptions,
+  signals: NodeJS.Signals[],
+  exitCode: (signal: NodeJS.Signals) => number,
+): Promise<Stack> {
+  let stack: Stack | undefined;
+  for (const signal of signals) {
+    process.once(signal, () => {
+      // Nothing to await yet: exiting runs the kill hook of every server spawned so far.
+      if (!stack) process.exit(exitCode(signal));
+      void stack.stop().then(() => process.exit(exitCode(signal)));
+    });
+  }
+  return (stack = await startStack(options));
+}
+
 export async function startStack(options: StackOptions = {}): Promise<Stack> {
   const { basePort = 3850, brain, skip = [], timeoutMs } = options;
   const url = (offset: number) => `http://127.0.0.1:${basePort + offset}`;

@@ -143,3 +143,35 @@ test("names a port that is taken, without a stack trace", async (t) => {
   assert.match(run.output(), /3860/);
   assert.doesNotMatch(run.output(), NO_STACK_TRACE);
 });
+
+for (const [script, ...args] of [["src/index.ts"], ["src/cli.ts", "chat"]]) {
+  test(`${script} stopped while still starting takes its servers with it`, async (t) => {
+    const child = spawn(process.execPath, ["--import", "tsx", script!, ...args], {
+      cwd: fileURLToPath(new URL("../", import.meta.url)),
+      env: { ...process.env, PORT: "3870" },
+      detached: true,
+      stdio: "ignore",
+    });
+    t.after(() => {
+      try {
+        process.kill(-child.pid!, "SIGKILL");
+      } catch {
+        // Nothing left of it.
+      }
+    });
+    const exited = new Promise<number | string>((resolve) => child.once("exit", (code, signal) => resolve(code ?? signal!)));
+    const until = async (what: string, ready: () => Promise<boolean>) => {
+      for (const end = Date.now() + 20_000; Date.now() < end; await new Promise((done) => setTimeout(done, 20))) {
+        if (await ready()) return;
+      }
+      assert.fail(what);
+    };
+
+    // mcp-techstore is up, the gateway and the agents are not.
+    await until("mcp-techstore never listened", () => listening(3872));
+    child.kill("SIGTERM");
+
+    assert.equal(typeof (await exited), "number", "the signal killed it before it could clean up");
+    await until("mcp-techstore outlived it", async () => !(await listening(3872)));
+  });
+}

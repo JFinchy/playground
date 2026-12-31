@@ -269,3 +269,20 @@ test("every package with Rust tests has a test script, so a CI job runs them", a
   }
   assert.deepEqual(unrun, []);
 });
+
+// The Elixir scripts check the lock, which proves nothing if an earlier step has rewritten it.
+test("CI never fetches Elixir dependencies in a way that rewrites a lock file", async () => {
+  const workflow = await readFile(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+  assert.deepEqual(workflow.match(/mix deps\.get(?! --check-locked)[^\n]*/g), null);
+});
+
+test("the README's line total agrees with the table above it", async () => {
+  const readme = await readFile(path.join(ROOT, "README.md"), "utf8");
+  const section = readme.slice(readme.indexOf("### Codebase"));
+  const stated = /About ([\d,]+) lines in total/.exec(section)!;
+  const sum = [...section.slice(0, stated.index).matchAll(/\| `[^`]+` \| ([\d,]+) /g)].reduce(
+    (total, [, lines]) => total + Number(lines!.replace(",", "")),
+    0,
+  );
+  assert.ok(Math.abs(sum - Number(stated[1]!.replace(",", ""))) < 100, `the rows add up to ${sum}, not ${stated[1]}`);
+});

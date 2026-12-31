@@ -6,7 +6,7 @@ import { constants } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { Conversation, type ConversationEvent } from "./conversation.js";
 import { optionsFromEnv } from "./env.js";
-import { startStack, type Stack } from "./stack.js";
+import { startSignalledStack, type Stack } from "./stack.js";
 import { collectSpans, renderTimeline } from "./timeline.js";
 
 const show = (event: ConversationEvent) => {
@@ -80,14 +80,15 @@ if (!command) {
   console.error("usage: cli.ts demo|chat");
   process.exit(2);
 }
-const stack = await startStack(optionsFromEnv()).catch((error: Error) => {
+// A signal skips the `finally` below, and would leave the servers we spawned running.
+const stack = await startSignalledStack(
+  optionsFromEnv(),
+  ["SIGINT", "SIGTERM", "SIGHUP"],
+  (signal) => 128 + constants.signals[signal],
+).catch((error: Error) => {
   console.error(error.message);
   process.exit(1);
 });
-// A signal skips the `finally` below, and would leave the servers we spawned running.
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
-  process.once(signal, () => void stack.stop().then(() => process.exit(128 + constants.signals[signal])));
-}
 try {
   await command(stack);
 } finally {
