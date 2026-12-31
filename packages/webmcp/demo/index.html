@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebMCP storefront demo</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <aside id="harness" aria-label="Tool harness">
+      <h2>Call a tool</h2>
+      <p id="surface" role="status">Registering…</p>
+      <label for="tool">Tool</label>
+      <select id="tool"></select>
+      <label for="input">Input (JSON)</label>
+      <textarea id="input" rows="3">{}</textarea>
+      <button id="call" type="button">Call</button>
+      <pre id="output" aria-live="polite"></pre>
+    </aside>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

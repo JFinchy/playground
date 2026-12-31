@@ -8,7 +8,7 @@
 
 <!-- Same markup as web-react's ProductDetail (checked by `pnpm parity`). -->
 {#if !product}
-  <div class="p-8 text-center text-red-500">Product not found</div>
+  <div class="p-8 text-center text-red-600">Product not found</div>
 {:else}
   <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
     <div class="p-6">
@@ -35,7 +35,7 @@
               <p class="text-sm font-medium text-gray-500 mb-2">
                 Active Strategy: <span class="text-gray-900 font-bold uppercase">Svelte stores</span>
               </p>
-              <p class="text-xs text-gray-400">Adding to cart updates the Svelte stores.</p>
+              <p class="text-xs text-gray-500">Adding to cart updates the Svelte stores.</p>
             </div>
 
             <button

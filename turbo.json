@@ -1,5 +1,12 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "tsconfig.json"
+  ],
+  "globalPassThroughEnv": [
+    "REQUIRE_RUST",
+    "REQUIRE_ELIXIR"
+  ],
   "tasks": {
     "build": {
       "dependsOn": [
@@ -7,11 +14,53 @@
       ],
       "outputs": [
         "dist/**",
+        "dist-ui/**",
         ".next/**",
         "!.next/cache/**"
       ]
     },
-    "lint": {},
+    "web-react#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "web-svelte#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".svelte-kit/**"
+      ]
+    },
+    "gate-checks#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
+    },
+    "style-lab#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "lint": {
+      "cache": false
+    },
     "dev": {
       "cache": false,
       "persistent": true
@@ -19,6 +68,8 @@
     "clean": {
       "cache": false
     },
-    "typecheck": {}
+    "typecheck": {
+      "cache": false
+    }
   }
 }

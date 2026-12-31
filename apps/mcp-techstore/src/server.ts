@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
 import {
   RESOURCE_MIME_TYPE,
   registerAppResource,
@@ -7,7 +7,7 @@ import {
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { BACKENDS, getAdapter, type Backend, type Product } from "./adapters.js";
+import { BACKENDS, getAdapter, productId, type Backend, type Product } from "./adapters.js";
 import { registerResources } from "./resources.js";
 import {
   BasketError,
@@ -42,9 +42,12 @@ function fail(message: string): ToolResult {
 }
 
 const backendArg = z
-  .enum(["rest", "trpc", "graphql"])
+  .enum(BACKENDS)
   .optional()
   .describe("Which backend protocol to fetch over. Defaults to rest.");
+
+// Errors quote these back, so each is bounded: a handle is 40 characters.
+const basketArg = z.string().max(64).describe("Handle returned by create_basket.");
 
 function resolveBackend(backend?: Backend): Backend {
   return backend ?? "rest";
@@ -101,12 +104,6 @@ function withBasket(fn: () => Cart | Promise<Cart>): Promise<ToolResult> {
   })();
 }
 
-/**
- * Looked up as a URL path segment, so anything but an id must be refused: ""
- * asks REST for `/products/`, and the whole list comes back as one "product".
- */
-const productId = z.string().uuid();
-
 export function createServer(): McpServer {
   const server = new McpServer(
     {
@@ -117,7 +114,7 @@ export function createServer(): McpServer {
     {
       instructions:
         "TechStore is a demo storefront exposed over MCP. The same product catalogue is " +
-        "served by three interchangeable backends (REST, tRPC, GraphQL) — most tools take " +
+        "served by four interchangeable backends (REST, tRPC, GraphQL, gRPC) — most tools take " +
         "an optional `backend` argument so you can compare them. Carts are stateful: call " +
         "create_basket first and pass the returned basket_id to every subsequent cart call.",
     },
@@ -128,9 +125,9 @@ export function createServer(): McpServer {
     {
       title: "List backends",
       description:
-        "List the three interchangeable backend protocols serving the TechStore catalogue, " +
+        "List the four interchangeable backend protocols serving the TechStore catalogue " +
+        "(REST, tRPC, GraphQL, gRPC), " +
         "with their endpoints and current reachability.",
-      inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async () => {
@@ -154,11 +151,11 @@ export function createServer(): McpServer {
       description:
         "Search the TechStore catalogue by name or description. Returns matching products " +
         "plus timing and payload-size stats for the backend used.",
-      inputSchema: {
+      inputSchema: z.object({
         query: z.string().optional().describe("Case-insensitive substring match on name and description. Omit to list all."),
         backend: backendArg,
         limit: z.number().int().positive().max(50).optional().describe("Max results. Defaults to 10."),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async ({ query, backend, limit }) => {
@@ -191,10 +188,10 @@ export function createServer(): McpServer {
     {
       title: "Get product",
       description: "Fetch a single product by id.",
-      inputSchema: {
+      inputSchema: z.object({
         product_id: productId.describe("The product's uuid, as returned by search_products."),
         backend: backendArg,
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async ({ product_id, backend }) => {
@@ -218,11 +215,11 @@ export function createServer(): McpServer {
     {
       title: "Compare backends",
       description:
-        "Fetch the full product catalogue over all three backends and compare latency, " +
-        "payload size, and whether they agree on the data. This is the playground's core " +
-        "demo: identical domain logic, three protocols.",
-      inputSchema: {},
-      outputSchema: {
+        "Fetch the full product catalogue over all four backends (REST, tRPC, GraphQL, gRPC) " +
+        "and compare latency, payload size, and whether they agree on the data. Sizes are of " +
+        "uncompressed response bodies (protobuf for gRPC; tRPC's is its result re-serialized). " +
+        "This is the playground's core demo: identical domain logic, four protocols.",
+      outputSchema: z.object({
         results: z.array(
           z.object({
             backend: z.string(),
@@ -235,7 +232,7 @@ export function createServer(): McpServer {
           }),
         ),
         agree: z.boolean().describe("Whether every reachable backend returned the same product ids."),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async () => {
@@ -300,7 +297,6 @@ export function createServer(): McpServer {
         "Create a new shopping basket and return its handle. MCP has no session, so the " +
         "returned basket_id must be passed to every subsequent cart call. Baskets expire " +
         "30 minutes after creation.",
-      inputSchema: {},
     },
     async () => {
       const cart = createBasket();
@@ -316,7 +312,7 @@ export function createServer(): McpServer {
     {
       title: "View cart",
       description: "Show the contents and totals of a basket.",
-      inputSchema: { basket_id: z.string().describe("Handle returned by create_basket.") },
+      inputSchema: z.object({ basket_id: basketArg }),
       annotations: { readOnlyHint: true },
     },
     async ({ basket_id }) => withBasket(() => getBasket(basket_id)),
@@ -327,12 +323,12 @@ export function createServer(): McpServer {
     {
       title: "Add to cart",
       description: "Add a product to a basket, looking it up over the chosen backend.",
-      inputSchema: {
-        basket_id: z.string().describe("Handle returned by create_basket."),
+      inputSchema: z.object({
+        basket_id: basketArg,
         product_id: productId.describe("The product's uuid."),
         quantity: z.number().int().positive().max(99).optional().describe("Defaults to 1."),
         backend: backendArg,
-      },
+      }),
     },
     async ({ basket_id, product_id, quantity, backend }) => {
       try {
@@ -354,10 +350,10 @@ export function createServer(): McpServer {
     {
       title: "Remove from cart",
       description: "Remove a product from a basket entirely.",
-      inputSchema: {
-        basket_id: z.string().describe("Handle returned by create_basket."),
-        product_id: z.string().describe("The product's uuid."),
-      },
+      inputSchema: z.object({
+        basket_id: basketArg,
+        product_id: z.string().max(64).describe("The product's uuid."),
+      }),
     },
     async ({ basket_id, product_id }) => withBasket(() => removeItem(basket_id, product_id)),
   );
@@ -367,10 +363,10 @@ export function createServer(): McpServer {
     {
       title: "Apply promo code",
       description: "Apply a promo code to a basket. Valid codes: SAVE10 (10% off), MINUS20 ($20 off).",
-      inputSchema: {
-        basket_id: z.string().describe("Handle returned by create_basket."),
-        code: z.string().describe("The promo code, case-insensitive."),
-      },
+      inputSchema: z.object({
+        basket_id: basketArg,
+        code: z.string().max(32).describe("The promo code, case-insensitive."),
+      }),
     },
     async ({ basket_id, code }) => withBasket(() => applyPromo(basket_id, code)),
   );
@@ -380,7 +376,7 @@ export function createServer(): McpServer {
     {
       title: "Remove promo code",
       description: "Remove any applied promo code from a basket.",
-      inputSchema: { basket_id: z.string().describe("Handle returned by create_basket.") },
+      inputSchema: z.object({ basket_id: basketArg }),
     },
     async ({ basket_id }) => withBasket(() => resetPromo(basket_id)),
   );
@@ -390,13 +386,13 @@ export function createServer(): McpServer {
     {
       title: "Clear cart",
       description: "Remove all items and any promo code from a basket, keeping the handle valid.",
-      inputSchema: { basket_id: z.string().describe("Handle returned by create_basket.") },
+      inputSchema: z.object({ basket_id: basketArg }),
       annotations: { destructiveHint: true },
     },
     async ({ basket_id }) => withBasket(() => clearBasket(basket_id)),
   );
 
-  // Phase 2 — the four API contracts as readable resources.
+  // Phase 2 — the data model and the API contracts as readable resources.
   registerResources(server);
 
   // Phase 3 — MCP App. The tool result is pushed into a sandboxed iframe, which
@@ -432,7 +428,7 @@ export function createServer(): McpServer {
         "Render an interactive cart panel in the conversation. The user can remove items " +
         "and apply promo codes directly in the panel; those actions call the same tools you " +
         "would. Prefer this over view_cart when the user wants to look at or adjust the cart.",
-      inputSchema: { basket_id: z.string().describe("Handle returned by create_basket.") },
+      inputSchema: z.object({ basket_id: basketArg }),
       _meta: { ui: { resourceUri: CART_UI_URI } },
     },
     async ({ basket_id }) => withBasket(() => getBasket(basket_id)),

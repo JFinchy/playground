@@ -1,0 +1,423 @@
+/*
+ * The default look shared by every DOM renderer of a stream UI. The class names and data
+ * attributes are part of the renderer contract (see README.md, "Shared DOM and styling").
+ */
+.sui {
+  --sui-ink: light-dark(#171a21, #eceef4);
+  --sui-muted: light-dark(#565d6d, #a3aabb);
+  --sui-surface: light-dark(#ffffff, #171a22);
+  --sui-sunken: light-dark(#f4f5f8, #1f232e);
+  --sui-line: light-dark(#dcdfe7, #333947);
+  --sui-accent: light-dark(#3d46c9, #99a2ff);
+  --sui-on-accent: light-dark(#ffffff, #12142b);
+  --sui-positive: light-dark(#0d6b3c, #5bd891);
+  --sui-negative: light-dark(#b02318, #ff8f85);
+  --sui-radius: 12px;
+  --sui-shadow: 0 1px 2px rgb(16 20 40 / 6%), 0 6px 16px -12px rgb(16 20 40 / 35%);
+
+  color-scheme: light dark;
+  color: var(--sui-ink);
+  font:
+    15px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.sui *,
+.sui *::before,
+.sui *::after {
+  box-sizing: border-box;
+}
+
+.sui :where(h2, h3, h4, p, ul, ol) {
+  margin: 0;
+}
+
+/* Renderers hide empty parts with the attribute; no `display` rule below may win over it. */
+.sui [hidden] {
+  display: none !important;
+}
+
+.sui-root,
+.sui-layout__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sui-status {
+  padding: 8px 12px;
+  border: 1px solid var(--sui-negative);
+  border-radius: var(--sui-radius);
+  color: var(--sui-negative);
+}
+
+.sui-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sui-layout[data-variant='panel'] {
+  padding: 16px;
+  border: 1px solid var(--sui-line);
+  border-radius: var(--sui-radius);
+  background: var(--sui-surface);
+}
+
+.sui-layout__title {
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.sui-layout[data-gap='none'] > .sui-layout__body {
+  gap: 0;
+}
+
+.sui-layout[data-gap='sm'] > .sui-layout__body {
+  gap: 8px;
+}
+
+.sui-layout[data-gap='lg'] > .sui-layout__body {
+  gap: 24px;
+}
+
+.sui-layout[data-direction='row'] > .sui-layout__body {
+  flex-flow: row wrap;
+  align-items: flex-start;
+}
+
+.sui-layout[data-direction='row'] > .sui-layout__body > * {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.sui-layout[data-direction='row'] > .sui-layout__body > .sui-button {
+  flex: 0 0 auto;
+}
+
+.sui-layout[data-direction='grid'] > .sui-layout__body {
+  display: grid;
+  grid-template-columns: repeat(var(--sui-columns, 2), minmax(0, 1fr));
+  align-items: stretch;
+}
+
+@media (max-width: 560px) {
+  .sui-layout[data-direction='grid'] > .sui-layout__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sui-text {
+  display: block;
+  max-width: 70ch;
+}
+
+.sui-text[data-variant='heading'] {
+  font-size: 1.7rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sui-text[data-variant='subheading'] {
+  font-size: 1.2rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.sui-text[data-variant='caption'] {
+  font-size: 0.82rem;
+}
+
+.sui-text[data-tone='muted'] {
+  color: var(--sui-muted);
+}
+
+.sui-text[data-tone='positive'] {
+  color: var(--sui-positive);
+}
+
+.sui-text[data-tone='negative'] {
+  color: var(--sui-negative);
+}
+
+.sui-list {
+  padding-inline-start: 1.4em;
+}
+
+.sui-list li + li {
+  margin-top: 4px;
+}
+
+.sui-list li::marker {
+  color: var(--sui-accent);
+}
+
+.sui-table {
+  overflow-x: auto;
+  border: 1px solid var(--sui-line);
+  border-radius: var(--sui-radius);
+  background: var(--sui-surface);
+}
+
+.sui-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.sui-table caption {
+  padding: 10px 14px;
+  text-align: start;
+  font-weight: 600;
+  border-bottom: 1px solid var(--sui-line);
+}
+
+.sui-table th,
+.sui-table td {
+  padding: 8px 14px;
+  text-align: start;
+}
+
+.sui-table th {
+  background: var(--sui-sunken);
+  color: var(--sui-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.sui-table tbody tr + tr {
+  border-top: 1px solid var(--sui-line);
+}
+
+.sui-metric {
+  padding: 14px 16px;
+  border: 1px solid var(--sui-line);
+  border-radius: var(--sui-radius);
+  background: var(--sui-surface);
+}
+
+.sui-metric__label {
+  color: var(--sui-muted);
+  font-size: 0.82rem;
+}
+
+.sui-metric__value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sui-metric__unit {
+  color: var(--sui-muted);
+}
+
+.sui-metric__delta {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--sui-muted);
+}
+
+.sui-metric[data-trend='up'] .sui-metric__delta {
+  color: var(--sui-positive);
+}
+
+.sui-metric[data-trend='up'] .sui-metric__delta::before {
+  content: '▲ ' / 'up: ';
+}
+
+.sui-metric[data-trend='down'] .sui-metric__delta {
+  color: var(--sui-negative);
+}
+
+.sui-metric[data-trend='down'] .sui-metric__delta::before {
+  content: '▼ ' / 'down: ';
+}
+
+.sui-button {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid var(--sui-accent);
+  border-radius: 999px;
+  background: var(--sui-accent);
+  color: var(--sui-on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sui-button[data-variant='secondary'] {
+  background: transparent;
+  color: var(--sui-accent);
+}
+
+.sui-button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.sui-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sui-button:focus-visible,
+.sui-range:focus-visible,
+.sui-input:focus-visible {
+  outline: 3px solid var(--sui-accent);
+  outline-offset: 2px;
+}
+
+.sui-control {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 6px 12px;
+}
+
+.sui-label {
+  grid-column: 1;
+  font-weight: 600;
+}
+
+.sui-output {
+  grid-column: 2;
+  font-variant-numeric: tabular-nums;
+  color: var(--sui-muted);
+}
+
+.sui-slider .sui-range {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--sui-accent);
+}
+
+.sui-select .sui-input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--sui-line);
+  border-radius: 8px;
+  background: var(--sui-surface);
+  color: inherit;
+  font: inherit;
+}
+
+/* The box is reserved before the picture arrives, so nothing below it moves. */
+.sui-media {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--sui-sunken);
+  aspect-ratio: 16 / 9;
+}
+
+.sui-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sui-media img:not([src]) {
+  visibility: hidden;
+}
+
+.sui-image {
+  border-radius: var(--sui-radius);
+}
+
+.sui-image[data-aspect='square'] {
+  aspect-ratio: 1;
+}
+
+.sui-image[data-aspect='wide'] {
+  aspect-ratio: 21 / 9;
+}
+
+.sui-image[data-aspect='portrait'] {
+  aspect-ratio: 3 / 4;
+}
+
+.sui-product {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--sui-line);
+  border-radius: var(--sui-radius);
+  background: var(--sui-surface);
+  box-shadow: var(--sui-shadow);
+}
+
+.sui-product .sui-media {
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+}
+
+.sui-product__badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--sui-sunken);
+  color: var(--sui-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sui-product__name {
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.sui-product__rating {
+  font-size: 0.85rem;
+  color: var(--sui-muted);
+}
+
+.sui-product__description {
+  color: var(--sui-muted);
+  font-size: 0.88rem;
+}
+
+.sui-product__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.sui-product__price {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An unknown component contributes its children and no box of its own. */
+.sui-unknown {
+  display: contents;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sui-button {
+    transition: filter 120ms ease;
+  }
+}

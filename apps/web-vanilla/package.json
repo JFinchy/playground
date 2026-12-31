@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@techstore/devtools": "workspace:*",
-    "@techstore/types": "workspace:*"
+    "@techstore/types": "workspace:*",
+    "@techstore/webmcp": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

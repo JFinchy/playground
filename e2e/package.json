@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "tsx --test *.test.ts",
+    "test:groups": "tsx test-groups.ts",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
     "contact-sheet": "tsx scripts/contact-sheet.ts",
@@ -13,6 +14,7 @@
     "parity": "tsx scripts/parity.ts",
     "strategies": "tsx scripts/strategies.ts",
     "behaviour": "tsx scripts/behaviour.ts",
+    "a11y": "tsx scripts/a11y.ts",
     "style-lab": "tsx scripts/style-lab.ts",
     "report": "playwright show-report playwright-report",
     "install:browsers": "playwright install chromium",
@@ -21,6 +23,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.62.1",
     "@techstore/devtools": "workspace:*",
     "@techstore/types": "workspace:*",

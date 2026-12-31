@@ -17,6 +17,7 @@
     "@tanstack/react-router": "^1.160.0",
     "@techstore/devtools": "workspace:*",
     "@techstore/types": "workspace:*",
+    "@techstore/webmcp": "workspace:*",
     "@trpc/client": "^11.7.2",
     "@trpc/react-query": "^11.7.2",
     "@xstate/react": "^6.1.0",

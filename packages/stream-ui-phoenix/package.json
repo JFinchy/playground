@@ -1,0 +1,26 @@
+{
+  "name": "@techstore/stream-ui-phoenix",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./priv/static/stream_ui_phoenix.js",
+  "scripts": {
+    "build": "node scripts/elixir.mjs build",
+    "dev": "node scripts/elixir.mjs dev",
+    "typecheck": "tsc --noEmit -p . && node scripts/elixir.mjs check",
+    "lint": "eslint test browser scripts priv/static playwright.config.ts --max-warnings 0 && node scripts/elixir.mjs lint",
+    "test": "node scripts/elixir.mjs test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@playwright/test": "^1.62.1",
+    "@techstore/stream-ui": "workspace:*",
+    "@techstore/stream-ui-vanilla": "workspace:*",
+    "@types/node": "^24",
+    "esbuild": "^0.28.1",
+    "eslint": "^9.39.2",
+    "tsx": "^4.23.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.1"
+  }
+}

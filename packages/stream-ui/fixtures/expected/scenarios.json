@@ -1,0 +1,248 @@
+{
+  "a reply revises a finished screen": {
+    "status": "done",
+    "screenId": "quote",
+    "diagnostics": [
+      [
+        4,
+        "closed"
+      ]
+    ],
+    "root": {
+      "id": "root",
+      "type": "root",
+      "props": {},
+      "children": [
+        {
+          "id": "budget",
+          "type": "slider",
+          "props": {
+            "label": "Budget",
+            "min": 0,
+            "max": 2000,
+            "step": 1,
+            "value": 500
+          },
+          "children": [],
+          "value": 2000
+        },
+        {
+          "id": "total",
+          "type": "metric",
+          "props": {
+            "label": "Total",
+            "value": 1150,
+            "unit": "",
+            "delta": "",
+            "trend": "flat"
+          },
+          "children": []
+        },
+        {
+          "id": "buy",
+          "type": "button",
+          "props": {
+            "label": "Buy",
+            "variant": "primary",
+            "action": "buy",
+            "disabled": false
+          },
+          "children": []
+        }
+      ]
+    },
+    "interactions": [
+      {
+        "type": "change",
+        "screenId": "quote",
+        "nodeId": "budget",
+        "value": 2000
+      },
+      {
+        "type": "action",
+        "screenId": "quote",
+        "nodeId": "buy",
+        "action": "buy",
+        "values": {
+          "budget": 2000
+        }
+      }
+    ]
+  },
+  "a truncated stream drops its half line": {
+    "status": "truncated",
+    "screenId": "",
+    "diagnostics": [],
+    "root": {
+      "id": "root",
+      "type": "root",
+      "props": {},
+      "children": [
+        {
+          "id": "a",
+          "type": "text",
+          "props": {
+            "text": "kept",
+            "variant": "body",
+            "tone": "default"
+          },
+          "children": []
+        }
+      ]
+    },
+    "interactions": []
+  },
+  "a cancelled stream": {
+    "status": "cancelled",
+    "screenId": "",
+    "diagnostics": [],
+    "root": {
+      "id": "root",
+      "type": "root",
+      "props": {},
+      "children": [
+        {
+          "id": "a",
+          "type": "text",
+          "props": {
+            "text": "",
+            "variant": "body",
+            "tone": "default"
+          },
+          "children": []
+        }
+      ]
+    },
+    "interactions": []
+  },
+  "a failed stream": {
+    "status": "failed",
+    "screenId": "",
+    "diagnostics": [],
+    "root": {
+      "id": "root",
+      "type": "root",
+      "props": {},
+      "children": [
+        {
+          "id": "a",
+          "type": "text",
+          "props": {
+            "text": "",
+            "variant": "body",
+            "tone": "default"
+          },
+          "children": []
+        }
+      ]
+    },
+    "interactions": []
+  },
+  "a later format version is refused": {
+    "status": "failed",
+    "screenId": "",
+    "diagnostics": [
+      [
+        2,
+        "unsupported-version"
+      ]
+    ],
+    "root": {
+      "id": "root",
+      "type": "root",
+      "props": {},
+      "children": [
+        {
+          "id": "a",
+          "type": "text",
+          "props": {
+            "text": "",
+            "variant": "body",
+            "tone": "default"
+          },
+          "children": []
+        }
+      ]
+    },
+    "interactions": []
+  },
+  "a reply for another screen is refused": {
+    "status": "failed",
+    "screenId": "mine",
+    "diagnostics": [
+      [
+        3,
+        "screen-mismatch"
+      ]
+    ],
+    "root": {
+      "id": "root",
+      "type": "root",
+      "props": {},
+      "children": [
+        {
+          "id": "a",
+          "type": "text",
+          "props": {
+            "text": "",
+            "variant": "body",
+            "tone": "default"
+          },
+          "children": []
+        }
+      ]
+    },
+    "interactions": []
+  },
+  "framing: a byte order mark, CRLF, and a last line with no newline": {
+    "status": "done",
+    "screenId": "framing",
+    "diagnostics": [],
+    "root": {
+      "id": "root",
+      "type": "root",
+      "props": {},
+      "children": [
+        {
+          "id": "pick",
+          "type": "select",
+          "props": {
+            "label": "",
+            "options": [
+              {
+                "value": "a",
+                "label": "a"
+              },
+              {
+                "value": "b",
+                "label": "b"
+              }
+            ],
+            "value": "",
+            "placeholder": "Select…"
+          },
+          "children": [],
+          "value": "b"
+        },
+        {
+          "id": "t",
+          "type": "text",
+          "props": {
+            "text": "",
+            "variant": "body",
+            "tone": "default"
+          },
+          "children": []
+        }
+      ]
+    },
+    "interactions": [
+      {
+        "type": "change",
+        "screenId": "framing",
+        "nodeId": "pick",
+        "value": "b"
+      }
+    ]
+  }
+}

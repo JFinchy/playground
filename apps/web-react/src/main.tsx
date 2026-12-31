@@ -18,12 +18,13 @@ import { CartDrawer } from './components/CartDrawer'
 import { PlaygroundProvider } from './context/PlaygroundContext'
 import { StateViewer } from './components/StateViewer'
 import { Header } from './components/Header'
-import { PerformanceDashboard } from './components/PerformanceDashboard'
 import { initPerformanceTracker } from '@techstore/types'
 import { initDevtools } from '@techstore/devtools'
+import { initWebMcp } from '@techstore/webmcp/lazy'
 
 initPerformanceTracker('react')
 initDevtools('react')
+void initWebMcp()
 
 function Layout() {
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -71,17 +72,17 @@ function Root() {
   );
 }
 
-import { LabLayout } from './lab/LabLayout'
-import { ConcurrentDemo } from './lab/concurrent/ConcurrentDemo'
-import { PaintBreakdownDemo } from './lab/paint/PaintBreakdownDemo'
-import { StreamingDemo } from './lab/streaming/StreamingDemo'
-
-// ... existing imports ...
-
-// ... existing components ...
-
-// Lazy: it imports a widget that blocks for 150 ms on load, which must not slow the storefront.
+// The lab and the dashboard (with Recharts) stay out of the storefront's entry chunk. The
+// loading demo also imports a widget that blocks for 150 ms on load.
+const LabLayout = lazyRouteComponent(() => import('./lab/LabLayout'), 'LabLayout')
+const ConcurrentDemo = lazyRouteComponent(() => import('./lab/concurrent/ConcurrentDemo'), 'ConcurrentDemo')
+const ExternalStoreDemo = lazyRouteComponent(() => import('./lab/external-store/ExternalStoreDemo'), 'ExternalStoreDemo')
+const PaintBreakdownDemo = lazyRouteComponent(() => import('./lab/paint/PaintBreakdownDemo'), 'PaintBreakdownDemo')
+const StreamingDemo = lazyRouteComponent(() => import('./lab/streaming/StreamingDemo'), 'StreamingDemo')
 const LoadingMemoryDemo = lazyRouteComponent(() => import('./lab/loading/LoadingMemoryDemo'), 'LoadingMemoryDemo')
+const DashboardLayout = lazyRouteComponent(() => import('./components/DashboardLayout'), 'DashboardLayout')
+const PerformanceDashboard = lazyRouteComponent(() => import('./components/PerformanceDashboard'), 'PerformanceDashboard')
+const GatewayDashboard = lazyRouteComponent(() => import('./components/GatewayDashboard'), 'GatewayDashboard')
 
 const rootRoute = createRootRoute({
   component: Root,
@@ -108,14 +109,20 @@ const labRoute = createRoute({
 const performanceDashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'performance-dashboard',
+  component: DashboardLayout,
+})
+
+const webVitalsRoute = createRoute({
+  getParentRoute: () => performanceDashboardRoute,
+  path: '/',
   component: PerformanceDashboard,
 })
 
-import { ExternalStoreDemo } from './lab/external-store/ExternalStoreDemo'
-
-// ... existing imports ...
-
-// ... inside route definitions ...
+const gatewayRoute = createRoute({
+  getParentRoute: () => performanceDashboardRoute,
+  path: 'gateway',
+  component: GatewayDashboard,
+})
 
 const labConcurrentRoute = createRoute({
   getParentRoute: () => labRoute,
@@ -150,7 +157,7 @@ const labLoadingRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   productRoute,
-  performanceDashboardRoute,
+  performanceDashboardRoute.addChildren([webVitalsRoute, gatewayRoute]),
   labRoute.addChildren([
     labConcurrentRoute,
     labExternalStoreRoute,

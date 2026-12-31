@@ -17,7 +17,7 @@ A unified monorepo containing a single "source of truth" database (SQLite) acces
 | `apps/api-rest` | Express + OpenAPI | Contract-first REST, Code generation. |
 | `apps/api-graphql` | GraphQL Yoga + Pothos | Schema vs Code-first, Field selection efficiency. |
 | `apps/api-trpc` | tRPC Standalone | End-to-End type safety without codegen. |
-| `apps/api-grpc` *(planned, not built)* | Node.js + Protobuf | Binary serialization, strict contracts. |
+| `apps/api-grpc` | Node.js + Protobuf | Binary serialization, strict contracts. |
 
 ### 3.2 Frontend Applications (The Consumers)
 Styling as built (2026-12-10): every storefront renders the same page, so the framework

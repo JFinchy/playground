@@ -20,8 +20,9 @@ export const ProductList: Component = () => {
     >
       <Show 
         when={!catalogue.error}
-        fallback={<div class="p-4 text-center text-red-500">Error loading products. Is the API running?</div>}
+        fallback={<div class="p-4 text-center text-red-600">Error loading products. Is the API running?</div>}
       >
+        <h2 class="sr-only">Products</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
           <For each={products()}>
             {(product) => (

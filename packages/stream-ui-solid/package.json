@@ -1,0 +1,41 @@
+{
+  "name": "@techstore/stream-ui-solid",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./types.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint src test --max-warnings 0",
+    "test": "tsx --test --test-timeout=60000 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@solid-primitives/keyed": "^1.5.3",
+    "@techstore/stream-ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "solid-js": "^1.9.10"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^24",
+    "eslint": "^9.39.2",
+    "eslint-plugin-solid": "^0.20.1",
+    "solid-js": "^1.9.10",
+    "tsx": "^4.23.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.1",
+    "vite": "^7.3.1",
+    "vite-plugin-solid": "^2.11.10"
+  }
+}

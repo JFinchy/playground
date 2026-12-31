@@ -6,5 +6,5 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src", "ui", "scripts", "vite.config.ts"]
+  "include": ["src", "ui", "scripts", "test", "vite.config.ts"]
 }

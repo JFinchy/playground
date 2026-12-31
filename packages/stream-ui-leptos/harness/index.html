@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>stream-ui-leptos harness</title>
+    <link rel="icon" href="data:," />
+    <link data-trunk rel="rust" href="../Cargo.toml" data-bin="harness" data-integrity="none" />
+    <!-- The stylesheet every DOM renderer of a stream UI shares. -->
+    <link data-trunk rel="css" href="../../stream-ui/styles.css" />
+    <link data-trunk rel="css" href="harness.css" />
+  </head>
+  <body>
+    <header class="lab-bar">
+      <h1>Leptos stream UI</h1>
+      <label>Recording <select id="fixture"></select></label>
+      <label>Speed
+        <select id="speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="max">max</option>
+        </select>
+      </label>
+      <button type="button" id="replay">Replay</button>
+      <p id="status"></p>
+      <p id="action" role="status"></p>
+    </header>
+    <main id="stage"></main>
+  </body>
+</html>

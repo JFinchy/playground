@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import test from "node:test";
@@ -40,10 +41,14 @@ function start(app: string, args: string[], env: Record<string, string>) {
   return { child, output: () => output };
 }
 
-async function healthy(url: string, server: { child: ChildProcess; output: () => string }) {
+async function healthy(
+  url: string,
+  server: { child: ChildProcess; output: () => string },
+  answered = (response: Response) => response.ok,
+) {
   for (let i = 0; i < 100; i++) {
     if (server.child.exitCode !== null) break;
-    if (await fetch(url).then((r) => r.ok, () => false)) return;
+    if (await fetch(url).then(answered, () => false)) return;
     await new Promise((r) => setTimeout(r, 100));
   }
   assert.fail(`the server never answered ${url}:\n${server.output()}`);
@@ -79,12 +84,16 @@ for (const app of ["api-rest", "mcp-techstore"]) {
 
 type Result = { isError?: boolean; structuredContent?: any; content: { text: string }[] };
 
-async function withMcp(run: (tool: (name: string, args?: object) => Promise<Result>) => Promise<void>) {
+async function withMcp(
+  run: (tool: (name: string, args?: object) => Promise<Result>) => Promise<void>,
+  env: Record<string, string> = {},
+) {
   const restPort = await listening(fakeRest);
   const port = await freePort();
   const server = start("mcp-techstore", ["--import", "tsx", "src/index.ts"], {
     PORT: String(port),
     REST_URL: `http://localhost:${restPort}`,
+    ...env,
   });
   try {
     await healthy(`http://localhost:${port}/trace`, server);
@@ -95,7 +104,12 @@ async function withMcp(run: (tool: (name: string, args?: object) => Promise<Resu
         headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
         body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: args } }),
       });
-      const body = (await res.json()) as { result?: Result; error?: { message: string } };
+      // Streamable HTTP lets the server answer as JSON or as an event stream.
+      const text = await res.text();
+      const json = res.headers.get("content-type")?.startsWith("text/event-stream")
+        ? text.split("\n").filter((line) => line.startsWith("data:")).at(-1)!.slice(5)
+        : text;
+      const body = JSON.parse(json) as { result?: Result; error?: { message: string } };
       // Arguments that fail the tool's schema may come back as a protocol error.
       return body.result ?? { isError: true, content: [{ text: body.error!.message }] };
     });
@@ -126,3 +140,32 @@ test("MCP rejects a product id that is not one, and the basket stays usable", ()
     assert.equal(view.isError ?? false, false, view.content[0].text);
     assert.deepEqual(view.structuredContent.items, []);
   }));
+
+/** The real api-grpc, on the development database, which this only reads. */
+test("MCP reads the catalogue over gRPC from a real api-grpc", async () => {
+  // Without it api-grpc can only answer "internal error", which says nothing.
+  assert.ok(
+    existsSync(path.join(ROOT, "packages/db/prisma/dev.db")),
+    "no development database: run `pnpm --filter @techstore/db db:push` then `seed`",
+  );
+  const grpcPort = await freePort();
+  const grpc = start("api-grpc", ["--import", "tsx", "src/index.ts"], { PORT: String(grpcPort) });
+  try {
+    await healthy(`http://localhost:${grpcPort}/`, grpc, () => true);
+    await withMcp(
+      async (tool) => {
+        const found = await tool("search_products", { backend: "grpc" });
+        assert.equal(found.isError ?? false, false, found.content[0].text);
+        const [product] = found.structuredContent.products;
+        assert.ok(product, "no products: run `pnpm --filter @techstore/db seed`");
+        const one = await tool("get_product", { product_id: product.id, backend: "grpc" });
+        assert.deepEqual(one.structuredContent.product, product);
+        const missing = await tool("get_product", { product_id: PRODUCT.id, backend: "grpc" });
+        assert.match(missing.content[0].text, /No product with id/);
+      },
+      { GRPC_URL: `http://localhost:${grpcPort}` },
+    );
+  } finally {
+    grpc.child.kill();
+  }
+});

@@ -1,0 +1,6 @@
+export { registerStorefrontTools, type RegisterOptions, type Registration, type Surface } from './register'
+export { createDomAdapter, type DomAdapterOptions } from './dom-adapter'
+export { createExecutor, type ExecutorOptions, type ToolResult } from './execute'
+export { confirmWithDialog, type ConfirmationRequest } from './confirm'
+export { STOREFRONT_TOOLS, type ToolDefinition, type ToolEffect, type ToolName } from './tools'
+export * from './types'

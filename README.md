@@ -22,10 +22,11 @@
 
 A Turborepo monorepo that pits **React, SolidJS, Svelte, Next.js, Leptos (Rust/WASM)
 and Phoenix LiveView** against the *same* TechStore backend, exposed three ways:
-**REST, tRPC and GraphQL**. On top of that sit live **Web Vitals telemetry**
+**REST, tRPC and GraphQL**, with a fourth API (**Connect-RPC**) for comparing protocols. On top of that sit live **Web Vitals telemetry**
 collected from the frontends, a comparison **performance dashboard**, and a set of
 **interactive demos** that make rendering, streaming and loading trade-offs visible.
-It also ships an **MCP server** so an LLM can use the store as a tool.
+It also ships an **MCP server** so an LLM can use the store as a tool, and a set of
+[agent and streamed-UI experiments](#agents-and-generated-ui).
 
 ![Performance Dashboard: one benchmark session comparing leptos, next, phoenix, react, solid and svelte across TTFB, FCP, LCP, CLS, INP, DCL, Load, DOM mutations per click, click-until-settled, Total Blocking Time and JS heap](docs/images/performance-dashboard.png)
 
@@ -36,7 +37,7 @@ It also ships an **MCP server** so an LLM can use the store as a tool.
 | | |
 | --- | --- |
 | **Six frontends, one domain** | Same catalogue and cart in React, Solid, SvelteKit, Next.js, Leptos and Phoenix LiveView, each with its own styling engine. |
-| **Three backends, one schema** | `api-rest`, `api-trpc` and `api-graphql` all sit on one shared Prisma/SQLite package. |
+| **Four backends, one schema** | `api-rest`, `api-trpc`, `api-graphql` and `api-grpc` all sit on one shared Prisma/SQLite package. |
 | **Live Web Vitals** | Frontends report TTFB, FCP, LCP, CLS, INP, DCL and Load to `POST /telemetry`; the dashboard charts them per framework. |
 | **The Lab** | Interactive demos: concurrent rendering, tearing, paint timing, streaming, lazy loading and memory. |
 | **Agent interface** | `mcp-techstore` exposes the store as MCP tools, resources and an in-chat cart panel. |
@@ -61,18 +62,32 @@ flowchart LR
         GQL[api-graphql]
     end
 
+    GRPC["api-grpc :3004<br/>(Connect, gRPC, gRPC-Web)"]
     MCP["mcp-techstore (MCP server)"]
     DB[("packages/db<br/>Prisma + SQLite")]
     DASH["Performance Dashboard<br/>(web-react)"]
 
     R & S & V & N & L --> API
     P -->|Ecto, same SQLite file| DB
-    MCP --> API
-    REST & TRPC & GQL --> DB
+    MCP --> API & GRPC
+    REST & TRPC & GQL & GRPC --> DB
 
     R & S & V & N -. "Web Vitals<br/>POST /telemetry" .-> REST
     REST -. "GET /telemetry<br/>(PerformanceMetric)" .-> DASH
 ```
+
+The agent experiments sit in front of that:
+
+```mermaid
+flowchart LR
+    A2A["a2a-playground<br/>(three scripted agents)"] -->|MCP| GW["mcp-gateway :3500"]
+    GW --> MCP["mcp-techstore :3005"]
+    GW --> RAG["mcp-rag :3010<br/>(docs + catalogue search)"]
+    GW --> DUM["mcp-dummies :3300-3304"]
+    MCP --> API["api-rest, api-trpc, api-graphql, api-grpc"]
+```
+
+`a2a-playground` starts its own gateway and `mcp-techstore` on ports of its own.
 
 ## Apps & ports
 
@@ -91,7 +106,32 @@ flowchart LR
 | `api-rest` | [3001](http://localhost:3001) | Express (also hosts `/telemetry` and `/stream-demo`) |
 | `api-trpc` | [3002](http://localhost:3002) | tRPC |
 | `api-graphql` | [3003/graphql](http://localhost:3003/graphql) | GraphQL (Pothos) |
+| `api-grpc` | 3004 | Connect-RPC: Connect, gRPC and gRPC-Web on one port, loopback only unless `HOST` is set. No storefront uses it ([README](apps/api-grpc/README.md)) |
 | `mcp-techstore` | [3005](http://localhost:3005) | MCP server, Streamable HTTP at `POST /mcp` |
+
+Agent and UI experiments ([what they are](#agents-and-generated-ui)):
+
+| What | Port | Start it with |
+| --- | --- | --- |
+| `mcp-dummies`: fake MCP servers | 3300-3304 | `pnpm dev:dummies` |
+| `mcp-rag`: MCP search over the docs and catalogue | 3010 | `pnpm dev:rag` (first run downloads a model, about 35 MB) |
+| `mcp-gateway`: one address for the MCP servers | 3500 | `pnpm dev:gateway` (also starts its upstreams and the APIs they call) |
+| `a2a-playground`: agents over A2A | 3850-3856 | `pnpm --filter a2a-playground dev` (page on 3850) |
+| `gen-ui-lab`: streamed UI in React, vanilla, Solid or Svelte | [3600](http://localhost:3600) | `pnpm --filter gen-ui-lab dev` |
+| `stream-ui-leptos`: the Leptos renderer's harness | 3660 | `pnpm --filter @techstore/stream-ui-leptos dev` (needs Rust) |
+| `stream-ui-phoenix`: the LiveView renderer's harness | 3750 | `pnpm --filter @techstore/stream-ui-phoenix dev` (needs Elixir) |
+| `stream-ui-agui`: streamed UI over AG-UI | 3800 | `pnpm --filter @techstore/stream-ui-agui serve` |
+| `adaptive-ui` demo | [3700](http://localhost:3700) | `pnpm --filter @techstore/adaptive-ui dev` |
+| `webmcp` demo | [3900](http://localhost:3900) | `pnpm --filter @techstore/webmcp dev` |
+
+Tests listen on ports of their own, so most can run beside the servers above:
+3310-3349 (`mcp-dummies`, gateway), 3400-3449 (`gate-checks`, `mcp-rag`, `mcp-techstore`),
+3500-3599 (gateway, which therefore cannot run beside a gateway already on 3500),
+3601 and 3610 (`gen-ui-lab` tests and bench), 3660 (Leptos renderer, the same as its harness), 3701 (`adaptive-ui`),
+3751 (Phoenix renderer),
+3800-3849 (`stream-ui-agui`, which takes any free one), 3860-3899 (`a2a-playground`),
+3901, 3910-3916 and 3960 (`webmcp`). `pnpm test` runs one package at a time because some of
+these overlap.
 
 ## Quick start
 
@@ -106,7 +146,7 @@ pnpm install
 pnpm --filter @techstore/db generate   # generate the Prisma client
 pnpm --filter @techstore/db db:push    # create the SQLite database
 pnpm --filter @techstore/db seed       # optional: seed sample products
-pnpm dev                               # web-react + all three APIs
+pnpm dev                               # web-react + the four APIs
 ```
 
 Then open <http://localhost:4000>.
@@ -116,13 +156,18 @@ Then open <http://localhost:4000>.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` | `web-react` + `api-rest` + `api-trpc` + `api-graphql` |
-| `pnpm dev:all` | Every app above, plus Solid, Svelte, Next, Leptos, the compare page and the MCP server (not Phoenix) |
-| `pnpm dev:mcp` | `mcp-techstore` + the three APIs |
+| `pnpm dev` | `web-react` + `api-rest`, `api-trpc`, `api-graphql` and `api-grpc` |
+| `pnpm dev:all` | The same, plus Solid, Svelte, Next, Leptos, vanilla, the compare page and `mcp-techstore` (not Phoenix, GPUI, the style lab or the experiments) |
+| `pnpm dev:mcp` | `mcp-techstore` + the REST, tRPC, GraphQL and gRPC APIs |
+| `pnpm dev:gateway` | `mcp-gateway`, its upstreams (`mcp-dummies`, `mcp-rag`, `mcp-techstore`) and the four APIs |
+| `pnpm dev:dummies` / `pnpm dev:rag` | `mcp-dummies` / `mcp-rag` alone |
+| `pnpm test` | The tests of every package that needs only Node or Chromium (`pnpm --filter e2e install:browsers` once). Seed the database first |
+| `pnpm test:node` / `test:browser` / `test:native` | One of those groups; `native` is the Rust renderer (Rust, trunk and Chromium) |
 | `pnpm build` / `pnpm lint` / `pnpm typecheck` / `pnpm clean` | Turbo pipelines across the workspace |
 | `pnpm test:visual` | Playwright visual-regression run |
 | `pnpm test:visual:update` | Re-record baseline screenshots |
 | `pnpm parity` | Cross-app visual parity: styles, products and pixels vs the majority (`e2e/parity-report/`) |
+| `pnpm a11y` | axe scan of each storefront page state plus a keyboard walk of the cart; what it cannot show is in [`e2e/README.md`](e2e/README.md) |
 | `pnpm contact-sheet` | Tile every app's home page into one image |
 | `pnpm bench` | Benchmark every running app and post the results to the Dashboard (`RUNS=10`, `APPS=web-react,web-solid`) |
 | `pnpm bench:prod` | Build, start and benchmark every app in production mode (needs ports 4000-4007 free and `api-rest` running); add `--aa` for a noise-floor run or `--scaling` for 50/500/5,000 cards |
@@ -212,11 +257,40 @@ has its own server and router.
 ![The compare page after an Open cart run: a ranked bar chart of how long each app took to open its cart drawer, above six identical storefronts in a 3x2 grid, each card showing that app's live INP, LCP and TBT](docs/images/compare-page.jpg)
 
 ### MCP TechStore server
-`apps/mcp-techstore` is an agent-facing consumer of the three APIs. It offers 11 tools
+`apps/mcp-techstore` is an agent-facing consumer of the four APIs. It offers 12 tools
 (including `compare_backends`, which compares latency, payload size and agreement
-across REST/tRPC/GraphQL), schema resources, a `/trace` view of raw JSON-RPC frames,
+across REST/tRPC/GraphQL/gRPC), schema resources, a `/trace` view of raw JSON-RPC frames,
 and an interactive cart panel (`show_cart`). Details in its
 [README](apps/mcp-techstore/README.md).
+
+### Agents and generated UI
+
+Experiments beside the storefronts. None of them changes a storefront, calls a paid API or
+needs a key; each README says what was and was not tested.
+
+- **MCP servers and a gateway.** [`mcp-dummies`](apps/mcp-dummies/README.md) exercises the
+  2026-07-28 protocol with a conformance suite; [`mcp-gateway`](apps/mcp-gateway/README.md),
+  written by hand, puts them, `mcp-techstore` and `mcp-rag` behind one address with tool
+  allow lists, traces (shown on the dashboard, with optional OTLP export) and optional PII
+  redaction of tool results;
+  [`gate-checks`](apps/gate-checks/README.md) runs contract, fuzz and protocol checks on them.
+- **Retrieval.** [`mcp-rag`](apps/mcp-rag/README.md) searches this repository's docs and
+  catalogue with a local embedding model, scored against a keyword baseline.
+- **Agent to agent.** [`a2a-playground`](apps/a2a-playground/README.md) is three *scripted*
+  agents (no model) that shop over A2A 1.0 and MCP. Nothing gets bought.
+- **Streamed UI.** [`stream-ui`](packages/stream-ui/README.md) turns a stream of JSON
+  operations into an interface as it arrives. It is drawn by
+  [React](packages/stream-ui-react/README.md), [vanilla](packages/stream-ui-vanilla/README.md),
+  [Solid](packages/stream-ui-solid/README.md) and [Svelte](packages/stream-ui-svelte/README.md)
+  renderers, compared in [`gen-ui-lab`](apps/gen-ui-lab/README.md), and by
+  [Leptos](packages/stream-ui-leptos/README.md) and [Phoenix](packages/stream-ui-phoenix/README.md)
+  ports with their own parser and store. It can be carried over
+  [AG-UI](packages/stream-ui-agui/README.md). The streams are recorded; no model has written one.
+- **Adaptive layout.** [`adaptive-ui`](packages/adaptive-ui/README.md) changes a page's
+  density from how it is read, by hand-tuned rules. Its accuracy has not been measured.
+- **WebMCP.** [`webmcp`](packages/webmcp/README.md) offers the storefront's actions as
+  browser tools, wired into every DOM storefront and loaded only where the browser has the
+  API. It is tested against Chromium's flagged implementation; no agent has been tried on it.
 
 ### Visual regression and parity
 `e2e/` holds a Playwright harness that diffs each app against its own stored
@@ -253,7 +327,8 @@ parity work in Phase 4 is what will make the comparison fair.
 
 ### Codebase
 
-Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockfiles and vendored assets:
+Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockfiles and vendored
+assets, counted 2026-12-08. Packages added since are not in it:
 
 | Package | Lines | | Package | Lines |
 | --- | ---: | --- | --- | ---: |
@@ -265,7 +340,7 @@ Lines of source (TS/JS/Svelte/Rust/Elixir/CSS/HTML) per package, excluding lockf
 | `web-next` | 509 | | `api-trpc` | 50 |
 | | | | `packages/db` | 37 |
 
-About 11,400 lines in total, across 13 packages and 6 languages. The three APIs are tiny
+About 10,800 lines in total, across 13 packages and 6 languages at that count. The three APIs listed are tiny
 by design: they are thin layers over one shared Prisma package.
 
 ### Benchmarks (`pnpm bench`, `pnpm bench:prod`)
@@ -289,49 +364,55 @@ How to read the results:
 - **`web-vanilla` is the baseline:** the same storefront with no framework. The overhead
   table subtracts its median where the ranges do not overlap.
 
-**Production builds** (2026-12-29, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
+**Production builds** (2026-12-30, 7 rounds, `RUNS=7 pnpm bench:prod --aa`; times in ms):
 
 | App | FCP | LCP | Products painted | Click until DOM settled | TBT | DOM mutation records per click |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `web-vanilla` | 52 (48–52) | 76 (64–88) | 103 (93–109) | 41 (34–45) | 0 | 12 |
-| `web-svelte` | 44 (40–52) | 88 (84–104) | 117 (106–123) | 40 (34–58) | 0 (0–6) | 9 |
-| `web-solid` | 60 (60–64) | 80 (80–112) | 113 (108–123) | 42 (34–45) | 0 | 8 |
-| `web-leptos` | 28 (24–56) | 84 (84–96) | 115 (109–123) | 43 (41–45) | 0 | 12 |
-| `web-phoenix` | 84 (56–92) | 88 (84–92) | 116 (107–128) | 48 (45–50) | 0 | 28 |
-| `web-next` | 68 (64–80) | 80 (68–88) | 142 (134–157) | 40 (34–50) | 0 | 9 |
-| `web-react` | 100 (100–108) | 152 (148–168) | 213 (183–230) | 40 (33–42) | 0 | 9 |
-| `web-react` again (A/A) | 100 (100–104) | 156 (152–168) | 216 (186–220) | 41 (39–42) | 0 | 9 |
+| `web-vanilla` | 52 (52–56) | 76 (72–92) | 103 (95–119) | 26 (18–30) | 0 | 12 |
+| `web-svelte` | 56 (44–60) | 88 (88–112) | 116 (113–132) | 19 (17–35) | 0 | 9 |
+| `web-solid` | 64 | 84 (80–88) | 118 (109–129) | 26 (19–43) | 0 | 8 |
+| `web-leptos` | 32 (28–64) | 92 (88–92) | 119 (114–132) | 26 (22–32) | 0 | 12 |
+| `web-phoenix` | 56 (52–92) | 84 (84–92) | 117 (111–121) | 34 (30–38) | 0 | 28 |
+| `web-next` | 72 (60–80) | 80 (76–104) | 150 (140–172) | 26 (21–34) | 0 | 9 |
+| `web-react` | 56 (52–60) | 108 (108–116) | 143 (136–150) | 24 (18–35) | 0 | 9 |
+| `web-react` again (A/A) | 56 (56–64) | 116 (108–148) | 154 (143–169) | 24 (19–30) | 0 | 9 |
+
+The 1-minute load average on this 8-core laptop was 2.9–3.8 throughout. The page calls went to an
+api-rest on another port with a freshly seeded database (`API_URL`). An earlier run the same
+day started at a load of 5.2 and rose to 17; "both runs" below means the two agree.
 
 What survives overlap:
 
-| Metric | Pairs that separate (`<` holds for every run; unlisted pairs do not) |
-| --- | --- |
-| FCP | svelte, vanilla, leptos < solid, next < react; svelte, vanilla < phoenix < react |
-| LCP | everything else < react |
-| Products painted | vanilla, solid, leptos, svelte, phoenix < next < react |
-| Click until DOM settled | react, leptos, vanilla < phoenix |
-| TBT | none |
-| INP | phoenix < leptos, by one of Chrome's 8 ms steps |
+| Metric | Pairs that separate (`<` holds for every run; unlisted pairs do not) | Held in one run only |
+| --- | --- | --- |
+| FCP | svelte, react, vanilla < solid; vanilla < next | vanilla < next |
+| LCP | vanilla, next, phoenix, solid, leptos < react | svelte < react (earlier run) |
+| Products painted | vanilla, svelte, phoenix, solid, leptos < react, next | leptos < react, next |
+| Click until DOM settled | none | next < phoenix (earlier run) |
+| TBT | none | |
+| INP | none | |
 
 Overhead over the baseline (ms, ≈ = ranges overlap):
 
 | App | FCP | LCP | Products painted | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `web-react` | +48 | +76 | +110 | ≈ | ≈ |
-| `web-next` | +16 | ≈ | +38 | ≈ | ≈ |
-| `web-phoenix` | +32 | ≈ | ≈ | +8 | ≈ |
+| `web-react` | ≈ | +32 | +41 | ≈ | ≈ |
+| `web-next` | +20 | ≈ | +48 | ≈ | ≈ |
+| `web-phoenix` | ≈ | ≈ | ≈ | ≈ | ≈ |
 | `web-leptos` | ≈ | ≈ | ≈ | ≈ | ≈ |
-| `web-solid` | +8 | ≈ | ≈ | ≈ | ≈ |
+| `web-solid` | +12 | ≈ | ≈ | ≈ | ≈ |
 | `web-svelte` | ≈ | ≈ | ≈ | ≈ | ≈ |
 
 What this run supports, and what it does not:
 
-- **On this page, click cost barely differs.** Every app settles a click in 33–58 ms, and
-  React benched twice moved 1.3 ms between medians. Only Phoenix separates from the
-  baseline, by about 8 ms: its click is a server round trip.
-- **Loading is where frameworks cost something.** React adds about 48 ms to first paint
-  and 110 ms to painted products. Next.js adds 38 ms to painted products;
-  for Solid, Svelte, Leptos and Phoenix that gap is within the noise.
+- **On this page, click cost barely differs.** Median click times are 19–34 ms and no pair
+  separates. Phoenix is the slowest median, its click being a server round trip.
+- **Loading is where frameworks cost something.** React and Next.js paint products about 41 and
+  48 ms after the baseline, and neither separates from the other. For Solid, Svelte, Leptos and
+  Phoenix that gap is within the noise.
+- **The noise floor moves.** React benched twice differed between medians by 11 ms for painted
+  products in this run and 2 ms in the earlier one, and for a click by under 1 ms here and 5 ms
+  there.
 - **The mutation count measures records, not work.** One `MutationObserver` record can
   be a whole inserted subtree or one changed text node. The baseline patches three text
   nodes where React swaps a block, so it shows 12 records to React's 9 while doing less.
@@ -339,7 +420,7 @@ What this run supports, and what it does not:
   ([#24](https://github.com/JFinchy/playground/issues/24)).
 
 **What production buys each app** (dev server, then production build, same day, 2026-12-09;
-React's row re-measured 2026-12-29):
+React's row re-measured on 2026-12-30, after the split below):
 
 | App | LCP | Click until DOM settled | TBT |
 | --- | ---: | ---: | ---: |
@@ -348,7 +429,7 @@ React's row re-measured 2026-12-29):
 | `web-next` | 96 → 68 ms | 32 → 32 ms | 30 → 0 ms |
 | `web-phoenix` | 84 → 68 ms | 45 → 47 ms | 0 → 0 ms |
 | `web-leptos` | 168 → 84 ms | 52 → 42 ms | 14 → 0 ms |
-| `web-react` | 244 → 152 ms | 42 → 40 ms | 7 → 0 ms |
+| `web-react` | 204 → 108 ms | 29 → 24 ms | 0 → 0 ms |
 
 What the numbers say (this table is medians only, so treat small gaps as noise):
 
@@ -357,13 +438,29 @@ What the numbers say (this table is medians only, so treat small gaps as noise):
   moves, except for Leptos (release WASM).
 - **React's blocking time was a bug.** A lab demo's 150 ms busy loop ran on every page
   load, and an earlier fix did not get it out of the entry chunk. With the demo loaded only
-  by its own route, blocking time is 0. The 1 MB entry chunk (316 KB gzip, no route
-  splitting) is still there, and on its own does not block long enough to count.
+  by its own route, blocking time is 0. The dashboard, the Lab and the Apollo and tRPC
+  clients have since been split out too. A React-only run on 2026-12-29 (7 rounds, medians
+  in ms):
+
+  | | FCP | LCP | Products painted | TBT | Entry chunk |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | Before | 264 | 360 | 403 | 150 | 1,072 KB |
+  | Only the loading demo lazy | 104 | 160 | 220 | 0 | 1,065 KB |
+  | Full split | 72 | 148 | 188 | 0 | 408 KB |
+
+  Most of the gain is the busy loop. The smaller chunk (126 KB gzip) takes about 30 ms more
+  off first paint. The production, overhead and frame tables were measured again on
+  2026-12-30, with the split in and a WebMCP loader added to the entry chunk (+427 B, 177 B gzipped). There
+  React reads 56 / 108 / 143 ms for FCP, LCP and products painted, lower than the "Full split"
+  row from the day before; the two are separate sessions and the difference was not looked into.
+  The scaling table and the cart-store click times are still from before the split.
 - **Leptos was slow because of its setup, not WASM.** It loaded the Tailwind Play CDN,
   which compiles CSS in the browser before the first paint, and rendered fake data after
   a 500 ms sleep. With build-time Tailwind and real API data (2026-12-09) its production
   LCP went from 1,548 ms to 84 ms.
-- **Next.js and Phoenix render on the server**, which is why their first paint is early.
+- **Server rendering did not buy an earlier first paint here.** Next.js and Phoenix render on the
+  server, yet on 2026-12-30 Next.js had the latest median FCP (72 ms) and Phoenix's (56 ms)
+  equalled React's.
 - **Phoenix's 28 mutation records** are 15 of LiveView's own loading-state bookkeeping
   on the clicked button (`phx-click-loading` and `data-phx-ref-*`, on every LiveView
   click) and 13 for the cart itself. It was 33 while the
@@ -400,7 +497,8 @@ that ran; a tick is one second of the reservation countdown.
 | MobX | 5 | 1 | 14.5 KB | 74 | 35 (33–41) |
 
 ¹ Excluding TanStack Query itself, which the app already uses for data.
-² Adds almost nothing to this app: Recharts already bundles Redux Toolkit.
+² Recharts also uses Redux Toolkit, but loads only with the dashboard, so the storefront
+downloads it when this store is selected. The click times above predate that split (2026-12-29).
 
 - **No store's click time separates from any other's.** Neither does first paint or
   blocking time. On a page this size the choice is not a speed decision.
@@ -486,24 +584,27 @@ The other benchmarks read the DOM, which GPUI does not have. This one reads only
 screencast frames, so all eight apps are measured the same way: how long until the first
 product's Add button is on screen, and how long from a press on it until the cart badge is.
 
-Production build, localhost, images stubbed, headless Chromium with WebGPU, 2026-12-29,
-7 rounds, median (fastest–slowest). Frames are about 8 ms apart.
+Production build, localhost, images stubbed, headless Chromium with WebGPU, 2026-12-30,
+7 rounds, median (fastest–slowest), 1-minute load average 3.7–6.9. Frames are about 8 ms apart.
 
 | App | Products on screen, ms | Press to badge on screen, ms |
 | --- | ---: | ---: |
-| `web-vanilla` | 58 (54–61) | 15 (10–23) |
-| `web-phoenix` | 61 (60–63) | 23 (20–26) |
-| `web-leptos` | 70 (67–85) | 18 (16–26) |
-| `web-svelte` | 73 (69–83) | 16 (10–18) |
-| `web-solid` | 74 (65–90) | 17 (11–21) |
-| `web-next` | 77 (71–86) | 16 (10–23) |
-| `web-react` | 148 (148–150) | 20 (17–26) |
-| `web-gpui` | 186 (165–299) | 19 (12–22) |
+| `web-vanilla` | 57 (54–69) | 18 (9–21) |
+| `web-phoenix` | 59 (56–66) | 25 (20–26) |
+| `web-next` | 67 (66–97) | 18 (12–21) |
+| `web-solid` | 67 (65–72) | 16 (15–19) |
+| `web-svelte` | 69 (67–80) | 16 (14–20) |
+| `web-leptos` | 70 (66–78) | 20 (16–24) |
+| `web-react` | 104 (101–114) | 18 (12–20) |
+| `web-gpui` | 187 (181–195) | 18 (16–23) |
 
-- **Only one pair separates on a press:** Svelte's badge appears sooner than Phoenix's, whose
-  click is a server round trip. No other pair does, canvas or DOM.
-- **GPUI's cost is the start**: it compiles 8.7 MB of WASM (3.4 MB gzip, which localhost
-  hides) and sets up the GPU before it can draw. Without WebGPU it takes about 1.4 s.
+- **On screen, React and GPUI are behind.** Every DOM storefront but React paints products before
+  React does, React before GPUI, and Phoenix also before Svelte, Next.js and Leptos.
+- **Two pairs separate on a press:** Solid's and Svelte's badges appear sooner than Phoenix's,
+  whose click is a server round trip. No other pair does, canvas or DOM.
+- **GPUI's cost is the start**: it compiles 8.7 MB of WASM (3.4 MB gzip, a download
+  localhost hides) and sets up the GPU before it can draw. Without WebGPU it took about 1.4 s
+  (2026-12-29, not measured again).
 - **The press is fired from inside the page.** An automated mouse click makes headless
   Chromium hold a DOM page's next frame for about 40 ms. GPUI cancels `pointerdown` and
   does not pay it: with real clicks web-vanilla read about 50 ms against GPUI's 15–20.
@@ -584,23 +685,88 @@ and incomplete subjects are excluded from rankings rather than silently censored
 
 Live numbers from your own browsing land in the same Dashboard under their own sessions.
 
+### Where each app loses, and what the numbers do not show
+
+Only measured losses are listed. "Loading run" is the production table above (2026-12-30),
+"frames" is `pnpm bench:frames` (same day), "scaling" is the 2026-12-29 table and "bundle" the
+2026-12-08 one; the last two were not measured again.
+
+| App | Where it loses | From |
+| --- | --- | --- |
+| `web-react` | Paints products 41 ms and LCP 32 ms after the no-framework baseline. On screen at 104 ms, behind every other DOM storefront. Slowest median to paint 5,000 cards (964 ms). Largest in the bundle table (309 KB gzip, with the Lab and dashboard in it). | loading run, frames, scaling, bundle |
+| `web-next` | Paints products 48 ms and FCP 20 ms after the baseline. Its first byte takes 15 ms against 2.5–6.3 ms elsewhere, a gap that held in both runs (TTFB is not in the table above), and 244 ms at 5,000 cards. 240 KB gzip. | loading run, scaling, bundle |
+| `web-solid` | First paint 12 ms after the baseline, and after React and Svelte too. | loading run |
+| `web-svelte` | Little: its first byte is later than React's (6.3 against 2.5 ms, both runs), and Phoenix gets products on screen sooner (59 against 69 ms). | loading run, frames |
+| `web-leptos` | No timing separates behind the baseline. It ships more: the WASM alone is 226 KB gzip today, against 39 KB for all of Solid in the bundle table. Phoenix gets products on screen sooner (59 against 70 ms). | loading run, frames, bundle |
+| `web-phoenix` | Every click is a server round trip. At about 50 cards that costs little on localhost (25 ms to the badge on screen, behind Solid's and Svelte's 16). At 5,000 cards a click takes 359 ms where the others take 53–71. | frames, scaling |
+| `web-vanilla` | No timing in the tables separates it behind a framework. It records more DOM mutations (12) than four of them while doing less work. What hand-written updates cost to write was not measured. | loading run |
+| `web-gpui` | Last to put products on screen (187 ms), with 8.7 MB of WASM (3.4 MB gzip). It has no accessibility tree, which is a [separate check](e2e/README.md#web-gpui-has-no-accessibility-tree), not a benchmark. | frames |
+
+Inside one framework, the choices that showed: React Context re-runs six components on every
+timer tick where the other nine stores re-run one ([cart stores](#react-cart-stores-pnpm-benchprod---strategies)),
+and Emotion is the slowest styling engine at 5,000 cards, 720 ms against 590–624
+([styling engines](#styling-engines-pnpm-style-lab)).
+
+The streamed-UI renderers are a separate measurement ([`gen-ui-lab`](apps/gen-ui-lab/README.md#results-2026-12-30)):
+React reaches a first usable control later than Solid, Svelte inserts the most DOM nodes, and
+all four shift the layout equally (CLS 0.133) on the large stream.
+
+**What the numbers do not show**
+
+- **A real network.** Everything is localhost with no throttling, so bytes and round trips cost
+  almost nothing. That flatters the large bundles and Phoenix most. By how much was not measured.
+- **Other machines and browsers.** One Apple M1 Pro, headless Chromium, and no CPU throttling for
+  the storefronts. No Safari, Firefox or phone.
+- **More than one flow.** A cold load of the home page with images stubbed, then one press on the
+  first Add button. Not navigation, the product page, typing, the cart drawer or a long session.
+- **Memory and server cost.** Chrome's heap figure is too coarse to compare (9.5 MB in every
+  app). Nothing measures what Next.js or Phoenix cost the server, or how either behaves with
+  many visitors.
+- **Small differences.** Seven runs (five for scaling) and a no-overlap rule, not confidence
+  intervals. Some separations showed in only one of the two loading runs (third column above),
+  and the frame bench ran once.
+- **Other days.** Compare within one run. The 2026-12-29 loading table that this one replaced
+  (in git history) had click medians of 40–48 ms; today's are 19–34, with Phoenix no longer
+  apart from the baseline. Why was not looked into.
+- **A fair contest.** The apps are not feature-equivalent, `web-react` carries the Lab, the
+  dashboard and ten stores, one author wrote all of them, and React's markup is the parity
+  reference.
+- **Not measured at all.** Build time, developer experience, and the Leptos and Phoenix
+  streamed-UI renderers, whose numbers would not be comparable with the other four. No stream
+  came from a model.
+
 ## Project structure
 
 ```text
 apps/
   api-rest/  api-trpc/  api-graphql/    # three APIs over one schema
+  api-grpc/                              # the same data over Connect, gRPC and gRPC-Web
   mcp-techstore/                         # MCP server for LLM clients
+  mcp-dummies/  mcp-gateway/  mcp-rag/   # fake MCP servers, a gateway, retrieval
+  gate-checks/                           # contract, fuzz and protocol checks of those
+  a2a-playground/                        # scripted agents over A2A and MCP
+  gen-ui-lab/                            # replays streamed UIs into four renderers
   web-react/  web-solid/  web-svelte/    # Vite / SvelteKit frontends
   web-next/  web-leptos/  web-phoenix/   # Next.js, Rust/WASM, Elixir
-  web-compare/                           # all six side by side, driven together
+  web-vanilla/  web-gpui/                # no-framework baseline; canvas-only Rust
+  web-compare/                           # six storefronts side by side, driven together
   style-lab/                             # one storefront, eight styling engines
 packages/
   db/                                    # Prisma schema (SQLite) + seed
   devtools/                              # shared DOM-update overlay + metrics HUD
   types/                                 # Zod schemas + Web Vitals tracker
-e2e/                                     # Playwright visual regression
+  stream-ui/                             # streamed UI format, parser and store
+  stream-ui-react/  stream-ui-vanilla/   # its renderers
+  stream-ui-solid/  stream-ui-svelte/    # two more
+  stream-ui-leptos/                      # parser, store and renderer ported to Rust
+  stream-ui-phoenix/                     # the same in Elixir, on LiveView
+  stream-ui-agui/                        # streamed UI over AG-UI
+  adaptive-ui/                           # layout density from reading behaviour
+  webmcp/                                # storefront actions as WebMCP tools
+e2e/                                     # visual, parity, behaviour and bench harness
 docs/                                    # ROADMAP.md, CHALLENGES.md, PRD.md
 manual-testing-inbox/                    # what still needs a human click-through
+vendor/                                  # gate, installed from tarballs
 ```
 
 ## Roadmap
@@ -614,7 +780,9 @@ are in [`docs/CHALLENGES.md`](docs/CHALLENGES.md).
 - [x] Phoenix LiveView app and MCP tools/resources
 - [x] Playwright visual-regression harness
 - [x] Style lab: eight styling engines held to identical output
-- [x] CI: every package builds and lints on each push and pull request
+- [x] CI: builds, lints, type checks and tests on each pull request and push to `main`
+- [x] Connect-RPC API, MCP gateway and retrieval, A2A agents, streamed-UI renderers
+- [x] WebMCP wired into the storefronts; the Leptos and Phoenix renderers in `gen-ui-lab`
 - [ ] Gauntlet feature parity in Solid, Next.js and Svelte
 - [ ] `web-leptos` on real API data instead of mock products
 - [x] Automated benchmark runner (`pnpm bench`)

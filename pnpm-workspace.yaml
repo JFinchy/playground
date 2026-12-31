@@ -2,3 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
   - "e2e"
+# gate is not on npm: see vendor/gate/README.md.
+overrides:
+  "@gate/core": "file:./vendor/gate/gate-core-0.1.0.tgz"
+  "@gate/mcp": "file:./vendor/gate/gate-mcp-0.1.0.tgz"

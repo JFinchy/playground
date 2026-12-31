@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { prisma } from "@techstore/db";
+import { Prisma, prisma } from "@techstore/db";
 import { TelemetryPayloadSchema } from "@techstore/types";
 
 const app = express();
@@ -28,15 +28,27 @@ app.get("/products/:id", async (req, res) => {
   res.json(product);
 });
 
+// P1008: gave up waiting for SQLite's lock. "database is locked": SQLite refused without waiting.
+const isDatabaseBusy = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  (error.code === "P1008" || String(error.meta?.message).includes("database is locked"));
+
 // NOTE: no /api prefix, matching existing /health, /products convention
 app.post("/telemetry", async (req, res) => {
+  const parsed = TelemetryPayloadSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid telemetry payload" });
+  }
+  const metrics = Array.isArray(parsed.data) ? parsed.data : [parsed.data];
   try {
-    const parsed = TelemetryPayloadSchema.parse(req.body);
-    const metrics = Array.isArray(parsed) ? parsed : [parsed];
     await prisma.performanceMetric.createMany({ data: metrics });
     res.status(201).json({ inserted: metrics.length });
-  } catch (err) {
-    res.status(400).json({ error: "Invalid telemetry payload" });
+  } catch (error) {
+    console.error(error);
+    if (isDatabaseBusy(error)) {
+      return res.status(503).json({ error: "The database is busy; try again" });
+    }
+    res.status(500).json({ error: "Could not store the telemetry" });
   }
 });
 

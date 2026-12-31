@@ -1,0 +1,200 @@
+{
+  "status": "done",
+  "screenId": "messy",
+  "diagnostics": [
+    [
+      2,
+      "invalid-json"
+    ],
+    [
+      3,
+      "invalid-json"
+    ],
+    [
+      5,
+      "invalid-json"
+    ],
+    [
+      6,
+      "unknown-type"
+    ],
+    [
+      8,
+      "invalid-prop"
+    ],
+    [
+      8,
+      "unknown-prop"
+    ],
+    [
+      9,
+      "unknown-parent"
+    ],
+    [
+      10,
+      "duplicate-id"
+    ],
+    [
+      11,
+      "unknown-op"
+    ],
+    [
+      12,
+      "invalid-prop"
+    ],
+    [
+      13,
+      "unknown-id"
+    ],
+    [
+      14,
+      "invalid-prop"
+    ],
+    [
+      14,
+      "invalid-prop"
+    ],
+    [
+      16,
+      "invalid-prop"
+    ],
+    [
+      16,
+      "invalid-prop"
+    ],
+    [
+      17,
+      "not-an-object"
+    ],
+    [
+      18,
+      "invalid-json"
+    ],
+    [
+      19,
+      "invalid-json"
+    ]
+  ],
+  "root": {
+    "id": "root",
+    "type": "root",
+    "props": {},
+    "children": [
+      {
+        "id": "title",
+        "type": "text",
+        "props": {
+          "text": "Still renders",
+          "variant": "heading",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "chart",
+        "type": "unknown",
+        "props": {
+          "sourceType": "sparkline"
+        },
+        "children": [
+          {
+            "id": "under-chart",
+            "type": "text",
+            "props": {
+              "text": "Children of unknown components survive.",
+              "variant": "body",
+              "tone": "default"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "loud",
+        "type": "text",
+        "props": {
+          "text": "Bad enum, extra prop",
+          "variant": "body",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "orphan",
+        "type": "text",
+        "props": {
+          "text": "My parent never arrived.",
+          "variant": "body",
+          "tone": "default"
+        },
+        "children": []
+      },
+      {
+        "id": "evil",
+        "type": "image",
+        "props": {
+          "src": "",
+          "alt": "<img src=x onerror=alert(1)>",
+          "aspect": "video"
+        },
+        "children": []
+      },
+      {
+        "id": "pick",
+        "type": "select",
+        "props": {
+          "label": "",
+          "options": [
+            {
+              "value": "a",
+              "label": "a"
+            },
+            {
+              "value": "b",
+              "label": "b"
+            }
+          ],
+          "value": "",
+          "placeholder": "Select…"
+        },
+        "children": [],
+        "value": ""
+      },
+      {
+        "id": "level",
+        "type": "slider",
+        "props": {
+          "label": "",
+          "min": 10,
+          "max": 5,
+          "step": 1,
+          "value": 7
+        },
+        "children": [],
+        "value": 10
+      },
+      {
+        "id": "grid",
+        "type": "table",
+        "props": {
+          "columns": [
+            "k",
+            "v"
+          ],
+          "rows": [
+            [
+              "ok",
+              1
+            ],
+            [
+              "odd",
+              null
+            ]
+          ],
+          "caption": ""
+        },
+        "children": []
+      }
+    ]
+  }
+}

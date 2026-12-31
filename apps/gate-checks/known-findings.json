@@ -1,0 +1,29 @@
+[
+  {
+    "check": "fuzz",
+    "status": "expected",
+    "servers": ["core"],
+    "targets": ["region_echo"],
+    "kind": "crash",
+    "cases": ["oversized_string_100kb", "deep_nested", "invalid_type"],
+    "why": "The argument is mirrored into an Mcp-Param-Region header (x-mcp-header). 100 KB exceeds Node's header limit (431), and a non-primitive cannot be mirrored (-32020)."
+  },
+  {
+    "check": "fuzz",
+    "status": "expected",
+    "servers": ["tasks"],
+    "targets": ["doomed_task"],
+    "kind": "crash",
+    "cases": ["stringified_number", "null_required", "null_optional", "missing_required", "empty_string", "oversized_string_100kb", "deep_nested", "extra_unknown_key", "negative_number", "invalid_type"],
+    "why": "This dummy exists to fail its task with -32603."
+  },
+  {
+    "check": "protocol",
+    "status": "open",
+    "servers": ["core", "interactive", "tasks", "apps", "rag", "techstore"],
+    "targets": ["(protocol)"],
+    "kind": "oversized",
+    "cases": ["huge-tool-name", "huge-namespaced-tool-name", "huge-prompt-name", "huge-resource-uri", "huge-method"],
+    "why": "@modelcontextprotocol/server 2.6.0 quotes the body twice in its header-mismatch error: 100 KB in, 200 KB out."
+  }
+]

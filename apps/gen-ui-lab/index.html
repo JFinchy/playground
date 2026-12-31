@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Generative UI lab</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header class="lab-bar">
+      <h1>Generative UI lab</h1>
+      <nav aria-label="Renderer" id="renderers">
+        <a data-renderer="react">React</a>
+        <a data-renderer="vanilla">Vanilla</a>
+        <a data-renderer="solid">Solid</a>
+        <a data-renderer="svelte">Svelte</a>
+        <a data-renderer="leptos">Leptos</a>
+        <a data-renderer="phoenix">Phoenix</a>
+      </nav>
+      <label>Fixture <select id="fixture"></select></label>
+      <label>
+        Speed
+        <select id="speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="max">max</option>
+        </select>
+      </label>
+      <button type="button" id="replay">Replay</button>
+      <p id="status" role="status"></p>
+      <p id="action" role="status"></p>
+      <p id="note" hidden></p>
+    </header>
+    <main id="stage"></main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

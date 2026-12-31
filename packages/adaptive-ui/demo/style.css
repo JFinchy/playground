@@ -1,0 +1,85 @@
+/*
+ * All adaptation is here, keyed off two attributes on <html>. No attribute looks the same
+ * as balanced. There are no transitions or animations, so there is no motion to reduce.
+ */
+:root {
+  color-scheme: light dark;
+  font: 16px/1.55 system-ui, sans-serif;
+}
+body {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 12rem;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+nav {
+  display: flex;
+  gap: 1rem;
+}
+nav a[aria-current] {
+  font-weight: 700;
+}
+.notice {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+section {
+  margin-block: 2rem;
+}
+.price {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.status {
+  min-height: 1.55em;
+}
+input[autocomplete='off'] {
+  margin-left: 0.5rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  text-align: left;
+  vertical-align: top;
+}
+
+.when-compact,
+.when-detailed,
+.when-stuck {
+  display: none;
+}
+
+:root[data-aui-state='compact'] {
+  font-size: 18px;
+}
+:root[data-aui-state='compact'] .when-compact {
+  display: block;
+}
+:root[data-aui-state='compact'] .unless-compact {
+  display: none;
+}
+
+:root[data-aui-state='detailed'] {
+  font-size: 15px;
+}
+:root[data-aui-state='detailed'] .when-detailed {
+  display: block;
+}
+:root[data-aui-state='detailed'] .unless-detailed {
+  display: none;
+}
+
+:root[data-aui-friction='high'] .when-stuck {
+  display: block;
+  font-weight: 700;
+}

@@ -77,7 +77,7 @@ export function Header() {
       <div className="container mx-auto px-4 h-16 flex justify-between items-center">
         <div className="flex items-center gap-8">
           <h1 className="text-xl font-black tracking-tight text-blue-600">
-            TechStore <span className="font-light text-gray-400">Next.js</span>
+            TechStore <span className="font-light text-gray-500">Next.js</span>
           </h1>
           <nav className="hidden md:flex gap-4">
             <Link href="/" className="text-sm font-medium text-gray-600 hover:text-blue-600">Shop</Link>
@@ -86,14 +86,16 @@ export function Header() {
 
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-4">
-             <div className="text-[10px] text-gray-400 font-mono">
+             <div className="text-[10px] text-gray-500 font-mono">
                Renders: <span ref={renderCountEl}>0</span>
              </div>
              
              <button
                type="button"
                onClick={() => openCart(true)}
+               id="open-cart"
                aria-label="Open cart"
+               aria-labelledby="open-cart cart-count"
                className="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
              >
                 <div className="relative">
@@ -101,7 +103,7 @@ export function Header() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                   </svg>
                   {mounted && count > 0 && (
-                    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
+                    <span id="cart-count" className="absolute -top-2 -right-2 bg-red-600 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white">
                       {count}
                     </span>
                   )}

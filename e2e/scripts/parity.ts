@@ -41,6 +41,9 @@ const OUT_DIR = path.join(import.meta.dirname, "..", "parity-report");
 const VIEWPORT = { width: 1280, height: 900 };
 const CHECK = process.argv.includes("--check");
 const PROD = process.argv.includes("--prod");
+/** What the storefronts are written to call; their calls are sent on to API_URL. */
+const APP_API = "http://localhost:3001";
+const API_URL = process.env.API_URL ?? APP_API;
 const MAX_PIXEL_RATIO = Number(process.env.PARITY_MAX_PIXELS ?? 0.02);
 /** Shown in the report but meant to differ: each app names its framework in the logo. */
 const INFO_ONLY = new Set(["logo.text"]);
@@ -287,6 +290,12 @@ async function capture(browser: Browser, app: TargetApp, productId: string): Pro
   const page = await context.newPage();
   try {
     await stabilize(page);
+    if (API_URL !== APP_API) {
+      // Registered after stabilize(), so it does not take over the stubbed images.
+      await page.route(`${APP_API}/**`, (r) => r.continue({ url: r.request().url().replace(APP_API, API_URL) }));
+    }
+    // A parity run is not a performance measurement: keep it out of the dashboard's data.
+    await page.route("**/telemetry", (route) => route.abort());
     await page.goto(`${baseUrl(app)}/?devtools=0`, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await ready(page);
     const probe = (await page.evaluate(PROBE)) as Probe;
@@ -409,13 +418,12 @@ const shotName = (app: string, pg: PageName) => (pg === "home" ? app : `${app}-d
 
 /** Every app reads the same catalogue, so the API's first product exists in all of them. */
 async function firstProductId(): Promise<string> {
-  const api = process.env.API_URL ?? "http://localhost:3001";
   try {
-    const res = await fetch(`${api}/products`, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(`${API_URL}/products`, { signal: AbortSignal.timeout(5000) });
     const [first] = (await res.json()) as { id: string }[];
     if (first?.id) return first.id;
   } catch {}
-  console.error(`The REST API is not answering at ${api}; start it first: pnpm --filter api-rest dev`);
+  console.error(`The REST API is not answering at ${API_URL}; start it first: pnpm --filter api-rest dev`);
   process.exit(1);
 }
 

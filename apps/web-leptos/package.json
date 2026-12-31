@@ -3,10 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "pnpm --filter @techstore/devtools build && trunk serve --port 4004 --open",
-    "build": "trunk build --release"
+    "dev": "pnpm --filter @techstore/devtools build && pnpm --filter @techstore/webmcp build:auto && trunk serve --port 4004 --open",
+    "build": "trunk build --release",
+    "test": "cargo test --locked"
   },
   "dependencies": {
-    "@techstore/devtools": "workspace:*"
+    "@techstore/devtools": "workspace:*",
+    "@techstore/webmcp": "workspace:*"
   }
 }

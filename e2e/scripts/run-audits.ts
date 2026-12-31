@@ -39,7 +39,8 @@
  * app and starts its production server on the app's usual port, all of them up
  * at once so the rounds can interleave (an idle server costs next to nothing),
  * and stops them all at the end. Either way the APIs must be up
- * (`pnpm --filter api-rest dev`). Compare apps within one session; dev and prod
+ * (`pnpm --filter api-rest dev`); `API_URL` names one on another port, and the
+ * pages' own calls follow it (app-api.ts). Compare apps within one session; dev and prod
  * numbers are not comparable.
  */
 import { chromium, type Browser } from "@playwright/test";
@@ -50,6 +51,7 @@ import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { apiArgs } from "../app-api";
 import { baseUrl, selectedApps, type TargetApp } from "../apps";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { countRenders, type RenderCounts } from "../react-renders";
@@ -372,7 +374,7 @@ async function main() {
     }
   }
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: apiArgs(API_URL) });
   const results: Record<string, Sample[]> = {};
   const failures: string[] = [];
   const warmupFailures: string[] = [];

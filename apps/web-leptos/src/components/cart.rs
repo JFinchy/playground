@@ -1,5 +1,55 @@
 use leptos::*;
 use crate::state::{CartContext, CartOpen, PromoStatus};
+use wasm_bindgen::JsCast;
+
+/// While the cart is open: focus is inside it, the page behind is inert, Escape closes it.
+/// Returns what undoes all of that and puts focus back where it was.
+fn hold_focus(drawer: web_sys::Element, open: RwSignal<bool>) -> Box<dyn FnOnce()> {
+    let opener = document()
+        .active_element()
+        .and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok());
+    let mut behind = Vec::new();
+    if let Some(page) = drawer.parent_element() {
+        if let Ok(found) = page.query_selector_all(":scope > header, :scope > main") {
+            behind.extend(
+                (0..found.length())
+                    .filter_map(|i| found.item(i))
+                    .filter_map(|node| node.dyn_into::<web_sys::Element>().ok()),
+            );
+        }
+    }
+    for el in &behind {
+        let _ = el.set_attribute("inert", "");
+    }
+
+    // Before focusing: nothing inside an inert element can take focus.
+    let _ = drawer.remove_attribute("inert");
+    let no_scroll = web_sys::FocusOptions::new();
+    // The drawer is still sliding in: do not scroll to it.
+    no_scroll.set_prevent_scroll(true);
+    // The first button is Close.
+    if let Ok(Some(close)) = drawer.query_selector("button") {
+        if let Ok(close) = close.dyn_into::<web_sys::HtmlElement>() {
+            let _ = close.focus_with_options(&no_scroll);
+        }
+    }
+    let escape = window_event_listener(ev::keydown, move |e| {
+        if e.key() == "Escape" {
+            open.set(false);
+        }
+    });
+
+    Box::new(move || {
+        escape.remove();
+        let _ = drawer.set_attribute("inert", "");
+        for el in &behind {
+            let _ = el.remove_attribute("inert");
+        }
+        if let Some(opener) = opener {
+            let _ = opener.focus_with_options(&no_scroll);
+        }
+    })
+}
 
 #[component]
 pub fn Cart() -> impl IntoView {
@@ -54,14 +104,35 @@ pub fn Cart() -> impl IntoView {
         format!("{:02}:{:02}", m, s)
     };
 
+    let drawer = create_node_ref::<html::Div>();
+    create_effect(move |held: Option<Option<Box<dyn FnOnce()>>>| {
+        match (open.get(), held.flatten()) {
+            (true, None) => drawer
+                .get_untracked()
+                .map(|el| hold_focus((**el).clone().into(), open)),
+            (false, Some(release)) => {
+                release();
+                None
+            }
+            (_, held) => held,
+        }
+    });
+
     // Same drawer as web-react (storefront parity is checked by `pnpm parity`).
+    // `inert` starts on, and `hold_focus` takes it off while the cart is open.
     view! {
-        <div class=move || format!(
+        <div
+            node_ref=drawer
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-title"
+            inert=""
+            class=move || format!(
             "fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col {}",
             if open.get() { "translate-x-0" } else { "translate-x-full" }
         )>
             <div class="p-4 border-b flex justify-between items-center bg-gray-50">
-                <h2 class="text-xl font-bold">"Shopping Cart"</h2>
+                <h2 id="cart-title" class="text-xl font-bold">"Shopping Cart"</h2>
                 <button class="text-gray-500 hover:text-black" on:click=move |_| open.set(false)>"Close"</button>
             </div>
 
@@ -97,7 +168,7 @@ pub fn Cart() -> impl IntoView {
                                                 "$" {format!("{:.2}", item.product.price * item.quantity as f64)}
                                             </span>
                                             <button
-                                                class="text-gray-400 hover:text-red-500"
+                                                class="text-gray-500 hover:text-red-600"
                                                 aria-label=label
                                                 on:click=move |_| ctx.remove_item(pid.clone())
                                             >
@@ -114,7 +185,7 @@ pub fn Cart() -> impl IntoView {
 
             <div class="p-4 border-t bg-gray-50 space-y-4">
                 <Show when=move || !ctx.items.get().is_empty() fallback=|| ()>
-                    <div class="bg-white p-3 rounded border border-gray-200">
+                    <div aria-live="polite" class="bg-white p-3 rounded border border-gray-200">
                         <Show when=move || ctx.promo_code.get().is_some() fallback=move || view! {
                             <div class="flex gap-2">
                                 <input
@@ -133,13 +204,13 @@ pub fn Cart() -> impl IntoView {
                                 </button>
                             </div>
                             <Show when=move || ctx.promo_status.get() == PromoStatus::Invalid fallback=|| ()>
-                                <p class="text-red-500 text-xs mt-1">"Invalid code"</p>
+                                <p class="text-red-600 text-xs mt-1">"Invalid code"</p>
                             </Show>
                         }>
                             <div class="flex justify-between items-center">
-                                <span class="text-green-600 font-medium">"Code " {move || ctx.promo_code.get().unwrap_or_default()} " applied!"</span>
+                                <span class="text-green-700 font-medium">"Code " {move || ctx.promo_code.get().unwrap_or_default()} " applied!"</span>
                                 <button
-                                    class="text-red-500 text-xs underline"
+                                    class="text-red-600 text-xs underline"
                                     on:click=move |_| {
                                         ctx.set_promo_code.set(None);
                                         ctx.set_discount.set(0.0);
@@ -159,18 +230,18 @@ pub fn Cart() -> impl IntoView {
                         <span class="font-medium">"$" {move || format!("{:.2}", total())}</span>
                     </div>
                     <Show when=move || { ctx.discount.get() > 0.0 } fallback=|| ()>
-                        <div class="flex justify-between items-center mb-1 text-green-600">
+                        <div class="flex justify-between items-center mb-1 text-green-700">
                             <span>"Discount:"</span>
                             <span>"-$" {move || format!("{:.2}", ctx.discount.get())}</span>
                         </div>
                     </Show>
                     <div class="flex justify-between items-center mt-2 pt-2 border-t">
                         <span class="font-bold text-lg">"Total:"</span>
-                        <span class="font-bold text-xl text-green-600">"$" {move || format!("{:.2}", (total() - ctx.discount.get()).max(0.0))}</span>
+                        <span class="font-bold text-xl text-green-700">"$" {move || format!("{:.2}", (total() - ctx.discount.get()).max(0.0))}</span>
                     </div>
                 </div>
 
-                <button class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">"Checkout"</button>
+                <button class="w-full bg-green-700 text-white py-3 rounded-lg font-bold hover:bg-green-800">"Checkout"</button>
             </div>
         </div>
         <Show when=move || open.get() fallback=|| ()>

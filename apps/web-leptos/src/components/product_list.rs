@@ -44,11 +44,12 @@ pub fn ProductList() -> impl IntoView {
             <Suspense fallback=move || view! { <p class="p-4 text-center col-span-full">"Loading products..."</p> }>
                 {move || products.get().map(|result| match result {
                     Err(_) => view! {
-                        <p class="p-4 text-center text-red-500 col-span-full">"Error loading products. Is the API running?"</p>
+                        <p class="p-4 text-center text-red-600 col-span-full">"Error loading products. Is the API running?"</p>
                     }.into_view(),
                     Ok(data) => {
                         let cards = data.into_iter().enumerate().collect::<Vec<_>>();
                         view! {
+                        <h2 class="sr-only">"Products"</h2>
                         <For
                             each=move || cards.clone()
                             key=|(index, _)| *index

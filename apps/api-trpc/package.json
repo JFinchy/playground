@@ -6,7 +6,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsup src/index.ts --format esm --clean",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx --test --test-concurrency=1 --test-timeout=60000 --test-force-exit test/*.test.ts"
   },
   "dependencies": {
     "@trpc/server": "^11.10.0",

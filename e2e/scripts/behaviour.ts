@@ -17,11 +17,14 @@ import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { APPS, baseUrl, type TargetApp } from "../apps";
+import { stubGateway } from "../gateway-fixture";
 import { busyPorts, reachable, startProd, stopProd } from "../prod-servers";
 import { stubRemoteImages } from "../stabilize";
 
 const PROD = process.argv.includes("--prod");
-const API_URL = process.env.API_URL ?? "http://localhost:3001";
+/** What the storefronts are written to call; their calls are sent on to API_URL. */
+const APP_API = "http://localhost:3001";
+const API_URL = process.env.API_URL ?? APP_API;
 const STOREFRONTS = ["web-react", "web-solid", "web-svelte", "web-next", "web-leptos", "web-phoenix", "web-vanilla"];
 
 /** Not a storefront with a cart timer, but it must still say when the API is down. */
@@ -83,7 +86,11 @@ function shop(app: TargetApp, context: BrowserContext, page: Page, products: Pro
       await page.getByRole("button", { name: "Add", exact: true }).nth(n).click();
       await self.run(300);
     },
-    open: () => page.getByRole("button", { name: "Open cart" }).click(),
+    async open() {
+      await page.getByRole("button", { name: "Open cart" }).click();
+      // web-phoenix opens with a server round trip; until then the drawer loses what is typed.
+      await expect(button("Close")).toBeInViewport();
+    },
     close: () => button("Close").click(),
     async apply(code: string) {
       await self.promo.fill(code);
@@ -216,7 +223,7 @@ const SCENARIOS: Scenario[] = [
     async run(s) {
       const errors: string[] = [];
       s.page.on("pageerror", (e) => errors.push(e.message));
-      await s.page.route(`${API_URL}/products`, (route) => route.abort());
+      await s.page.route(`${APP_API}/products`, (route) => route.abort());
       await s.page.goto(`${baseUrl(s.app)}/`);
       await s.page.clock.runFor(30_000);
       await expect(s.page.getByText(/error loading products/i)).toBeVisible({ timeout: 15_000 });
@@ -288,7 +295,7 @@ const SCENARIOS: Scenario[] = [
     name: "api-recovers",
     apps: only("web-vanilla"),
     async run(s) {
-      await s.page.route(`${API_URL}/products`, (route) => route.abort(), { times: 1 });
+      await s.page.route(`${APP_API}/products`, (route) => route.abort(), { times: 1 });
       await s.page.goto(`${baseUrl(s.app)}/`);
       await expect(s.page.getByText(/error loading products/i)).toBeVisible();
       // Somewhere else and back to Shop, without reloading the page.
@@ -304,9 +311,9 @@ const SCENARIOS: Scenario[] = [
     name: "late-response",
     apps: only("web-vanilla"),
     async run(s) {
-      await s.page.route(`${API_URL}/products/*`, async (route) => {
+      await s.page.route(`${APP_API}/products/*`, async (route) => {
         await new Promise((r) => setTimeout(r, 1000));
-        await route.continue();
+        await route.fallback();
       });
       await s.goto();
       await s.page.locator('a[href^="/product/"]').first().click();
@@ -330,10 +337,48 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    name: "gateway-down",
+    apps: only("web-react"),
+    async run(s) {
+      const errors: string[] = [];
+      s.page.on("pageerror", (e) => errors.push(e.message));
+      await stubGateway(s.page, () => false);
+      await s.page.goto(`${baseUrl(s.app)}/performance-dashboard/gateway`);
+      await expect(s.page.getByText("The MCP gateway is not running")).toBeVisible();
+      // The shop behind it is untouched, without a reload.
+      await s.page.locator("header nav a[href='/']").click();
+      await s.add(0);
+      await expect(s.badge).toHaveText("1");
+      expect(errors).toEqual([]);
+    },
+  },
+  {
+    name: "gateway-stops",
+    apps: only("web-react"),
+    async run(s) {
+      let up = true;
+      let requests = 0;
+      await stubGateway(s.page, () => (requests++, up));
+      await s.page.goto(`${baseUrl(s.app)}/performance-dashboard/gateway`);
+      await expect(s.page.getByRole("heading", { name: "Recent hops" })).toBeVisible();
+      await expect(s.page.getByRole("region", { name: "Failed hops" })).toContainText("tools/call fail");
+      up = false;
+      await s.run(6000);
+      await expect(s.page.getByText("The MCP gateway is not running")).toBeVisible();
+      // Not asked over and over once it has stopped answering.
+      const asked = requests;
+      await s.run(30_000);
+      expect(requests).toBe(asked);
+      up = true;
+      await s.page.getByRole("button", { name: "Try again" }).click();
+      await expect(s.page.getByRole("heading", { name: "Recent hops" })).toBeVisible();
+    },
+  },
+  {
     name: "lab-stream-fails",
     apps: only("web-react"),
     async run(s) {
-      await s.page.route(`${API_URL}/stream-demo**`, (route) => route.abort());
+      await s.page.route(`${APP_API}/stream-demo**`, (route) => route.abort());
       await s.page.goto(`${baseUrl(s.app)}/lab/streaming`);
       const run = s.page.getByRole("button", { name: /^Run/ });
       await run.click();
@@ -349,6 +394,10 @@ async function check(browser: Browser, app: TargetApp, scenario: Scenario, produ
   try {
     const page = await context.newPage();
     await stubRemoteImages(page);
+    if (API_URL !== APP_API) {
+      await page.route(`${APP_API}/**`, (r) => r.continue({ url: r.request().url().replace(APP_API, API_URL) }));
+    }
+    // Registered after the redirect, so this and a scenario's own routes win over it.
     await page.route("**/telemetry", (route) => route.abort());
     if (app.name !== "web-phoenix") await page.clock.install();
     await scenario.run(shop(app, context, page, products));

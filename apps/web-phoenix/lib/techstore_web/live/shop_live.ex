@@ -30,8 +30,10 @@ defmodule TechstoreWeb.ShopLive do
     |> assign(:render_count, 0)
   end
 
+  # No query: a busy database raises, and the restart would lose the cart. A direct visit
+  # has just read the catalogue in mount.
   def handle_params(%{"id" => id}, _uri, socket) do
-    {:noreply, assign(socket, :product, Catalog.get_product(id))}
+    {:noreply, assign(socket, :product, Enum.find(socket.assigns.catalogue, &(&1.id == id)))}
   end
 
   def handle_params(params, _uri, socket) do
@@ -206,7 +208,7 @@ defmodule TechstoreWeb.ShopLive do
 
   defp product_detail(%{product: nil} = assigns) do
     ~H"""
-    <div class="p-8 text-center text-red-500">Product not found</div>
+    <div class="p-8 text-center text-red-600">Product not found</div>
     """
   end
 
@@ -237,7 +239,7 @@ defmodule TechstoreWeb.ShopLive do
                 <p class="text-sm font-medium text-gray-500 mb-2">
                   Active Strategy: <span class="text-gray-900 font-bold uppercase">LiveView server state</span>
                 </p>
-                <p class="text-xs text-gray-400">Adding to cart updates this LiveView process.</p>
+                <p class="text-xs text-gray-500">Adding to cart updates this LiveView process.</p>
               </div>
 
               <button
@@ -259,11 +261,15 @@ defmodule TechstoreWeb.ShopLive do
     ~H"""
     <div class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
       <%!-- Header --%>
-      <header id="header" class="bg-white border-b sticky top-0 z-10 transition-colors duration-300">
+      <header
+        id="header"
+        class="bg-white border-b sticky top-0 z-10 transition-colors duration-300"
+        inert={@cart_open}
+      >
         <div class="container mx-auto px-4 h-16 flex justify-between items-center">
           <div class="flex items-center gap-8">
             <h1 class="text-xl font-black tracking-tight text-blue-600">
-              TechStore <span class="font-light text-gray-400">Phoenix</span>
+              TechStore <span class="font-light text-gray-500">Phoenix</span>
             </h1>
             <nav class="hidden md:flex gap-4">
               <.link patch={~p"/"} class="text-sm font-medium text-gray-600 hover:text-blue-600">
@@ -292,14 +298,17 @@ defmodule TechstoreWeb.ShopLive do
             <button
               phx-click="open_cart"
               class="relative p-2 text-gray-600 hover:text-blue-600 transition-colors group"
+              id="open-cart"
               aria-label="Open cart"
+              aria-labelledby="open-cart cart-count"
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
               <span
                 :if={cart_count(@cart_items) > 0}
-                class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white"
+                id="cart-count"
+                class="absolute -top-2 -right-2 bg-red-600 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full shadow-sm border-2 border-white"
               >
                 {cart_count(@cart_items)}
               </span>
@@ -310,16 +319,20 @@ defmodule TechstoreWeb.ShopLive do
 
       <%!-- Demo internals sit behind the header toggle (toggled client-side, no
            round trip), so the storefront lines up with the other five apps. --%>
-      <section id="internals" aria-label="Under the hood" class="hidden bg-white border-b" phx-update="ignore">
-        <div class="container mx-auto px-4 py-4 text-sm text-gray-700 font-mono">
-          Cart state lives on the <strong>server</strong> in this LiveView process.
-          The timer sends <strong>~30 bytes/sec</strong> over WebSocket; only the changed element is patched.
-        </div>
-      </section>
+      <%!-- The wrapper takes `inert`: LiveView would not patch it onto an ignored element. --%>
+      <div inert={@cart_open}>
+        <section id="internals" aria-label="Under the hood" class="hidden bg-white border-b" phx-update="ignore">
+          <div class="container mx-auto px-4 py-4 text-sm text-gray-700 font-mono">
+            Cart state lives on the <strong>server</strong> in this LiveView process.
+            The timer sends <strong>~30 bytes/sec</strong> over WebSocket; only the changed element is patched.
+          </div>
+        </section>
+      </div>
 
       <%!-- Main Content --%>
-      <main class="flex-1 container mx-auto px-4 py-8">
+      <main class="flex-1 container mx-auto px-4 py-8" inert={@cart_open}>
         <.product_detail :if={@live_action == :show} product={@product} />
+        <h2 :if={@live_action == :index} class="sr-only">Products</h2>
         <div :if={@live_action == :index} class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
           <div
             :for={product <- @products}
@@ -354,16 +367,24 @@ defmodule TechstoreWeb.ShopLive do
         </div>
       </main>
 
-      <%!-- Cart drawer: same markup as web-react (checked by `pnpm parity`). --%>
+      <%!-- Cart drawer: same markup as web-react (checked by `pnpm parity`). The CartDrawer
+           hook (assets/js/app.js) moves focus in and back out. --%>
       <div
         id="cart-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-title"
+        inert={!@cart_open}
+        phx-hook="CartDrawer"
+        phx-window-keydown={@cart_open && "close_cart"}
+        phx-key="escape"
         class={[
           "fixed inset-y-0 right-0 w-96 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col",
           if(@cart_open, do: "translate-x-0", else: "translate-x-full")
         ]}
       >
         <div class="p-4 border-b flex justify-between items-center bg-gray-50">
-          <h2 class="text-xl font-bold">Shopping Cart</h2>
+          <h2 id="cart-title" class="text-xl font-bold">Shopping Cart</h2>
           <button phx-click="close_cart" class="text-gray-500 hover:text-black">Close</button>
         </div>
 
@@ -400,7 +421,7 @@ defmodule TechstoreWeb.ShopLive do
                 <button
                   phx-click="remove_from_cart"
                   phx-value-id={item.product.id}
-                  class="text-gray-400 hover:text-red-500"
+                  class="text-gray-500 hover:text-red-600"
                   aria-label={"Remove #{item.product.name}"}
                 >
                   ×
@@ -411,10 +432,10 @@ defmodule TechstoreWeb.ShopLive do
         </div>
 
         <div class="p-4 border-t bg-gray-50 space-y-4">
-          <div class={["bg-white p-3 rounded border border-gray-200", @cart_items == [] && "hidden"]}>
+          <div aria-live="polite" class={["bg-white p-3 rounded border border-gray-200", @cart_items == [] && "hidden"]}>
             <div :if={@promo_code} class="flex justify-between items-center">
-              <span class="text-green-600 font-medium">Code {String.upcase(@promo_code)} applied!</span>
-              <button phx-click="reset_promo" class="text-red-500 text-xs underline">Remove</button>
+              <span class="text-green-700 font-medium">Code {String.upcase(@promo_code)} applied!</span>
+              <button phx-click="reset_promo" class="text-red-600 text-xs underline">Remove</button>
             </div>
             <form :if={!@promo_code} phx-change="set_promo_input" phx-submit="apply_promo" class="flex gap-2">
               <input
@@ -432,7 +453,7 @@ defmodule TechstoreWeb.ShopLive do
                 {if @promo_status == :validating, do: "...", else: "Apply"}
               </button>
             </form>
-            <p :if={@promo_status == :invalid} class="text-red-500 text-xs mt-1">Invalid code</p>
+            <p :if={@promo_status == :invalid} class="text-red-600 text-xs mt-1">Invalid code</p>
           </div>
 
           <div>
@@ -440,19 +461,19 @@ defmodule TechstoreWeb.ShopLive do
               <span class="text-gray-600">Subtotal:</span>
               <span class="font-medium">${:erlang.float_to_binary(cart_total(@cart_items), decimals: 2)}</span>
             </div>
-            <div :if={@discount > 0} class="flex justify-between items-center mb-1 text-green-600">
+            <div :if={@discount > 0} class="flex justify-between items-center mb-1 text-green-700">
               <span>Discount:</span>
               <span>-${:erlang.float_to_binary(@discount, decimals: 2)}</span>
             </div>
             <div class="flex justify-between items-center mt-2 pt-2 border-t">
               <span class="font-bold text-lg">Total:</span>
-              <span class="font-bold text-xl text-green-600">
+              <span class="font-bold text-xl text-green-700">
                 ${:erlang.float_to_binary(max(cart_total(@cart_items) - @discount, 0.0), decimals: 2)}
               </span>
             </div>
           </div>
 
-          <button class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">Checkout</button>
+          <button class="w-full bg-green-700 text-white py-3 rounded-lg font-bold hover:bg-green-800">Checkout</button>
         </div>
       </div>
 

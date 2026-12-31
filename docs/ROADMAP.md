@@ -18,6 +18,8 @@
     -   Define Schema (Pothos).
     -   Implement Resolvers.
 - [ ] **Seeding:** Create a robust seed script to populate the DB with 100+ mock products.
+- [x] **gRPC / Connect-RPC API (`apps/api-grpc`, 2026-12-29):** Connect-RPC on port 3004, speaking Connect, gRPC and gRPC-Web; `ListProducts`, `GetProduct`, `AddToCart`, `SubmitTelemetry` and a simulated price stream over SQLite/Prisma. No frontend calls it.
+- [x] **Compare gRPC with the other APIs (2026-12-30):** a `compare_backends`-style latency, payload size and agreement check.
 
 ## Phase 3: The Core Frontend (React Playground)
 - [x] **Scaffold:** Vite + React + Tailwind.
@@ -96,7 +98,7 @@ The goal is to implement "The Gauntlet" features in other frameworks to compare 
 A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM.
 
 - [x] **Phase 1 — Tools:**
-    -   11 tools over Streamable HTTP (stateless transport, fresh server per request).
+    -   12 tools over Streamable HTTP (stateless transport, fresh server per request).
     -   The REST/tRPC/GraphQL adapter switch as a `backend` tool argument.
     -   `compare_backends` — fetches over all three, reports latency, payload size, and agreement.
     -   Cart as an opaque `bsk_<uuid>` handle, since MCP has no session.
@@ -104,6 +106,7 @@ A consumer that isn't a browser. Same domain, exposed as tool schemas for an LLM
     -   `scripts/smoke.ts` — end-to-end test driving a real MCP client.
 - [x] **Phase 2 — Resources:** Prisma schema, GraphQL SDL (live introspection), OpenAPI document, and tRPC router served as readable MCP resources.
 - [x] **Phase 3 — MCP Apps:** a `ui://` cart panel rendered as an interactive sandboxed iframe inside the conversation.
+- [x] **MCP spec 2026-07-28 (2026-12-29):** moved to the v2 SDK and ext-apps 2.x. One entry point serves 2026-07-28 and 2025 clients; the smoke test runs as both.
 - [ ] **Stretch:** `apps/api-mcp` — the same protocol placed as a *peer backend* talking straight to Prisma, to compare against this consumer-side placement.
 
 
@@ -118,7 +121,7 @@ Goal: instrument each frontend to record real Web Vitals, then compare framework
 - [x] **Dashboard UI:** `web-react` `/performance-dashboard` route (linked from the header nav). Fetches `GET /telemetry`, aggregates averages by framework per metric (TTFB/FCP/LCP/CLS/FID/DCL/Load), renders one Recharts bar chart per metric with a fixed framework→color mapping (validated categorical palette, see `dataviz` skill), Path/Test Session filters, and empty/loading/error states. Verified end-to-end live in Chrome — confirmed a real beacon round-trip and correct chart rendering.
 - [x] **Automated audit runner (2026-12-08):** `e2e/scripts/run-audits.ts`, run with `pnpm bench`. Visits all six apps (from the e2e app registry; unreachable ones are skipped), one discarded warm-up then `RUNS` cold runs each: load, wait until the page is idle (no long task *and* no DOM mutation for 500ms; without the DOM check React's simulated TanStack Query cart resolving 500ms after mount was counted as click cost), click the first "Add", wait for the DOM to settle. Records TTFB/FCP/LCP/CLS/DCL/Load from the Performance APIs and INP/TBT/heap/click cost from the devtools overlay, prints a median table, saves `e2e/bench-results/*.json` and POSTs one batch under a fresh `testSession` UUID. Remote images are stubbed and the apps' own telemetry POSTs are blocked.
 - [x] **Production-mode bench (2026-12-08):** `pnpm bench:prod` (`run-audits.ts --prod`). Each app's production build and server come from the `prod` field of its entry in `e2e/apps.ts`: `vite preview` (React, Solid, SvelteKit), `next start`, a release `trunk` build, and Phoenix under `MIX_ENV=prod` after `assets.deploy`. Apps run one at a time, so no two servers compete for the CPU. The runner refuses to start if a port is already taken, and stops every server it started on exit or Ctrl-C. Build and serve logs go to `e2e/bench-results/logs/`.
-- [ ] **web-react: split the entry chunk:** the production build is one 1 MB chunk (316 KB gzip): Recharts (dashboard only), Apollo, tRPC and TanStack Query all load on `/`. (The 146 ms startup long task `pnpm bench:prod` measured was mostly a lab demo's busy loop, since fixed.) Lazy-load the dashboard and lab routes, and the API clients that are not the current strategy, then re-run the bench.
+- [x] **web-react: split the entry chunk (2026-12-29):** the dashboard and lab routes load on demand, and so do the tRPC and Apollo clients. Entry chunk 1,072 → 408 KB (320 → 126 KB gzip); TBT 150 → 0 ms, FCP 264 → 72 ms, mostly because the loading demo's deliberate 150 ms busy loop left the entry chunk (that alone gives FCP 104 ms and TBT 0). TanStack Query stays: the product list uses it.
 - [ ] **Longer flows:** add a scroll, a second add, opening the cart and checkout; the runner measures one add-to-cart today.
 - [ ] **"Stock Tsunami" challenge:** High-frequency local stock ticker per framework; custom timers logging FPS / main-thread block time; beacon `FPS_StockTsunami` / `Lag_StockTsunami` metrics; chart in the dashboard to compare VDOM vs signal-based rendering under load.
 
@@ -131,7 +134,7 @@ From a review of the [Putnami benchmark write-up](https://putnami.dev/blog/how-f
 - [x] **[#20](https://github.com/JFinchy/playground/issues/20) Scaling page (2026-12-11):** `?count=` 50 / 500 / 5,000 cards in every DOM storefront, production medians and per-round exponents, and cost against N on a [log–log chart](images/scaling.svg) with the vanilla baseline. See the [README scaling results](../README.md#scaling-50-500-and-5000-cards).
 - [ ] **[#21](https://github.com/JFinchy/playground/issues/21) CPU throttling profile:** `THROTTLE=4 pnpm bench`.
 - [ ] **[#22](https://github.com/JFinchy/playground/issues/22) Server CPU per request** for Next.js, SvelteKit and Phoenix: fixed-rate load, one pinned core, p99 latency (Linux).
-- [ ] **[#23](https://github.com/JFinchy/playground/issues/23) "Where each app loses" and "What these numbers do not show"** in the README.
+- [x] **[#23](https://github.com/JFinchy/playground/issues/23) "Where each app loses" and "What these numbers do not show"** in the README.
 - [x] **[#25](https://github.com/JFinchy/playground/issues/25) Evaluate GPUI** (Rust, WASM, canvas-rendered): the first contender with no DOM. Verdict: as quick as the DOM apps to answer a press, two to three times slower to first show products, 3.4 MB gzip, and invisible to screen readers and DOM tooling.
   - [x] **Step 1, `apps/web-gpui` (2026-12-10):** grid, cart drawer and product page on GPUI 0.3's web target, port 4008, reading api-rest. 10.2 MB WASM (4.1 MB gzip, 1 MB of it embedded fonts), first frame with products in ~213 ms on WebGPU and ~1.5 s on the WebGL2 fallback. No DOM or accessibility tree for `getByRole`; clicks go by coordinates. Single-threaded, so no COOP/COEP. Not in `e2e/apps.ts`. Write-up in [its README](../apps/web-gpui/README.md).
   - [x] **Pixel-only parity and frame metrics (2026-12-29):** `pnpm parity:canvas` (averaged 8x8 blocks against web-vanilla) and `pnpm bench:frames` (all eight apps, from screencast frames). Inter cut to Latin: 999 KB to 229 KB gzip. Two product-page layout bugs fixed.
@@ -178,8 +181,37 @@ Full specs: [`docs/CHALLENGES.md`](CHALLENGES.md).
 
 ## Phase 8: Documentation & Polish
 - [x] **Usage Guide:** How to run/switch apps (root `README.md`).
+- [x] **Tests in CI (2026-12-29):** every package's `test` script runs in a Node, Chromium or Rust job.
 - [x] **Repo health pass (2026-12-08):** every package builds and lints; `"latest"` dependency ranges pinned to what was installed; TypeScript unified on 5.9; `web-solid` no longer emits `.jsx` next to its sources; GitHub Actions CI added.
 - [ ] **Comparison Report:** bundle sizes are in the README's *Metrics* section; the dev-experience write-up is still to do.
+
+## Phase 9: Agents and generated UI (2026-12-29)
+Experiments beside the storefronts; each package's README says what was and was not tested.
+
+### MCP
+- [x] `apps/mcp-dummies`: fake servers for every capability of protocol 2026-07-28, with a conformance suite.
+- [x] `apps/mcp-gateway`: hand-built gateway with a namespaced endpoint, passthrough routes, tool allow lists, traces and optional PII redaction.
+- [x] `apps/mcp-rag`: retrieval over the docs and catalogue with local embeddings, scored against BM25.
+- [x] `apps/gate-checks`: contract, fuzz and protocol checks of the four.
+- [ ] Gateway and `mcp-rag` should refuse to start when another process holds their port on a wildcard address, as `mcp-techstore` does.
+- [ ] Authentication for any of them; all listen on loopback without it.
+
+### Agents
+- [x] `apps/a2a-playground`: three scripted agents over A2A 1.0, acting on the store through the gateway.
+- [ ] A model behind `src/brain.ts`.
+
+### Streamed UI (`packages/stream-ui*`, `apps/gen-ui-lab`)
+- [x] Wire format, tolerant parser and recorded streams; React and vanilla renderers; lab and bench.
+- [x] AG-UI 1.0 transport (`stream-ui-agui`); Leptos renderer (`stream-ui-leptos`).
+- [x] Solid and Svelte renderers, in the lab. Phoenix LiveView renderer (`stream-ui-phoenix`).
+- [ ] The Leptos and Phoenix renderers in `gen-ui-lab`.
+- [ ] Server CPU per push for the Phoenix renderer is unmeasured.
+- [ ] Have a real model write a stream.
+
+### Adaptive UI and WebMCP
+- [x] `packages/adaptive-ui`: rules that change layout density from reading behaviour. Weights are hand-tuned.
+- [ ] Measure whether it is right: its accuracy is unmeasured and no user has been studied.
+- [x] `packages/webmcp`: storefront actions as WebMCP tools, tested against Chromium's flagged implementation.
 
 ## Library comparisons (state and styling)
 Reviewed 2026-12-10. The framework comparison holds the page constant; these hold the framework
@@ -199,6 +231,18 @@ Not scheduled. Pick up when the phases above leave room.
 - [ ] **Next.js Go route handlers.** Next.js 16.5 (2026-12-02) added experimental `route.go` files compiled by Turbopack into native executables, behind `experimental.goRoutes` (Go 1.24+). Add a Go route to `web-next` beside a TypeScript one and compare latency and cold start. Needs `web-next` upgraded from 16.1 first. See the [Next.js blog post](https://nextjs.org/blog/native-languages-in-nextjs).
 - [ ] **TypeScript 7 (native Go compiler).** Pinned to 5.9 for now because `typescript-eslint` 8.x does not support TS 7. Revisit once the lint tooling does, and compare typecheck times.
 - [ ] **Commit visual baselines and run them in CI.** `e2e/tests/__screenshots__` is not committed, so `pnpm test:visual` has nothing to diff on a fresh clone.
-- [ ] **Leptos 0.6 → 0.8** and lift the `getrandom =0.2.15` pin.
+- [ ] **Leptos 0.6 → 0.8** (`web-leptos` and `stream-ui-leptos`) and lift the `getrandom =0.2.15` pin.
 - [ ] **Seed 100+ products** (Phase 2 item; the seed currently creates 50).
-- [ ] **PRD apps never built:** `api-grpc` and `web-vue`. Build them or drop them from the PRD.
+- [ ] **PRD app never built:** `web-vue`. Build it or drop it from the PRD.
+- [x] WebMCP tools wired into the seven DOM storefronts, loaded only where the API exists.
+- [ ] Try them with a real agent and `chrome://flags`.
+
+### Accessibility
+- [x] `pnpm a11y` in CI for the five Node storefronts and the streamed-UI renderers in the lab (2026-12-30).
+- [x] Cart dialog and product heading in `web-leptos` and `web-phoenix`; the CI step gates all seven.
+- [ ] `web-phoenix` `mix test` does not run from a fresh checkout and one test is stale; CI does not run it.
+- [ ] Try a screen reader: none has been used.
+
+### Gateway observability
+- [x] Gateway traces and metrics on the dashboard, and OTLP export (off by default).
+- [ ] Try the export against a real collector. No tokens or cost: no model is called.

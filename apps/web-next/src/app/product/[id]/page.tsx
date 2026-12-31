@@ -15,7 +15,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const product = await getProduct(id);
 
-  if (!product) return <div className="p-8 text-center text-red-500">Product not found</div>;
+  if (!product) return <div className="p-8 text-center text-red-600">Product not found</div>;
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -43,7 +43,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                 <p className="text-sm font-medium text-gray-500 mb-2">
                   Active Strategy: <span className="text-gray-900 font-bold uppercase">Zustand (client component)</span>
                 </p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-gray-500">
                   The page is a Server Component; only the button below ships JavaScript.
                 </p>
               </div>

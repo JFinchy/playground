@@ -1,0 +1,3 @@
+[build]
+target = "harness/index.html"
+dist = "dist"

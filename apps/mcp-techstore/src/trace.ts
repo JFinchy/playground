@@ -102,6 +102,50 @@ export function record(direction: Direction, payload: unknown): void {
   }
 }
 
+/** A request or response body is one JSON-RPC message, or a batch of them. */
+export function recordAll(direction: Direction, body: unknown): void {
+  for (const message of Array.isArray(body) ? body : [body]) record(direction, message);
+}
+
+function recordText(text: string): void {
+  if (!text.trim()) return;
+  try {
+    recordAll("out", JSON.parse(text));
+  } catch {
+    record("out", text);
+  }
+}
+
+/**
+ * Records what a response carries while it streams to the client. The SDK has no
+ * send hook, so this reads the HTTP body: plain JSON once it ends, or each
+ * `data:` line of an event stream as it arrives (those can stay open for good).
+ */
+export function tapResponse(response: Response): Response {
+  if (!response.body) return response;
+  const events = response.headers.get("content-type")?.includes("text/event-stream") ?? false;
+  const decoder = new TextDecoder();
+  let pending = "";
+
+  const tap = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      controller.enqueue(chunk);
+      pending += decoder.decode(chunk, { stream: true });
+      if (!events) return;
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (line.startsWith("data:")) recordText(line.slice(5));
+      }
+    },
+    flush() {
+      if (!events) recordText(pending + decoder.decode());
+    },
+  });
+
+  return new Response(response.body.pipeThrough(tap), response);
+}
+
 export function getFrames(limit?: number): TraceFrame[] {
   if (limit === undefined || !Number.isFinite(limit) || limit >= frames.length) {
     return frames.slice();

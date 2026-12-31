@@ -1,0 +1,4 @@
+# Orca worktree configuration
+# No shared directories: node_modules differs between branches here, and a symlink to the
+# main checkout would let one worktree's `pnpm install` rewrite every other's dependencies.
+# Run `pnpm install` in each new worktree (pnpm's store makes it quick).

@@ -1,0 +1,29 @@
+{
+  "name": "mcp-gateway",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "typecheck": "tsc",
+    "test": "pnpm --filter mcp-dummies build:ui && tsx --test --test-concurrency=1 test/*.test.ts"
+  },
+  "dependencies": {
+    "@gate/mcp": "0.1.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^24",
+    "mcp-dummies": "workspace:*",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.1",
+    "typescript": "~5.9.3"
+  }
+}

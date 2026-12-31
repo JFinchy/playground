@@ -115,7 +115,7 @@ export function PerformanceDashboard() {
   if (isLoading) return <div className="p-4 text-center">Loading telemetry...</div>;
   if (error)
     return (
-      <div className="p-4 text-center text-red-500">
+      <div className="p-4 text-center text-red-600">
         Error loading telemetry. Is the API running?
       </div>
     );
@@ -163,10 +163,10 @@ export function PerformanceDashboard() {
               key={metricName}
               className="bg-white rounded-xl border border-gray-200 shadow-sm p-4"
             >
-              <h3 className="font-bold text-gray-900 mb-3">
+              <h2 className="font-bold text-gray-900 mb-3">
                 {METRIC_LABEL[metricName] ?? metricName}
-                <span className="font-normal text-gray-400 text-sm ml-1">({unit})</span>
-              </h3>
+                <span className="font-normal text-gray-500 text-sm ml-1">({unit})</span>
+              </h2>
               {rows.every((row) => row.avgValue === 0) ? (
                 // Recharts would draw an empty plot on an arbitrary 0-4 axis.
                 <div className="h-[200px] flex items-center justify-center text-sm text-gray-500">
@@ -229,6 +229,7 @@ function FilterSelect({
     <div className="flex items-center gap-1 bg-gray-50 text-gray-700 p-1 rounded border border-gray-200 text-xs">
       <span className="font-bold px-1">{label}</span>
       <select
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="bg-transparent border-none focus:ring-0 text-gray-700 font-medium cursor-pointer"
